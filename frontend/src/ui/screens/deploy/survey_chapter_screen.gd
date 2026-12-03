@@ -40,6 +40,7 @@ var _background_focus: ShaderMaterial
 var _cast_focus: ShaderMaterial
 # Source-image coordinates keep the painted John sharp without duplicating him.
 const PAINTED_FOCUS: Dictionary[String, Vector4] = {
+	"chapter2_empty_clubroom":Vector4(0.77,0.35,0.21,0.48),
 	"story_bg_john_desk_night":Vector4(0.34,0.45,0.24,0.38),
 	"story_bg_john_bed_night":Vector4(0.33,0.49,0.29,0.32),
 	"chapter1_john_rushing":Vector4(0.43,0.48,0.31,0.56),
@@ -410,15 +411,13 @@ func _ready() -> void:
 	_header.add_child(_perk_button)
 	_header.add_child(_button("MENU", _toggle_menu))
 	_menu_backdrop = ColorRect.new()
-	_menu_backdrop.color = Color("050B18", 0.72)
+	_menu_backdrop.color = Color("050B18", 0.40)
 	_menu_backdrop.mouse_filter = MOUSE_FILTER_STOP
 	_menu_backdrop.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_area.add_child(_menu_backdrop)
 	_menu_backdrop.hide()
 	_menu = UI.panel(_area, Color("050B18"))
-	var pause_style: StyleBoxFlat = UI.box(Color("050B18", 0.96), Color("173058"), 24)
-	pause_style.set_corner_radius_all(16)
-	_menu.add_theme_stylebox_override("panel", pause_style)
+	_menu.add_theme_stylebox_override("panel", UI.pause_panel())
 	_menu_body = UI.column(_menu, 12)
 	_menu_title = UI.label("PAUSED", 26, Color("8FF0E6"))
 	_menu_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -438,14 +437,7 @@ func _ready() -> void:
 
 func _menu_button(caption: String, callback: Callable) -> Button:
 	var button: Button = _button(caption, callback)
-	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	for style_name: String in ["normal", "hover", "pressed", "focus"]:
-		var style: StyleBoxFlat = UI.box(Color("2E6BFF", 0.85) if style_name != "normal" else Color("050B18", 0), Color.TRANSPARENT, 12)
-		style.set_border_width_all(0)
-		style.set_corner_radius_all(6)
-		button.add_theme_stylebox_override(style_name, style)
-	button.mouse_entered.connect(button.grab_focus)
-	button.add_theme_color_override("font_focus_color", Color("4FE0D4"))
+	UI.style_pause_button(button,caption == "Resume")
 	return button
 
 func _button(caption: String, callback: Callable) -> Button:
@@ -532,12 +524,12 @@ func _render() -> void:
 	if state["phase"] == "day":
 		for index: int in range(int(state["beat"]) + 1):
 			var previous: Dictionary = Chapter.STORY[index]
-			_poses[str(previous["who"]).to_lower()] = int(previous.get("face", 0))
+			_poses[_actor_id(str(previous["who"]))] = int(previous.get("face", 0))
 	_journal.hide()
 	_portrait.show()
 	_dialogue.show()
 	_sending = false
-	_speaker.text = _protagonist().capitalize() + " · Thinking"
+	_speaker.text = ("Stephanie" if _protagonist() == "liza" else _protagonist().capitalize()) + " · Thinking"
 	var phase: String = str(state["phase"])
 	_app_shortcuts.visible = phase in ["notes", "capture"]
 	for index: int in _app_shortcuts.get_child_count():
@@ -557,12 +549,21 @@ func _render() -> void:
 		_set_line((str(beat["caption"]) + " " if beat.has("caption") else "") + str(beat["line"]), str(beat.get("voice", "")))
 		if bool(beat.get("mail", false)) and not _is_caption_sentence():
 			_phone.configure_chapter("read", state)
+		elif beat.has("call") and not _is_caption_sentence():
+			_phone.configure_chapter("call", state)
 	elif Chapter.TASKS.has(phase):
 		_portrait.hide()
 		_journal.show()
 		_journal.tooltip_text = str(Chapter.TASKS[phase].tip)
 		var progress_row: HBoxContainer = HBoxContainer.new()
 		_journal_body.add_child(progress_row)
+		if Chapter.ID == "mod_01_ch_02":
+			var live_star: UI.ObjectiveStar = UI.ObjectiveStar.new()
+			live_star.name = "LiveObjectiveStar"
+			live_star.custom_minimum_size = Vector2(28,28) / maxf(0.25,get_viewport().get_final_transform().get_scale().y)
+			live_star.size_flags_vertical = SIZE_SHRINK_CENTER
+			live_star.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			progress_row.add_child(live_star)
 		var task_text: VBoxContainer = UI.column(progress_row, 4)
 		task_text.size_flags_horizontal = SIZE_EXPAND_FILL
 		var task_title: Label = UI.label(str(Chapter.TASKS[phase].title), 24, Color("4FE0D4"))
@@ -580,6 +581,7 @@ func _render() -> void:
 		hint.autowrap_mode = TextServer.AUTOWRAP_OFF
 		progress_row.add_child(hint)
 		_phone.configure_chapter(phase, state)
+		_update_live_star()
 		_set_line(str(Chapter.TASKS[phase].line), str(Chapter.TASKS[phase].get("voice", "")))
 	elif phase == "seal":
 		if Chapter.ID == "mod_01_ch_01":
@@ -729,6 +731,15 @@ func _evidence_summary() -> String:
 		result += " · " + status
 	return result
 
+func _update_live_star() -> void:
+	var star: UI.ObjectiveStar = _journal_body.find_child("LiveObjectiveStar",true,false) as UI.ObjectiveStar
+	if star == null: return
+	var phase: String = str(state.phase)
+	var task: Dictionary = Chapter.TASKS[phase]
+	star.earned = phase not in state.get("star_blocked",[]) and state[task.field].size() >= int(task.total)
+	star.modulate = Color("FF5C5C") if phase in state.get("star_blocked",[]) else Color.WHITE
+	star.queue_redraw()
+
 func _next_chapter_id() -> String:
 	var explicit_next: Variant = Chapter.get("NEXT_CHAPTER")
 	if explicit_next is String: return explicit_next
@@ -744,6 +755,7 @@ func _next_chapter() -> void:
 
 func _set_line(text: String, voice: String = "") -> void:
 	_voice.clear_clip()
+	_voice.telephone = state.get("phase") == "day" and Chapter.STORY[int(state.beat)].has("call") and str(Chapter.STORY[int(state.beat)].get("who","")).begins_with("Jobert")
 	_voice_waiting_for_continue = false
 	_voice.suspend_clip(not _can_act())
 	_line_voice = voice
@@ -782,6 +794,8 @@ func _set_line(text: String, voice: String = "") -> void:
 func _show_sentence() -> void:
 	if _typing != null and _typing.is_valid(): _typing.kill()
 	var text: String = _sentences[_sentence]
+	var wait_for_action: bool = state.get("phase") == "day" and bool(Chapter.STORY[int(state.beat)].get("voice_after_action",false)) and (int(_phone.state.get("beat",-1)) != int(state.beat) or not _phone.phase_ready())
+	if wait_for_action: text = "Send the login-page screenshot to Jobert."
 	_flashback = Chapter.ID == "mod_01_ch_01" and _thought_override and text.begins_with("At the time, it felt like")
 	_memory_overlay.visible = _flashback
 	_line.text = text
@@ -813,7 +827,7 @@ func _show_sentence() -> void:
 		_update_advance()
 		_update_story_presentation()
 		return
-	if not _line_voice.is_empty():
+	if not _line_voice.is_empty() and not wait_for_action:
 		_voice.play_clip(_line_voice)
 		_line_voice = ""
 	_resume_voice_page()
@@ -919,7 +933,7 @@ func _open_chat(generation: int) -> void:
 	_apply_pause()
 
 func _chat_focus(person: String, pose: int) -> void:
-	_chat_speaker = person.to_lower()
+	_chat_speaker = _actor_id(person)
 	_poses[_chat_speaker] = pose
 	_load_art()
 
@@ -1010,6 +1024,7 @@ func _finish_time_card() -> void:
 	if _motion != null and _motion.is_valid(): _motion.kill()
 	for control: Control in [_dialogue,_phone,_journal]: control.modulate.a = 1.0
 	_motion = create_tween()
+	_motion.finished.connect(func() -> void: _motion = null)
 	_motion.tween_property(_caption_black,"modulate:a",0.0,0.05 if SettingsService.reduced_motion else 0.5)
 	_motion.tween_callback(func() -> void:
 		_caption_black.hide()
@@ -1040,6 +1055,7 @@ func _evidence_changed(snapshot: Dictionary) -> void:
 	if Chapter.ID == "mod_03_ch_03": state.alert_read = snapshot.alert_read
 	var summary: Label = _journal_body.find_child("EvidenceSummary", true, false) as Label
 	if summary != null: summary.text = _evidence_summary()
+	_update_live_star()
 	_save()
 	_update_advance()
 
@@ -1048,7 +1064,7 @@ func _thought(text: String) -> void:
 	if (Chapter.NUMBER >= 2 or Chapter.get("FULL_WIDTH_INVESTIGATION") == true) and Chapter.TASKS.has(state.phase):
 		_phone.show_feedback(text)
 		return
-	_speaker.text = _protagonist().capitalize() + " · Thinking"
+	_speaker.text = ("Stephanie" if _protagonist() == "liza" else _protagonist().capitalize()) + " · Thinking"
 	_thought_override = true
 	var clip: String = ""
 	if Chapter.ID == "mod_01_ch_01":
@@ -1062,6 +1078,9 @@ func _thought(text: String) -> void:
 
 func _phase_finished() -> void:
 	if not _can_act() or not _phone.phase_ready(): return
+	if state.phase == "day" and bool(Chapter.STORY[int(state.beat)].get("voice_after_action",false)):
+		_show_sentence()
+		_layout()
 	if state.phase == "sleep" and (_is_chat_beat() or Chapter.get("EPILOGUE_PHONE") == true):
 		_advance()
 		return
@@ -1293,8 +1312,12 @@ func _replay() -> void:
 	state = PlayerManager.begin_story_attempt(Chapter.ID, true, not _testing)
 	_render()
 
+# Keep the legacy cast key so saved poses and hosted asset IDs remain compatible.
+func _actor_id(person: String) -> String:
+	return "liza" if person.to_lower() == "stephanie" else person.to_lower()
+
 func _protagonist() -> String:
-	return str(Chapter.get("PROTAGONIST")).to_lower() if Chapter.get("PROTAGONIST") is String else "john"
+	return _actor_id(str(Chapter.get("PROTAGONIST"))) if Chapter.get("PROTAGONIST") is String else "john"
 
 func _load_art() -> void:
 	if state.is_empty(): return
@@ -1326,7 +1349,7 @@ func _load_art() -> void:
 		_approach_audio.stream_paused = not _can_act() or _voice_waiting_for_continue
 	elif _approach_audio != null:
 		_approach_audio.stop()
-	var person: String = str(beat["who"]).to_lower() if phase == "day" else _protagonist()
+	var person: String = _actor_id(str(beat["who"])) if phase == "day" else _protagonist()
 	if _chat_started and _is_chat_beat():
 		# Chat senders are remote, not physical actors in John's room.
 		person = _protagonist()
@@ -1344,12 +1367,25 @@ func _load_art() -> void:
 	if _is_chat_beat(): present = [_protagonist()]
 	# John is already seated in the night artwork; never overlay a second John.
 	_cast_stage.visible = approach == null and scene_art == null and not _is_caption_sentence() and location not in ["john_desk_night", "john_bed_night", "intro_morning"] and phase in ["day", "seal", "sleep"]
+	if _first_person_phone(): _cast_stage.hide()
+	_bg.modulate = Color(0.45,0.45,0.5) if _first_person_phone() else Color.WHITE
+	if _first_person_phone() and location in ["john_desk_night","john_bed_night"] and _bg.texture != null:
+		# Use the room's desk/window area, avoiding a third-person John behind his own hands.
+		var room: AtlasTexture = AtlasTexture.new()
+		room.atlas = _bg.texture
+		room.region = Rect2(room.atlas.get_size() * Vector2(0.68,0),room.atlas.get_size() * Vector2(0.32,1))
+		_bg.texture = room
 	for id: String in _cast:
 		_cast[id].visible = present.has(id)
 		_cast[id].texture = _actor_texture(id, _poses[id])
 		if id == person and phase == "day" and beat.has("portrait_art"):
 			var portrait_art: Texture2D = AssetManager.get_texture(str(beat.portrait_art))
-			if portrait_art != null: _cast[id].texture = portrait_art
+			if portrait_art != null:
+				# Frame the authored pose from head to knees, at dialogue-portrait scale.
+				var portrait_crop: AtlasTexture = AtlasTexture.new()
+				portrait_crop.atlas = portrait_art
+				portrait_crop.region = Rect2(portrait_art.get_size() * Vector2(0.1,0), portrait_art.get_size() * Vector2(0.8,0.72))
+				_cast[id].texture = portrait_crop
 	_portrait = _cast.get(person, _cast[_protagonist()])
 	_cast_stage.move_child(_portrait, _cast_stage.get_child_count() - 1)
 	if _focus != null and _focus.is_valid(): _focus.kill()
@@ -1421,6 +1457,9 @@ func _update_story_presentation() -> void:
 	var focused: bool = _active and internal and _protagonist() == "john" and not _is_caption_sentence() and phase != "done" and not _revealing
 	if focused: _speaker.text = "John · Thinking"
 	_background_focus.set_shader_parameter("focus_area", PAINTED_FOCUS.get(_display_art,Vector4.ZERO))
+	if _first_person_phone():
+		focused = true
+		_background_focus.set_shader_parameter("focus_area",Vector4.ZERO)
 	if focused == _thought_target and not SettingsService.reduced_motion: return
 	_thought_target = focused
 	if _thought_tween != null and _thought_tween.is_valid(): _thought_tween.kill()
@@ -1499,7 +1538,7 @@ func _layout() -> void:
 	var phase: String = str(state.get("phase", "day"))
 	var top: float = touch + 16
 	var investigation: bool = Chapter.TASKS.has(phase)
-	var task_height: float = touch + (48 if Chapter.ID == "mod_01_ch_02" else 20) / physical
+	var task_height: float = touch + (34 if Chapter.ID == "mod_01_ch_02" else 20) / physical
 	var phone_top: float = top + (task_height + 10 if investigation else 0.0)
 	_phone.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
 	_phone.position = Vector2(w * 0.49, phone_top)
@@ -1524,6 +1563,23 @@ func _layout() -> void:
 	var dialogue_height: float = maxf(h * (0.34 if has_phone else 0.27), (185.0 if has_phone else 130.0) / physical)
 	_dialogue.position = Vector2(0,h - dialogue_height)
 	_dialogue.size = Vector2(w * 0.47 if has_phone else w, dialogue_height)
+	var dialogue_style: StyleBoxFlat = _dialogue.get_theme_stylebox("panel") as StyleBoxFlat
+	dialogue_style.set_content_margin_all(12 / physical if _first_person_phone() else 24)
+	if _first_person_phone():
+		# A centered close-up with a compact subtitle rail; controls stay above the dialogue.
+		var subtitle_height: float = 92 / physical
+		var composing_attachment: bool = bool(Chapter.STORY[int(state.beat)].get("voice_after_action",false)) and not _phone.phase_ready()
+		if _chat_started or composing_attachment: subtitle_height = 0.0
+		_dialogue.position = Vector2(w * 0.04,h - subtitle_height)
+		_dialogue.size = Vector2(w * 0.92,subtitle_height)
+		var available_height: float = maxf(110 / physical, h - top - subtitle_height - 10 / physical)
+		var phone_width: float = minf(w * 0.86, minf(980 / physical, available_height * 2.15))
+		var phone_height: float = minf(available_height, phone_width / 1.95)
+		_phone.position = Vector2((w - phone_width) * 0.5, top + (available_height - phone_height) * 0.5)
+		_phone.size = Vector2(phone_width, phone_height)
+		_phone._metrics()
+		_cast_stage.hide()
+		if _chat_started or composing_attachment: _dialogue.hide()
 	_journal.position = Vector2(0,top)
 	_journal.size = Vector2(w * 0.44, minf(240 / physical, _dialogue.position.y - top - 16))
 	var journal_style: StyleBoxFlat = _journal.get_theme_stylebox("panel") as StyleBoxFlat
@@ -1569,6 +1625,7 @@ func _layout() -> void:
 		if node.has_meta("compact_instruction"):
 			(node as Label).visible = h * physical >= 500
 	_line.add_theme_font_size_override("normal_font_size", maxi(32,int((24.0 if has_phone else 28.0) / physical)))
+	if _first_person_phone(): _line.add_theme_font_size_override("normal_font_size",ceili(20 / physical))
 	_speaker.add_theme_font_size_override("font_size", maxi(24,int(18 / physical)))
 	_heading.add_theme_font_size_override("font_size", maxi(20,int(14 / physical)))
 	_advance_button.custom_minimum_size = Vector2.ONE * touch
@@ -1590,10 +1647,13 @@ func _layout() -> void:
 	_perk_panel.size = Vector2(w * 0.86, h - top - 12)
 	_layout_results(w, h, top, physical)
 
+func _first_person_phone() -> bool:
+	return not state.is_empty() and state.get("phase") == "day" and _phone.visible and bool(Chapter.STORY[int(state.beat)].get("first_person",false)) and not _is_caption_sentence()
+
 func _layout_menu(w: float, h: float, physical: float) -> void:
 	var padding: float = 20 / physical
 	var gap: float = 10 / physical
-	var side: float = minf(minf(380 / physical, w - padding * 2), h - padding * 2)
+	var width: float = minf(380 / physical, w - padding * 2)
 	var style: StyleBoxFlat = _menu.get_theme_stylebox("panel") as StyleBoxFlat
 	for edge: String in ["left", "right", "top", "bottom"]: style.set("content_margin_" + edge, padding)
 	_menu_body.add_theme_constant_override("separation", int(gap))
@@ -1605,7 +1665,8 @@ func _layout_menu(w: float, h: float, physical: float) -> void:
 			button.custom_minimum_size = Vector2(0, 48 / physical)
 			button.autowrap_mode = TextServer.AUTOWRAP_OFF
 			button.add_theme_font_size_override("font_size", ceili(24 / physical))
-	_menu.size = Vector2(side, side)
+	var height: float = padding * 2 + 36 / physical + 3 * (48 / physical + gap)
+	_menu.size = Vector2(width, height)
 	_menu.position = (Vector2(w, h) - _menu.size) * 0.5
 
 func _layout_results(w: float, h: float, top: float, physical: float) -> void:

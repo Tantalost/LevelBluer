@@ -132,7 +132,6 @@ func _show_briefing() -> void:
 		var column: VBoxContainer = UI.column(panel, 10)
 		column.add_child(UI.label("YOUR MISSION" if section == "mission" else "WHY IT MATTERS", 26, CYAN))
 		_brief_text(column, str(brief[section]), 28)
-	content.add_child(UI.label("Practice PC only. No real links, files or passwords. Take your time.", 24, UI.MUTED))
 	_start_button = UI.button("LET'S INVESTIGATE", _start_simulation, true)
 	_start_button.name = "StartSimulation"
 	_start_button.custom_minimum_size.y = 64
@@ -151,10 +150,12 @@ func _brief_text(parent: Node, text: String, font_size: int) -> void:
 
 func set_activity_paused(paused: bool) -> void:
 	_activity_paused = paused
+	if is_instance_valid(_pc): _pc.set_communication_paused(_activity_paused or _app_paused)
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_APPLICATION_FOCUS_OUT]: _app_paused = true
 	elif what in [NOTIFICATION_APPLICATION_RESUMED, NOTIFICATION_APPLICATION_FOCUS_IN]: _app_paused = false
+	if is_instance_valid(_pc): _pc.set_communication_paused(_activity_paused or _app_paused)
 
 func _process(delta: float) -> void:
 	if _started or _activity_paused or _app_paused or not is_visible_in_tree(): return

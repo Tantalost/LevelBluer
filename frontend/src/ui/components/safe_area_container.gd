@@ -29,27 +29,26 @@ func _apply() -> void:
 	if not is_inside_tree():
 		return
 
-	var window_size := DisplayServer.window_get_size()
+	var window_size: Vector2i = DisplayServer.window_get_size()
 	if window_size.x <= 0 or window_size.y <= 0:
 		return
 
-	var safe := DisplayServer.get_display_safe_area()
-	var visible_size := get_viewport().get_visible_rect().size
+	# Only mobile exposes device cutouts here. A desktop monitor work-area
+	# origin (taskbar position) is not an inset inside the emulation window.
+	var safe: Rect2i = DisplayServer.get_display_safe_area() if OS.has_feature("android") or OS.has_feature("ios") else Rect2i(Vector2i.ZERO, window_size)
+	var visible_size: Vector2 = get_viewport().get_visible_rect().size
 
 	# The safe area comes back in real device pixels, but our margins are in
 	# stretched viewport units. Convert between the two or the insets will be
 	# wrong by exactly the stretch factor.
-	var scale_x := visible_size.x / float(window_size.x)
-	var scale_y := visible_size.y / float(window_size.y)
+	var scale_x: float = visible_size.x / float(window_size.x)
+	var scale_y: float = visible_size.y / float(window_size.y)
 
-	# Clamp to zero. On desktop the "safe area" is the whole monitor, which is
-	# larger than the game window and yields negative insets; on Android the
-	# values are real. Clamping gives correct behaviour on both without
-	# branching on platform.
-	var left := maxi(0, int(safe.position.x * scale_x)) + extra_margin
-	var top := maxi(0, int(safe.position.y * scale_y)) + extra_margin
-	var right := maxi(0, int((window_size.x - safe.end.x) * scale_x)) + extra_margin
-	var bottom := maxi(0, int((window_size.y - safe.end.y) * scale_y)) + extra_margin
+	# Clamp reported device insets to zero before adding game padding.
+	var left: int = maxi(0, int(safe.position.x * scale_x)) + extra_margin
+	var top: int = maxi(0, int(safe.position.y * scale_y)) + extra_margin
+	var right: int = maxi(0, int((window_size.x - safe.end.x) * scale_x)) + extra_margin
+	var bottom: int = maxi(0, int((window_size.y - safe.end.y) * scale_y)) + extra_margin
 	
 	add_theme_constant_override("margin_left", left)
 	add_theme_constant_override("margin_top", top)

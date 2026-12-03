@@ -3,7 +3,7 @@ extends RefCounted
 const ID: String = "mod_03_ch_02"
 const NUMBER: int = 2
 const TITLE: String = "They Know My Name"
-const PROTAGONIST: String = "Liza"
+const PROTAGONIST: String = "Stephanie"
 const PHONE_PATH: String = "res://src/gameplay/decision/known_details_phone.gd"
 const BACKGROUND_ASSET: String = "story_bg_mod3_library_research_v1"
 const NIGHT_BACKGROUND: String = "mod3_library_research_v1"
@@ -19,26 +19,26 @@ const TASKS: Dictionary = {
  "permission":{"title":"02 / Knowledge or permission?","tip":"Knowing a public detail does not verify a role or grant access to an account.","line":"A name is not an access pass.","field":"domains","total":1,"next":"preserve"},
  "preserve":{"title":"03 / Preserve the comparison","tip":"The post shows the details could be copied. It does not show who copied them or identify the caller.","line":"Record what the sources support.","field":"captures","total":1,"next":"seal"}
 }
-const CALLER_EXCERPT: String = "Liza, event expense coordinator for 6 November? We have your event details on file. You're speaking with the right security team. Authorize us to access your wallet so we can protect the event funds."
-const PUBLIC_POST: String = "SCHOOL CLUB / PUBLIC ANNOUNCEMENT\nPublished before the unexpected call\nEvent volunteer: Liza\nRole: Event expense coordinator\nEvent date: 6 November"
+const CALLER_EXCERPT: String = "Stephanie, event expense coordinator for 6 November? We have your event details on file. You're speaking with the right security team. Authorize us to access your wallet so we can protect the event funds."
+const PUBLIC_POST: String = "SCHOOL CLUB / PUBLIC ANNOUNCEMENT\nPublished before the unexpected call\nEvent volunteer: Stephanie\nRole: Event expense coordinator\nEvent date: 6 November"
 const DETAILS: Array[Dictionary] = [
- {"id":"name","caller":"Liza","post":"Event volunteer: Liza"},
+ {"id":"name","caller":"Stephanie","post":"Event volunteer: Stephanie"},
  {"id":"role","caller":"Event expenses","post":"Role: Event expense coordinator"},
  {"id":"date","caller":"6 November","post":"Event date: 6 November"}
 ]
 const CHAT_MESSAGES: Array[Dictionary] = []
 const MESSAGES: Array[Dictionary] = [{"id":"public","sender":"Account Security (unverified)","address":"New voicemail","subject":"Public details / claimed permission","body":CALLER_EXCERPT,"phrase":"Knowing details does not authorize account access.","suspicious":true}]
 const STORY: Array[Dictionary] = [
- {"mood":"mystery", "who":"Liza","voice":"v1794323614/levelblue/voice/mod_03/ch_02/liza_01.mp3","face":4,"bg":"mod3_covered_walkway_v1","cast":["liza"],"caption":"After the call. The covered walkway outside the briefing room.","line":"I chose the wallet app's Support route. Before I could check with them, a new voicemail arrived. My phone apparently doesn't believe in breathing room.","art":"story_bg_mod3_covered_walkway_v1"},
- {"who":"Liza","voice":"v1794323629/levelblue/voice/mod_03/ch_02/liza_02.mp3","face":3,"bg":"mod3_covered_walkway_v1","cast":["liza"],"line":"Another message under Account Security. Still just a displayed label.","mail":true,"art":"story_bg_mod3_covered_walkway_v1"},
- {"mood":"suspense", "who":"Liza","voice":"v1794323643/levelblue/voice/mod_03/ch_02/liza_03.mp3","face":2,"bg":"mod3_covered_walkway_v1","cast":["liza","john"],"line":"They knew the event. I didn't tell them that.","art":"story_bg_mod3_covered_walkway_v1"},
+ {"mood":"mystery", "who":"Stephanie","voice":"v1794323614/levelblue/voice/mod_03/ch_02/liza_01.mp3","face":4,"bg":"mod3_covered_walkway_v1","cast":["liza"],"caption":"After the call. The covered walkway outside the briefing room.","line":"I chose the wallet app's Support route. Before I could check with them, a new voicemail arrived. My phone apparently doesn't believe in breathing room.","art":"story_bg_mod3_covered_walkway_v1"},
+ {"who":"Stephanie","voice":"v1794323629/levelblue/voice/mod_03/ch_02/liza_02.mp3","face":3,"bg":"mod3_covered_walkway_v1","cast":["liza"],"line":"Another message under Account Security. Still just a displayed label.","mail":true,"art":"story_bg_mod3_covered_walkway_v1"},
+ {"mood":"suspense", "who":"Stephanie","voice":"v1794323643/levelblue/voice/mod_03/ch_02/liza_03.mp3","face":2,"bg":"mod3_covered_walkway_v1","cast":["liza","john"],"line":"They knew the event. I didn't tell them that.","art":"story_bg_mod3_covered_walkway_v1"},
  {"mood":"mystery", "who":"John","face":4,"bg":"mod3_covered_walkway_v1","cast":["liza","john"],"line":"Who else could have seen it?","art":"story_bg_mod3_covered_walkway_v1"},
- {"who":"Liza","voice":"v1794323675/levelblue/voice/mod_03/ch_02/liza_04.mp3","face":4,"bg":"mod3_library_research_v1","cast":["liza","john"],"caption":"The library research corner. A few minutes later.","line":"Here's the club announcement. Public. My name, my role, the date. I was worried about a secret. We made it a poster.","art":"story_bg_mod3_library_research_v1"},
- {"who":"Liza","voice":"v1794323690/levelblue/voice/mod_03/ch_02/liza_05.mp3","face":1,"bg":"mod3_library_research_v1","cast":["liza"],"line":"So they did their homework. That doesn't make them the teacher.","art":"story_bg_mod3_library_research_v1"},
+ {"who":"Stephanie","voice":"v1794323675/levelblue/voice/mod_03/ch_02/liza_04.mp3","face":4,"bg":"mod3_library_research_v1","cast":["liza","john"],"caption":"The library research corner. A few minutes later.","line":"Here's the club announcement. Public. My name, my role, the date. I was worried about a secret. We made it a poster.","art":"story_bg_mod3_library_research_v1"},
+ {"who":"Stephanie","voice":"v1794323690/levelblue/voice/mod_03/ch_02/liza_05.mp3","face":1,"bg":"mod3_library_research_v1","cast":["liza"],"line":"So they did their homework. That doesn't make them the teacher.","art":"story_bg_mod3_library_research_v1"},
  {"who":"John","face":0,"bg":"mod3_library_research_v1","cast":["liza","john"],"line":"The post explains where someone could find those details. It doesn't tell us who called.","art":"story_bg_mod3_library_research_v1"},
- {"mood":"resolve", "who":"Liza","voice":"v1794323705/levelblue/voice/mod_03/ch_02/liza_06.mp3","face":5,"bg":"mod3_library_research_v1","cast":["liza"],"line":"Let's save the comparison. Knowing about me isn't permission to get into my account.","art":"story_bg_mod3_library_research_v1"}
+ {"mood":"resolve", "who":"Stephanie","voice":"v1794323705/levelblue/voice/mod_03/ch_02/liza_06.mp3","face":5,"bg":"mod3_library_research_v1","cast":["liza"],"line":"Let's save the comparison. Knowing about me isn't permission to get into my account.","art":"story_bg_mod3_library_research_v1"}
 ]
-const EVIDENCE: String = "01 · Liza's name, event role and date were in the public club announcement before the voicemail.\n02 · The caller uses that knowledge to claim a security role and ask for account access. Neither is verified by public details.\n03 · Liza preserves the independently opened post beside the new voicemail.\n\nThe comparison shows a possible public source, not proof of how the caller obtained it. The caller's identity remains unknown; the post's author is not implicated."
+const EVIDENCE: String = "01 · Stephanie's name, event role and date were in the public club announcement before the voicemail.\n02 · The caller uses that knowledge to claim a security role and ask for account access. Neither is verified by public details.\n03 · Stephanie preserves the independently opened post beside the new voicemail.\n\nThe comparison shows a possible public source, not proof of how the caller obtained it. The caller's identity remains unknown; the post's author is not implicated."
 const SEAL_LINE: String = "They know the announcement. They don't own my trust."
 const SLEEP_LINE: String = "The public post and the voicemail are saved together. No permission to access my wallet was given.\n\nI still need the service's independent response. A familiar detail doesn't answer for them."
 const END_CAPTION: String = ""

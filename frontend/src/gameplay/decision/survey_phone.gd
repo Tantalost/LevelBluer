@@ -50,15 +50,26 @@ var _reply_stage: String = ""
 var _reply_elapsed: float = 0.0
 var _reply_draft: Label
 var _reply_status: Label
+var first_person: bool = false
+var _hands: AppViews.PhoneHands
 
 func _ready() -> void:
 	super._ready()
+	_hands = AppViews.PhoneHands.new()
+	_hands.phone = self
+	_hands.shell = _shell
+	add_child(_hands)
+	move_child(_hands,0)
+	_hands.hide()
+	AssetManager.sync_finished.connect(_refresh_hand_art)
 	# Bubble wrapping settles during container layout, after _render returns.
 	_content.resized.connect(_scroll_chat)
+	_content.get_parent().resized.connect(_scroll_chat.call_deferred)
 	_content.resized.connect(_scroll_reply)
 	_content.get_parent().resized.connect(_resize_camera)
 
 func _process(delta: float) -> void:
+	if is_instance_valid(_hands): _hands.typing = first_person and mode == "chat" and _chat_stage == "draft"
 	_tick_chat(delta)
 	_tick_mail_arrivals(delta)
 	_tick_reply(delta)
@@ -123,7 +134,58 @@ func _begin_chat_turn() -> void:
 
 func _send_chat() -> void:
 	if _locked or not is_visible_in_tree() or _app != "mail" or _chat_stage != "send": return
+	phone_gesture("send")
 	_deliver_chat()
+
+func phone_gesture(action: String) -> void:
+	if first_person and is_instance_valid(_hands) and not _locked: _hands.pulse(action)
+
+func _refresh_hand_art(_success: bool = true) -> void:
+	if not is_instance_valid(_hands): return
+	_hands.holding = AssetManager.get_texture("phone_hands_hold") if first_person else null
+	_hands.actions = AssetManager.get_texture("phone_hands_actions") if first_person else null
+	_hands.queue_redraw()
+
+func _first_person_metrics() -> void:
+	if not first_person or not is_instance_valid(_shell): return
+	var physical: float = maxf(0.25,get_viewport().get_final_transform().get_scale().y)
+	var margin: float = 16 / physical
+	var completed_chat: bool = mode == "chat" and phase_ready()
+	_shell.position = Vector2(margin,0)
+	_shell.size = Vector2(maxf(100,size.x - margin * 2),maxf(100,size.y - (62.0 if completed_chat else 6.0) / physical))
+	var frame: StyleBoxEmpty = _shell.get_theme_stylebox("panel") as StyleBoxEmpty
+	frame.content_margin_top = 16 / physical
+	frame.content_margin_bottom = 16 / physical
+	frame.content_margin_left = 42 / physical
+	frame.content_margin_right = 42 / physical
+	_status.show()
+	_status.add_theme_color_override("font_color", Color("8FF0E6"))
+	_status.add_theme_font_size_override("font_size", ceili(12 / physical))
+	_title.add_theme_color_override("font_color", Color("F3ECD6"))
+	_title.get_parent().add_theme_constant_override("separation", ceili(8 / physical))
+	_nav.visible = completed_chat
+	if completed_chat:
+		_nav.size = Vector2(maxf(130 / physical,_close.get_combined_minimum_size().x),48 / physical)
+		_nav.position = Vector2((size.x - _nav.size.x) * 0.5,size.y - 50 / physical)
+	_title.add_theme_font_size_override("font_size",ceili(18 / physical))
+	if is_instance_valid(_chat_footer):
+		_chat_draft.custom_minimum_size.y = 54 / physical
+		_chat_send.custom_minimum_size = Vector2.ONE * 48 / physical
+	for node: Node in _content.find_children("*","Label",true,false):
+		(node as Label).add_theme_font_size_override("font_size",ceili(18 / physical))
+	for node: Node in _content.find_children("*","Button",true,false):
+		var button: Button = node as Button
+		button.custom_minimum_size.y = 48 / physical
+		button.add_theme_font_size_override("font_size",ceili(18 / physical))
+		if button.name == "AnswerCall": button.custom_minimum_size.x = 112 / physical
+		if not button.has_meta("hand_feedback"):
+			button.set_meta("hand_feedback",true)
+			button.pressed.connect(phone_gesture.bind("send" if button.name == "SendAttachment" else "tap"))
+	var face: TextureRect = _content.find_child("CallPortrait",true,false) as TextureRect
+	if face != null: face.custom_minimum_size = Vector2(52,56) / physical
+	(_content.get_parent() as ScrollContainer).vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	_shell.queue_redraw()
+	_hands.queue_redraw()
 
 func _deliver_chat() -> void:
 	_chat_history.append(_chat_index)
@@ -136,19 +198,36 @@ func _build_chat() -> void:
 	for index: int in _chat_history:
 		var entry: Dictionary = chat_entries[index]
 		var own: bool = entry["who"] == "John"
-		var bubble: PanelContainer = UI.panel(_content)
-		var style: StyleBoxFlat = UI.box(Color("153B37") if own else Color("FFFFFF"), Color("d9cbb8"), 14)
-		style.set_corner_radius_all(16)
+		var row: HBoxContainer = HBoxContainer.new()
+		row.name = "OutgoingMessage" if own else "IncomingMessage"
+		_content.add_child(row)
+		var spacer: Control = Control.new()
+		spacer.custom_minimum_size.x = 32
+		spacer.size_flags_horizontal = SIZE_EXPAND_FILL
+		if own: row.add_child(spacer)
+		var bubble: PanelContainer = UI.panel(row)
+		bubble.size_flags_horizontal = SIZE_EXPAND_FILL
+		bubble.size_flags_stretch_ratio = 5.0
+		var style: StyleBoxFlat = UI.box(Color("153B37") if own else Color("FFFFFF"), Color("a8b9b1"), 12)
+		style.set_corner_radius_all(14)
+		style.corner_radius_bottom_right = 3 if own else 14
+		style.corner_radius_bottom_left = 14 if own else 3
+		style.shadow_size = 0
 		bubble.add_theme_stylebox_override("panel", style)
-		var body: VBoxContainer = UI.column(bubble, 8)
+		var body: VBoxContainer = UI.column(bubble, 6)
 		body.add_child(UI.label(str(entry["who"]), 22, Color("4FE0D4") if own else Color("365b63")))
 		body.add_child(UI.label(str(entry["text"]), 26, Color("F3ECD6") if own else INK))
+		if own:
+			var receipt: Label = UI.label("Sent", 18, Color("8FF0E6"))
+			receipt.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			body.add_child(receipt)
+		else: row.add_child(spacer)
 	_chat_status = UI.label("", 22, Color("365b63"))
 	_content.add_child(_chat_status)
 	if _chat_stage == "typing":
 		_chat_status.text = str(chat_entries[_chat_index]["who"]) + " is typing…"
 	elif _chat_stage in ["draft", "send"]:
-		_chat_status.text = "John · Writing a message"
+		_chat_status.text = "Typing…"
 	elif _chat_stage == "done":
 		_chat_status.text = "Seen by everyone"
 	# The composer stays below the scroll viewport, never inside chat history.
@@ -247,6 +326,10 @@ func configure_chapter(next_mode: String, snapshot: Dictionary) -> void:
 	_chat_stage = "draft" if mode == "chat" else "stopped"
 	_chat_elapsed = 0.0
 	state = snapshot.duplicate(true)
+	first_person = state.get("phase", "") == "day" and bool(Chapter.STORY[int(state.beat)].get("first_person",false))
+	clip_contents = not first_person
+	_refresh_hand_art()
+	_hands.visible = first_person
 	_mail_arrivals = Chapter.ID == "mod_01_ch_01" and mode == "read" and str(state.get("phase","")) == "day" and (state.get("read",[]) as Array).is_empty()
 	_mail_elapsed = arrival_time
 	_mail_scroll_pending = false
@@ -869,6 +952,11 @@ func _fit_shell() -> void:
 		_shell.queue_redraw()
 
 func _draw_frame() -> void:
+	if first_person:
+		var physical: float = maxf(0.25, get_viewport().get_final_transform().get_scale().y)
+		var header_end: float = _title.global_position.y - _shell.global_position.y + _title.size.y + 4 / physical
+		AppViews.draw_handset(_shell, 1.0 / physical, header_end)
+		return
 	if Chapter.get("FULL_WIDTH_INVESTIGATION") != true:
 		super._draw_frame()
 		return
@@ -903,6 +991,12 @@ func _resize_camera() -> void:
 	_camera._layout_sheet()
 
 func stop() -> void:
+	if is_instance_valid(_hands):
+		_hands.hide()
+		_hands.typing = false
+		_hands.gesture = "hold"
+	first_person = false
+	clip_contents = true
 	_reply_stage = ""
 	_reply_draft = null
 	_reply_status = null

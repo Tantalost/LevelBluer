@@ -96,6 +96,47 @@ static func art(id: String, height: float) -> TextureRect:
 	image.clip_contents = true
 	return image
 
+## Presentation only: one native touch target; the hearing owner supplies callbacks.
+static func dossier_action(title: String, detail: String, status: String, kind: IntelPixelIcon.Kind, action: Callable, u: float, featured: bool = false, complete: bool = false) -> Button:
+	var result: Button = button("", action, u)
+	result.accessibility_name = "%s. %s. %s" % [title, status, detail]
+	result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	result.custom_minimum_size.y = (94 if featured else 76) * u
+	var accent: Color = GREEN if complete else (CYAN if featured else Color("8FAAC4"))
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		var style: StyleBoxFlat = UI.journal_box(Color("0E2A28") if featured else CARD, accent if state != "normal" or featured else BORDER, 0)
+		style.set_corner_radius_all(ceili(12 * u))
+		style.corner_detail = 1
+		style.shadow_size = ceili(3 * u)
+		style.border_width_left = ceili(4 * u)
+		if state == "pressed": style.bg_color = Color("153B37")
+		if state == "focus": style.bg_color = Color.TRANSPARENT
+		result.add_theme_stylebox_override(state, style)
+	var margin: MarginContainer = MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	result.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	for edge: String in ["left", "right", "top", "bottom"]:
+		margin.add_theme_constant_override("margin_" + edge, ceili(8 * u))
+	var column: VBoxContainer = UI.column(margin, ceili(5 * u))
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var top: HBoxContainer = HBoxContainer.new()
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top.add_theme_constant_override("separation", ceili(10 * u))
+	column.add_child(top)
+	var icon: IntelPixelIcon = IntelPixelIcon.new()
+	icon.kind = kind
+	icon.ink_override = accent
+	icon.custom_minimum_size = Vector2(20, 20) * u
+	top.add_child(icon)
+	var state_label: Label = copy(status if featured else title, u, accent if featured else CREAM, 14 if featured else 20)
+	state_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	state_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	top.add_child(state_label)
+	if featured: column.add_child(copy(title, u, CREAM, 24))
+	column.add_child(copy(detail, u, Color("B6C9D6"), 16))
+	return result
+
 static func grayscale(image: TextureRect) -> void:
 	var shader: Shader = Shader.new()
 	shader.code = "shader_type canvas_item; void fragment(){ vec4 c=texture(TEXTURE,UV); float g=dot(c.rgb,vec3(.299,.587,.114)); COLOR=vec4(vec3(g)*.78,c.a); }"
@@ -194,6 +235,9 @@ class TitleImpact extends Control:
 	var elapsed: float = 0.0
 	var gentle: bool = false
 	func _draw() -> void:
+		if effect_style == "final_connection":
+			_draw_final_connection()
+			return
 		if effect_style == "paper_reveal":
 			_draw_paper_title()
 			return
@@ -225,6 +269,39 @@ class TitleImpact extends Control:
 			for index: int in 8:
 				var y: float = size.y*(index/8.0)
 				draw_line(Vector2(0,y),Vector2(size.x, y-size.y*.2),Color(CYAN,(.55-elapsed)*.3),2)
+
+	func _draw_final_connection() -> void:
+		var u: float = ConfrontationWidgets.unit(self)
+		draw_rect(Rect2(Vector2.ZERO,size),Color.BLACK)
+		var backdrop: Texture2D = AssetManager.get_texture("hearing_debate_v1")
+		if backdrop != null and elapsed < .45:
+			draw_texture_rect(backdrop,Rect2(Vector2.ZERO,size),false,Color(1,1,1,1.0-smoothstep(0.0,.45,elapsed)))
+		var caption: String = "FOUR CLAIMS CHALLENGED"
+		var start: float = .35
+		var end: float = 1.35
+		if elapsed >= 1.35:
+			caption = "ONE DETAIL REMAINS"
+			start = 1.35
+			end = 2.55
+		if elapsed >= 2.55:
+			caption = "FINAL CONNECTION"
+			start = 2.55
+			end = 4.2
+		var alpha: float = smoothstep(start,start+.22,elapsed)*(1.0-smoothstep(end-.20,end,elapsed))
+		var pixels: int = ceili(clampf(size.x/22.0,22*u,42*u))
+		draw_string(UI.FONT,Vector2(16*u,size.y*.51),caption,HORIZONTAL_ALIGNMENT_CENTER,size.x-32*u,pixels,Color(CREAM if elapsed < 2.55 else CYAN,alpha))
+		if elapsed >= 1.9:
+			var convergence: float = 1.0 if gentle else smoothstep(1.9,2.65,elapsed)
+			var glow: float = smoothstep(1.9,2.65,elapsed)
+			for side: float in [-1.0,1.0]:
+				for index: int in 3:
+					var origin: Vector2 = size*Vector2(.5+side*.43,.28+index*.21)
+					var destination: Vector2 = size*Vector2(.5+side*.25,.67)
+					draw_line(origin,origin.lerp(destination,convergence),Color(CYAN,.28*glow),u,true)
+			var span: float = size.x*.25*convergence
+			draw_line(size*Vector2(.5,.67)-Vector2(span,0),size*Vector2(.5,.67)+Vector2(span,0),Color(CYAN,.65*glow),2*u,true)
+		if elapsed >= 2.55:
+			draw_string(UI.FONT,Vector2(16*u,size.y*.80),"FOLLOW THE EVIDENCE",HORIZONTAL_ALIGNMENT_CENTER,size.x-32*u,ceili(16*u),Color(CREAM,alpha*.7))
 
 	func _draw_paper_title() -> void:
 		var u: float = ConfrontationWidgets.unit(self)
@@ -262,10 +339,11 @@ class TitleImpact extends Control:
 		draw_string(UI.FONT,Vector2(16*u,size.y*.93),"CHAPTER 05 / MAKE YOUR ARGUMENT",HORIZONTAL_ALIGNMENT_CENTER,size.x-32*u,ceili(17*u),CYAN)
 
 static func portrait_asset(person: String) -> String:
+	if person == "Stephanie": return "story_liza_poses"
 	if person == "Sir Rham": return "story_rham_poses"
-	return "story_" + person.to_lower() + "_poses" if person in ["Amani","Liza","Mika"] else "chapter1_" + person.to_lower()
+	return "story_" + person.to_lower() + "_poses" if person in ["Amani","Stephanie","Mika","Dan"] else "chapter1_" + person.to_lower()
 
-static func draw_person(canvas: Control, person: String, rect: Rect2, pose: int = 0, tint: Color = Color.WHITE, close_up: bool = false) -> void:
+static func draw_person(canvas: Control, person: String, rect: Rect2, pose: int = 0, tint: Color = Color.WHITE, close_up: bool = false, grounded: bool = false) -> void:
 	var sheet: Texture2D = AssetManager.get_texture(portrait_asset(person))
 	if sheet == null:
 		# Camera-off participants remain part of the remote hearing.
@@ -274,18 +352,18 @@ static func draw_person(canvas: Control, person: String, rect: Rect2, pose: int 
 		return
 	var split: float = float({"John":512.0,"Eric":524.0,"Jobert":546.0}.get(person,512.0))
 	var source: Rect2 = Rect2((pose%3)*512,0 if pose < 3 else split,512,split if pose < 3 else 1024-split)
-	if person in ["Amani","Liza","Sir Rham","Mika"]:
+	if person in ["Amani","Stephanie","Sir Rham","Mika","Dan"]:
 		var cell: Vector2 = sheet.get_size()/Vector2(3,2)
 		source = Rect2(Vector2(pose%3,int(pose/3))*cell,cell)
 		source.position.x += cell.x*.14
 		source.size.x *= .72
 	else:
 		source.position.x += 100 if close_up else 38
-	if person not in ["Amani","Liza","Sir Rham","Mika"]: source.size.x -= 200 if close_up else 76
-	source.size.y *= .51 if close_up else .7
+	if person not in ["Amani","Stephanie","Sir Rham","Mika","Dan"]: source.size.x -= 200 if close_up else 76
+	source.size.y *= 1.0 if grounded else .51 if close_up else .7
 	var ratio: float = minf(rect.size.x/source.size.x,rect.size.y/source.size.y)
 	var image_size: Vector2 = source.size*ratio
-	canvas.draw_texture_rect_region(sheet,Rect2(rect.position+Vector2((rect.size.x-image_size.x)*.5,0),image_size),source,tint)
+	canvas.draw_texture_rect_region(sheet,Rect2(rect.position+Vector2((rect.size.x-image_size.x)*.5,rect.size.y-image_size.y if grounded else 0.0),image_size),source,tint)
 
 class CommandAnimation extends Control:
 	var protagonist: String = "John"
@@ -544,6 +622,8 @@ class CastPanel extends Control:
 	var u: float = 1.0
 	var transition: float = 1.0
 	var gentle: bool = false
+	var reflecting: bool = false
+	var pose_override: int = -1
 	func _draw() -> void:
 		var background: Texture2D = AssetManager.get_texture(backdrop)
 		draw_rect(Rect2(Vector2.ZERO,size),BG)
@@ -554,11 +634,12 @@ class CastPanel extends Control:
 		draw_colored_polygon(PackedVector2Array([Vector2(size.x*.13,0),Vector2(size.x*.78,0),Vector2(size.x*.66,size.y),Vector2(size.x*.03,size.y)]),Color(.05,.16,.15,.28))
 		var offset: float = 0 if gentle else (1-smoothstep(0,.4,transition))*40*u
 		var pose: int = [1,5,2,3][round_index] if speaker == "Jobert" else 4 if speaker == protagonist else 0
-		ConfrontationWidgets.draw_person(self,speaker,Rect2(size.x*.2+offset,-18*u,size.x*.49,size.y*1.15),pose)
+		if pose_override >= 0: pose = clampi(pose_override,0,5)
+		if not reflecting: ConfrontationWidgets.draw_person(self,speaker,Rect2(size.x*.2+offset,-18*u,size.x*.49,size.y*1.15),pose)
 		# A close-up sits in an angled broadcast frame, not a shared physical room.
 		var inset: Rect2 = Rect2(size.x*.77,0,size.x*.23,size.y*.79)
 		draw_rect(inset,Color(.06,.12,.25,.82))
-		ConfrontationWidgets.draw_person(self,speaker,inset,pose,Color.WHITE,true)
+		if not reflecting: ConfrontationWidgets.draw_person(self,speaker,inset,pose,Color.WHITE,true)
 		draw_colored_polygon(PackedVector2Array([Vector2(inset.position.x,0),Vector2(inset.position.x+25*u,0),Vector2(inset.position.x,size.y*.79)]),PANEL)
 		draw_line(Vector2(inset.position.x+25*u,0),Vector2(inset.position.x,size.y*.79),CREAM,3*u)
 		draw_string(UI.FONT,Vector2(inset.position.x+12*u,size.y*.73),speaker.to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,ceili(16*u),CREAM)
@@ -591,6 +672,8 @@ class DebateStage extends Control:
 	var load_button: Button
 	var hold_button: Button
 	var reflection_button: Button
+	var thought_backdrop: ColorRect
+	var thought_portrait: Control
 	var claim_panel: PanelContainer
 	var claim_stack: VBoxContainer
 	var banner: Label
@@ -616,6 +699,39 @@ class DebateStage extends Control:
 		portraits.gentle = gentle
 		portraits.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(portraits)
+		# Reuse the story's focus treatment: only the already-drawn scene is softened.
+		# The thinking portrait, dialogue and touch controls are drawn afterward.
+		thought_backdrop = ColorRect.new()
+		thought_backdrop.name = "ThoughtBackdrop"
+		thought_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var thought_shader: Shader = Shader.new()
+		thought_shader.code = """shader_type canvas_item;
+			uniform sampler2D scene : hint_screen_texture, repeat_disable, filter_linear;
+			void fragment() {
+				vec2 step_uv = SCREEN_PIXEL_SIZE * 3.0;
+				vec3 soft = texture(scene, SCREEN_UV).rgb * 0.25;
+				soft += texture(scene, SCREEN_UV + vec2(step_uv.x,0.0)).rgb * 0.125;
+				soft += texture(scene, SCREEN_UV - vec2(step_uv.x,0.0)).rgb * 0.125;
+				soft += texture(scene, SCREEN_UV + vec2(0.0,step_uv.y)).rgb * 0.125;
+				soft += texture(scene, SCREEN_UV - vec2(0.0,step_uv.y)).rgb * 0.125;
+				soft += texture(scene, SCREEN_UV + step_uv).rgb * 0.0625;
+				soft += texture(scene, SCREEN_UV - step_uv).rgb * 0.0625;
+				soft += texture(scene, SCREEN_UV + vec2(step_uv.x,-step_uv.y)).rgb * 0.0625;
+				soft += texture(scene, SCREEN_UV + vec2(-step_uv.x,step_uv.y)).rgb * 0.0625;
+				float grey = dot(soft,vec3(0.299,0.587,0.114));
+				COLOR = vec4(vec3(grey * 0.70),1.0);
+			}"""
+		var thought_material: ShaderMaterial = ShaderMaterial.new()
+		thought_material.shader = thought_shader
+		thought_backdrop.material = thought_material
+		thought_backdrop.hide()
+		add_child(thought_backdrop)
+		thought_portrait = Control.new()
+		thought_portrait.name = "ThinkingSpeaker"
+		thought_portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		thought_portrait.draw.connect(_draw_thinking_speaker)
+		thought_portrait.hide()
+		add_child(thought_portrait)
 		claim_panel = PanelContainer.new()
 		claim_panel.add_theme_stylebox_override("panel",UI.box(Color(.02,.04,.09,.82),Color(0,0,0,0),ceili(10*u)))
 		add_child(claim_panel)
@@ -677,25 +793,31 @@ class DebateStage extends Control:
 		if not is_instance_valid(portraits): return
 		portraits.position = Vector2.ZERO
 		portraits.size = Vector2(size.x,maxf(0,size.y-58*u))
+		thought_backdrop.size = portraits.size
+		thought_portrait.size = portraits.size
 		var width: float = size.x*.74
 		claim_panel.position.x = 8*u
 		claim_panel.size.x = width
 		if target.visible:
 			target.custom_minimum_size.y = maxf(64*u,claim_text.get_content_height()+12*u)
 		var height: float = claim_stack.get_combined_minimum_size().y+20*u
-		claim_panel.position.y = maxf(30*u,size.y-66*u-height)
+		claim_panel.position.y = maxf(30*u,size.y-(8*u if reflecting else 66*u)-height)
 		claim_panel.size = Vector2(width,height)
 		load_button.position = Vector2(0,size.y-50*u)
 		load_button.size = Vector2(size.x-92*u,50*u)
 		hold_button.position = Vector2(size.x-84*u,size.y-50*u)
 		hold_button.size = Vector2(84*u,50*u)
-		reflection_button.position = load_button.position
-		reflection_button.size = load_button.size
+		reflection_button.size = Vector2(minf(270*u,size.x-32*u),52*u)
+		reflection_button.position = (size-reflection_button.size)*.5
 		var banner_x: float = 0 if gentle else maxf(0,(entrance-2.0)/.4)*size.x
 		banner.position = Vector2(banner_x,portraits.size.y*.32)
 		banner.size = Vector2(size.x,74*u)
 
-	func show_statement(speaker: String, text: String, weak_point: String, armed: String, held: bool) -> void:
+	func _draw_thinking_speaker() -> void:
+		var area: Vector2 = thought_portrait.size
+		ConfrontationWidgets.draw_person(thought_portrait,portraits.protagonist,Rect2(area.x*.2,-18*u,area.x*.49,area.y*1.15),0)
+
+	func show_statement(speaker: String, text: String, weak_point: String, armed: String, held: bool, face: int = -1) -> void:
 		if _speaker != speaker:
 			transition = 0
 			_speaker = speaker
@@ -718,6 +840,11 @@ class DebateStage extends Control:
 		load_button.text = "> "+str(case_data.exhibit(armed).get("title","LOAD EVIDENCE"))+ ("  _" if armed.is_empty() else " / READY")
 		hold_button.text = "RESUME" if held else "HOLD"
 		portraits.speaker = speaker
+		portraits.pose_override = face
+		portraits.reflecting = reflecting
+		thought_backdrop.visible = reflecting
+		thought_portrait.visible = reflecting
+		thought_portrait.queue_redraw()
 		load_button.visible = not reflecting
 		reflection_button.visible = reflecting
 		_arrange.call_deferred()
@@ -751,83 +878,190 @@ class EvidenceDrawer extends PanelContainer:
 	var first: String = ""
 	var tiles: Dictionary[String,Button] = {}
 	var hinted: String = ""
+	var body: BoxContainer
+	var grid_scroll: ScrollContainer
+	var grid: GridContainer
+	var document: PanelContainer
+	var footer: HBoxContainer
+	var selection_label: Label
+	var card_tags: Dictionary[String,Label] = {}
+	var item_order: Array[String] = []
 
 	func build(options: Array, scale_unit: float, hint: String = "", review: bool = false, comparison: bool = false) -> void:
 		u = scale_unit
 		compare = comparison
 		hinted = hint
-		add_theme_stylebox_override("panel",UI.box(CREAM,CYAN,ceili(12*u)))
-		var layout: VBoxContainer = UI.column(self,ceili(8*u))
+		add_theme_stylebox_override("panel",UI.box(PANEL,CYAN,ceili(12*u)))
+		var layout: VBoxContainer = UI.column(self,ceili(10*u))
 		var header: HBoxContainer = HBoxContainer.new()
 		layout.add_child(header)
-		var heading: Label = ConfrontationWidgets.copy("CASE RECORD / "+("COMPARE TWO" if compare else "EVIDENCE"),u,INK)
+		var heading: Label = ConfrontationWidgets.copy("COMPARE EXHIBITS" if compare else "CASE RECORD",u,CREAM,22)
 		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		header.add_child(heading)
 		header.add_child(ConfrontationWidgets.button("CLOSE",func() -> void: closed.emit(),u))
-		var body: HBoxContainer = HBoxContainer.new()
+		body = BoxContainer.new()
 		body.add_theme_constant_override("separation",ceili(12*u))
 		body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 		layout.add_child(body)
-		var grid_scroll: ScrollContainer = ScrollContainer.new()
+		grid_scroll = ScrollContainer.new()
 		grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 		grid_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		grid_scroll.size_flags_stretch_ratio = .42
+		grid_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		grid_scroll.size_flags_stretch_ratio = .4
 		body.add_child(grid_scroll)
-		var grid: GridContainer = GridContainer.new()
+		grid = GridContainer.new()
 		grid.columns = 2
 		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		grid.add_theme_constant_override("h_separation",ceili(8*u))
 		grid.add_theme_constant_override("v_separation",ceili(8*u))
 		grid_scroll.add_child(grid)
+		grid.minimum_size_changed.connect(_fit_strip)
 		for id: String in options:
-			var item: Dictionary = case_data.exhibit(id)
-			var tile: Button = ConfrontationWidgets.button(str(item.mark)+"\n"+str(item.title),_select.bind(id),u)
-			tile.custom_minimum_size = Vector2(100,88)*u
+			item_order.append(id)
+			var item: Dictionary = exhibit_overrides.get(id,case_data.exhibit(id))
+			var tile: Button = ConfrontationWidgets.button("",_select.bind(id),u)
+			tile.custom_minimum_size = Vector2(180,132)*u
 			tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			tile.name = "Evidence_"+id
-			if id == hint:
-				tile.text += "\nHINT"
-				tile.add_theme_stylebox_override("normal",UI.box(Color("153b37"),GREEN,ceili(8*u)))
+			tile.accessibility_name = str(item.title)
+			for style: String in ["normal","hover","pressed","focus"]:
+				tile.add_theme_stylebox_override(style,StyleBoxEmpty.new())
 			grid.add_child(tile)
 			tiles[id] = tile
-		preview = UI.scroll_column(body)
-		(preview.get_parent() as Control).size_flags_stretch_ratio = .58
-		select_button = ConfrontationWidgets.button("SELECT AN EXHIBIT",_commit,u,true)
+			tile.draw.connect(_draw_card.bind(tile,id))
+			var content: VBoxContainer = VBoxContainer.new()
+			content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tile.add_child(content)
+			content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			content.offset_left = 12*u
+			content.offset_top = 10*u
+			content.offset_right = -12*u
+			content.offset_bottom = -10*u
+			content.add_theme_constant_override("separation",ceili(6*u))
+			var badge: HBoxContainer = HBoxContainer.new()
+			badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			content.add_child(badge)
+			var icon: EvidenceIcon = EvidenceIcon.new()
+			icon.kind = id
+			icon.custom_minimum_size = Vector2(38,32)*u
+			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			badge.add_child(icon)
+			var tag: Label = ConfrontationWidgets.copy("EXHIBIT %02d" % item_order.size(),u,CYAN,13)
+			tag.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			badge.add_child(tag)
+			card_tags[id] = tag
+			var title: Label = ConfrontationWidgets.copy(str(item.title),u,CREAM,18)
+			title.size_flags_vertical = Control.SIZE_EXPAND_FILL
+			content.add_child(title)
+			content.add_child(ConfrontationWidgets.copy(str(item.source),u,Color("a5bdcc"),13))
+			content.minimum_size_changed.connect(_fit_card.bind(tile,content))
+		document = PanelContainer.new()
+		document.add_theme_stylebox_override("panel",UI.box(CREAM,Color("c4b99b"),ceili(14*u)))
+		document.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		document.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		document.size_flags_stretch_ratio = .6
+		body.add_child(document)
+		preview = UI.scroll_column(document)
+		preview.add_theme_constant_override("separation",ceili(8*u))
+		footer = HBoxContainer.new()
+		footer.add_theme_constant_override("separation",ceili(12*u))
+		footer.visible = not review or compare
+		layout.add_child(footer)
+		selection_label = ConfrontationWidgets.copy("Select an exhibit",u,CREAM,17)
+		selection_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		footer.add_child(selection_label)
+		select_button = ConfrontationWidgets.button("LOAD EVIDENCE",_commit,u,true)
+		select_button.custom_minimum_size.x = 190*u
 		select_button.disabled = true
-		select_button.visible = not review or compare
-		layout.add_child(select_button)
+		footer.add_child(select_button)
+		resized.connect(_arrange)
+		_arrange()
 		if not options.is_empty(): _select(str(options[0]))
 
+	func _arrange() -> void:
+		if not is_instance_valid(body): return
+		var narrow: bool = size.x/u < 620
+		body.vertical = narrow
+		grid.columns = maxi(1,item_order.size()) if narrow else (2 if size.x/u >= 1050 else 1)
+		grid_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO if narrow else ScrollContainer.SCROLL_MODE_DISABLED
+		grid_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if narrow else ScrollContainer.SCROLL_MODE_AUTO
+		grid_scroll.size_flags_vertical = Control.SIZE_FILL if narrow else Control.SIZE_EXPAND_FILL
+		grid_scroll.custom_minimum_size = Vector2(0,148*u if narrow else 0)
+		grid_scroll.size_flags_stretch_ratio = .4
+		document.size_flags_stretch_ratio = .6
+		for tile: Button in tiles.values():
+			tile.custom_minimum_size.x = (210 if narrow else 180)*u
+			tile.queue_redraw()
+		_fit_strip()
+
+	func _fit_card(tile: Button, content: VBoxContainer) -> void:
+		tile.custom_minimum_size.y = maxf(132*u,content.get_combined_minimum_size().y+20*u)
+
+	func _fit_strip() -> void:
+		if is_instance_valid(body) and body.vertical:
+			grid_scroll.custom_minimum_size.y = maxf(148*u,grid.get_combined_minimum_size().y+16*u)
+
+	func _draw_card(tile: Button, id: String) -> void:
+		var cut: float = 12*u
+		var edge: Vector2 = tile.size-Vector2.ONE*u
+		var points: PackedVector2Array = [Vector2(u,u),Vector2(edge.x-cut,u),Vector2(edge.x,cut),edge,Vector2(cut,edge.y),Vector2(u,edge.y-cut),Vector2(u,u)]
+		var selected: bool = id == chosen
+		var accent: Color = CYAN if selected else (ORANGE if id == first else BORDER)
+		tile.draw_colored_polygon(points,Color("153b37") if selected else CARD)
+		tile.draw_polyline(points,accent,2*u,true)
+		if tile.has_focus(): tile.draw_polyline(points,CREAM,2*u,true)
+
+	func _refresh_cards() -> void:
+		for id: String in tiles:
+			var status: String = "EXHIBIT %02d" % (item_order.find(id)+1)
+			if id == first: status = "PINNED"
+			if id == chosen: status = "SELECTED"
+			if id == hinted: status += " / HINT"
+			card_tags[id].text = status
+			card_tags[id].add_theme_color_override("font_color",ORANGE if id == hinted or id == first else CYAN)
+			tiles[id].queue_redraw()
+
 	func _select(id: String) -> void:
+		if not tiles.has(id): return
 		chosen = id
-		for key: String in tiles:
-			var fill: Color = Color("153b37") if key in [id,hinted] else CARD
-			var border: Color = GREEN if key == hinted else (CYAN if key == id else BORDER)
-			tiles[key].add_theme_stylebox_override("normal",UI.box(fill,border,ceili(8*u)))
+		_refresh_cards()
 		UI.clear(preview)
 		if compare and not first.is_empty(): _detail(first)
-		_detail(id)
-		select_button.disabled = compare and first == id
-		select_button.text = "PIN FIRST EXHIBIT" if compare and first.is_empty() else ("COMPARING / CLOSE WHEN READY" if compare else "LOAD THIS EVIDENCE")
-		if compare and not first.is_empty(): select_button.disabled = true
+		if first != id: _detail(id)
+		(preview.get_parent() as ScrollContainer).scroll_vertical = 0
+		var item: Dictionary = exhibit_overrides.get(id,case_data.exhibit(id))
+		selection_label.text = str(item.title)
+		select_button.disabled = compare and not first.is_empty()
+		select_button.text = "PIN EXHIBIT" if compare and first.is_empty() else ("COMPARING" if compare else "LOAD EVIDENCE")
+		if compare and not first.is_empty():
+			selection_label.text = "Select another exhibit to compare" if first == id else "Two exhibits / Close when ready"
 
 	func _detail(id: String) -> void:
 		var item: Dictionary = exhibit_overrides.get(id,case_data.exhibit(id))
+		preview.add_child(ConfrontationWidgets.copy(("PINNED / " if id == first else "")+str(item.source),u,Color("315b57"),14))
+		var heading: HBoxContainer = HBoxContainer.new()
+		heading.add_theme_constant_override("separation",ceili(12*u))
+		preview.add_child(heading)
 		var illustration: EvidenceIcon = EvidenceIcon.new()
 		illustration.kind = id
-		illustration.custom_minimum_size.y = 62*u
+		illustration.custom_minimum_size = Vector2(38,32)*u
+		illustration.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		illustration.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		preview.add_child(illustration)
-		preview.add_child(ConfrontationWidgets.copy(str(item.title),u,INK,21))
-		preview.add_child(ConfrontationWidgets.copy(str(item.source),u,Color("315b57"),16))
-		preview.add_child(ConfrontationWidgets.copy(str(item.detail),u,INK))
+		heading.add_child(illustration)
+		var title: Label = ConfrontationWidgets.copy(str(item.title),u,INK,21)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		heading.add_child(title)
+		var rule: HSeparator = HSeparator.new()
+		preview.add_child(rule)
+		preview.add_child(ConfrontationWidgets.copy(str(item.detail),u,INK,20))
 
 	func _commit() -> void:
 		if chosen.is_empty(): return
 		if compare:
+			if not first.is_empty(): return
 			first = chosen
-			select_button.text = "CHOOSE A SECOND EXHIBIT"
-			select_button.disabled = true
+			_select(chosen)
 		else: evidence_selected.emit(chosen)
 
 class EvidenceIcon extends Control:
@@ -870,11 +1104,26 @@ class ClosingArgument extends VBoxContainer:
 	var stage: HBoxContainer
 	var instruction: Label
 	var page_button: Button
+	var beats: Array = []
+	var beat_index: int = 0
+	var result_shown: bool = false
+	var result_correct: bool = false
+	var confirm: Button
+	var prompt: Label
+	var progress: ProgressBar
+	var choices: Array[Button] = []
+	var error_age: float = -1.0
+	var error_art: TextureRect
 
 	func build(saved: Array, scale_unit: float) -> void:
 		order = saved.duplicate()
 		u = scale_unit
 		add_theme_constant_override("separation",ceili(8*u))
+		var authored: Variant = case_data.get("COMIC_BEATS")
+		if authored is Array and not authored.is_empty():
+			beats = authored
+			_build_guided()
+			return
 		instruction = ConfrontationWidgets.copy("Tap a frame below, then tap its place in the story.",u)
 		add_child(instruction)
 		stage = HBoxContainer.new()
@@ -914,6 +1163,13 @@ class ClosingArgument extends VBoxContainer:
 		_draw_slots()
 
 	func _select(id: String) -> void:
+		if not beats.is_empty():
+			if result_shown: return
+			selected = id
+			confirm.disabled = false
+			for choice: Button in choices:
+				choice.button_pressed = str(choice.get_meta("frame_id")) == id
+			return
 		selected = id
 		instruction.text = "Selected: "+str(case_data.frame(id).title).get_slice(" / ",1)+" / Tap a panel."
 		if not str(case_data.frame(id).title).contains(" / "): instruction.text = "Selected: "+str(case_data.frame(id).title)+" / Tap a panel."
@@ -923,6 +1179,9 @@ class ClosingArgument extends VBoxContainer:
 		_draw_slots()
 
 	func _draw_slots() -> void:
+		if not beats.is_empty():
+			_draw_beat()
+			return
 		UI.clear(stage)
 		page_button.text = "PAGE %d / 2 / TURN" % (page+1)
 		for index: int in range(page*3,page*3+3):
@@ -948,6 +1207,149 @@ class ClosingArgument extends VBoxContainer:
 	func _place(slot: int) -> void:
 		if selected.is_empty(): return
 		frame_placed.emit(selected,slot)
+
+	func _build_guided() -> void:
+		instruction = ConfrontationWidgets.copy("",u,CYAN,18)
+		add_child(instruction)
+		progress = ProgressBar.new()
+		progress.max_value = beats.size()
+		progress.show_percentage = false
+		progress.custom_minimum_size.y = 6*u
+		progress.add_theme_stylebox_override("background",UI.box(CARD,BORDER,0))
+		progress.add_theme_stylebox_override("fill",UI.box(CYAN,CYAN,0))
+		add_child(progress)
+		prompt = ConfrontationWidgets.copy("",u,CREAM,22)
+		prompt.custom_minimum_size.y = 54*u
+		prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		add_child(prompt)
+		stage = HBoxContainer.new()
+		stage.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		stage.add_theme_constant_override("separation",ceili(10*u))
+		add_child(stage)
+		confirm = ConfrontationWidgets.button("CONFIRM FRAME",_confirm_beat,u,true)
+		add_child(confirm)
+		_draw_beat()
+
+	func _draw_beat() -> void:
+		_clear_error_effect()
+		UI.clear(stage)
+		choices.clear()
+		selected = ""
+		result_shown = false
+		result_correct = false
+		beat_index = beats.size()
+		var matched: int = 0
+		for index: int in beats.size():
+			if str(order[index]) == str(case_data.COMIC_ORDER[index]): matched += 1
+			elif beat_index == beats.size(): beat_index = index
+		progress.value = matched
+		prompt.modulate = Color.WHITE
+		if beat_index == beats.size():
+			instruction.text = "STORY REBUILT / 6 OF 6"
+			prompt.text = "The moments connect. Replay John's account with the records and admission in place."
+			confirm.text = "CONTINUE TO RECONSTRUCTION"
+			confirm.disabled = false
+			var recap: Label = ConfrontationWidgets.copy("SURVEY  /  FALSE ADVISER  /  PAYOUT CALL\nPRIZE  /  HEARING  /  ADMISSION",u,CYAN,24)
+			recap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			recap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			recap.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			stage.add_child(recap)
+			return
+		instruction.text = "REBUILD THE STORY / %d OF %d · CHOOSE THE MATCHING FRAME" % [beat_index+1,beats.size()]
+		prompt.text = str(beats[beat_index].prompt)
+		confirm.text = "CONFIRM FRAME"
+		confirm.disabled = true
+		for id: String in beats[beat_index].options:
+			var item: Dictionary = case_data.frame(id)
+			var tile: Button = ConfrontationWidgets.button("",_select.bind(id),u)
+			tile.name = "StoryFrame_"+id
+			tile.set_meta("frame_id",id)
+			tile.toggle_mode = true
+			tile.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			tile.custom_minimum_size.y = 90*u
+			tile.clip_contents = true
+			var title: String = str(item.title)
+			if title.contains(" / "): title = title.get_slice(" / ",1)
+			tile.accessibility_name = title
+			stage.add_child(tile)
+			choices.append(tile)
+			var thumb: TextureRect = ConfrontationWidgets.art(str(item.art),0)
+			tile.add_child(thumb)
+			thumb.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			thumb.offset_bottom = -48*u
+			if id in ["survey","eric_alone","dan_prank","challenge","admission"]:
+				var actor: Control = Control.new()
+				actor.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				thumb.add_child(actor)
+				actor.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+				actor.draw.connect(func() -> void:
+					var cast: PackedStringArray = ["John","Eric","Jobert"] if id == "survey" else ["Eric"] if id == "eric_alone" else ["Dan"] if id == "dan_prank" else ["John"] if id == "challenge" else ["Jobert"]
+					var width: float = actor.size.x*(.6 if cast.size() > 1 else 1.0)
+					for index: int in cast.size():
+						var face: int = 4 if cast[index] == "John" else 2 if cast[index] == "Jobert" else 0
+						var left: float = actor.size.x*(-.1+index*.3) if cast.size() > 1 else 0.0
+						ConfrontationWidgets.draw_person(actor,cast[index],Rect2(Vector2(left,0),Vector2(width,actor.size.y)),face,Color.WHITE,false,true))
+				actor.resized.connect(actor.queue_redraw)
+			var caption: Label = ConfrontationWidgets.copy(title,u,CREAM,18)
+			caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			caption.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			caption.add_theme_stylebox_override("normal",UI.box(Color(.02,.04,.09,.9),BORDER,ceili(4*u)))
+			tile.add_child(caption)
+			caption.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+			caption.offset_top = -48*u
+			var outline: Control = Control.new()
+			outline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			tile.add_child(outline)
+			outline.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			outline.draw.connect(func() -> void:
+				var tint: Color = Color("FF5C5C") if result_shown and not result_correct else CYAN
+				outline.draw_rect(Rect2(Vector2.ONE*2*u,outline.size-Vector2.ONE*4*u),tint if tile.button_pressed else BORDER,false,(3 if tile.button_pressed else 1)*u))
+			tile.toggled.connect(func(_pressed: bool) -> void: outline.queue_redraw())
+			outline.resized.connect(outline.queue_redraw)
+
+	func show_result(correct: bool, explanation: String) -> void:
+		result_shown = true
+		result_correct = correct
+		instruction.text = "MOMENT MATCHED" if correct else "CHECK THIS MEMORY"
+		prompt.text = explanation
+		prompt.modulate = GREEN if correct else Color("FF5C5C")
+		_clear_error_effect()
+		for tile: Button in choices:
+			tile.disabled = true
+			(tile.get_child(tile.get_child_count()-1) as Control).queue_redraw()
+			if not correct and str(tile.get_meta("frame_id")) == selected:
+				error_art = tile.get_child(0) as TextureRect
+				error_age = 0.0
+		advance_feedback(0.0,SettingsService.reduced_motion)
+		if correct: progress.value = mini(beats.size(),int(progress.value)+1)
+		confirm.text = "CONTINUE" if correct else "TRY AGAIN"
+		confirm.disabled = false
+
+	## Driven by the chapter's interactive clock, so pause/backgrounding freezes feedback.
+	func advance_feedback(delta: float, gentle: bool) -> void:
+		if error_age < 0.0 or not is_instance_valid(error_art): return
+		error_age += delta
+		if error_age >= .45:
+			_clear_error_effect()
+			return
+		var strength: float = 1.0-smoothstep(.06,.45,error_age)
+		error_art.modulate = Color.WHITE.lerp(Color(1.0,.38,.38),strength*.65)
+		error_art.position.x = 0.0 if gentle else sin(error_age*TAU*9)*5*u*strength
+
+	func _clear_error_effect() -> void:
+		if is_instance_valid(error_art):
+			error_art.modulate = Color.WHITE
+			error_art.position.x = 0.0
+		error_art = null
+		error_age = -1.0
+
+	func _confirm_beat() -> void:
+		if result_shown:
+			_draw_beat()
+		elif beat_index == beats.size():
+			check_requested.emit()
+		elif not selected.is_empty():
+			frame_placed.emit(selected,beat_index)
 
 class MeetingLights extends Control:
 	var elapsed: float = 0.0

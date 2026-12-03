@@ -32,7 +32,7 @@ const STORY: Array[Dictionary] = [
  {"who":"Amani","face":2,"bg":NIGHT_BACKGROUND,"cast":["mika","amani"],"line":"That was about Mika's hand-painted banner. Look one message up."},
  {"who":"Mika","face":2,"bg":NIGHT_BACKGROUND,"cast":["mika","amani"],"line":"They kept your sentence and cut away what you were replying to?"},
  {"who":"Amani","face":0,"bg":NIGHT_BACKGROUND,"cast":["mika","amani"],"line":"I tried following the arrow from the gate. I didn't try their download."},
- {"mood":"resolve", "who":"Liza","face":2,"bg":NIGHT_BACKGROUND,"cast":["mika","liza"],"line":"Can you warn us without sending us the thing?"},
+ {"mood":"resolve", "who":"Stephanie","face":2,"bg":NIGHT_BACKGROUND,"cast":["mika","liza"],"line":"Can you warn us without sending us the thing?"},
  {"who":"Mika","face":5,"bg":NIGHT_BACKGROUND,"cast":["mika"],"line":"Yes. First I'll keep the crop beside the original. The missing message matters."}
 ]
 const SEAL_LINE: String = "Crop and original saved with their sources. Club warned. No package forwarded."

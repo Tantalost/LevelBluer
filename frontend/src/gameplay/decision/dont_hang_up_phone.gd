@@ -62,7 +62,7 @@ func _render() -> void:
 		if phase_ready():
 			_activity_success("CODE KEPT PRIVATE / CALL ENDED\nVerify through Support in the wallet app you already use. No code was shared; the reset's outcome still needs independent confirmation.")
 		else:
-			_activity_text("CALL ENDED / NO PENALTY\nWhat should Liza do with the code?")
+			_activity_text("CALL ENDED / NO PENALTY\nWhat should Stephanie do with the code?")
 			_choices("KEEP PRIVATE / CHECK SUPPORT", _keep_private, "SHARE IT TO STOP THE PAYMENT", _wrong.bind("The alert says the code resets a password. Keep it private and verify through the wallet's own Support route."))
 		_activity_text("RECEIVED PRESSURE" if state.call_received > 0 else "REVIEW GUIDANCE / NOT RECEIVED CALL EVIDENCE")
 		_activity_text("The claim that hanging up ends protection discourages an independent check. It does not authenticate the caller.")

@@ -118,6 +118,64 @@ func _ready() -> void:
 	_bind_existing.call_deferred(get_tree().root)
 	_apply_buses()
 
+## Private to one voice player. Removing the bus discards its delay buffers on pause/exit.
+func memory_voice_bus(owner: Node, remote: bool = false) -> StringName:
+	var destination: StringName = telephone_bus() if remote else &"SFX"
+	var bus_name: StringName = StringName("MemoryVoice_%d" % owner.get_instance_id())
+	if AudioServer.get_bus_index(bus_name) >= 0: return bus_name
+	AudioServer.add_bus()
+	var index: int = AudioServer.bus_count - 1
+	AudioServer.set_bus_name(index,bus_name)
+	AudioServer.set_bus_send(index,destination)
+	var echo: AudioEffectDelay = AudioEffectDelay.new()
+	echo.dry = 1.0
+	echo.tap1_delay_ms = 190.0
+	echo.tap1_level_db = -16.0
+	echo.tap1_pan = 0.0
+	echo.tap2_active = false
+	echo.feedback_active = false
+	AudioServer.add_bus_effect(index,echo)
+	var room: AudioEffectReverb = AudioEffectReverb.new()
+	room.room_size = .35
+	room.damping = .7
+	room.predelay_msec = 55.0
+	room.predelay_feedback = .1
+	room.wet = .12
+	room.dry = 1.0
+	AudioServer.add_bus_effect(index,room)
+	return bus_name
+
+func release_memory_voice(owner: Node) -> void:
+	var index: int = AudioServer.get_bus_index(StringName("MemoryVoice_%d" % owner.get_instance_id()))
+	if index >= 0: AudioServer.remove_bus(index)
+
+func telephone_bus() -> StringName:
+	# Only explicitly routed remote dialogue enters this bus; SFX retains user volume/mute.
+	if AudioServer.get_bus_index(&"Telephone") >= 0: return &"Telephone"
+	AudioServer.add_bus()
+	var index: int = AudioServer.bus_count - 1
+	AudioServer.set_bus_name(index, &"Telephone")
+	AudioServer.set_bus_send(index, &"SFX")
+	var high_pass: AudioEffectHighPassFilter = AudioEffectHighPassFilter.new()
+	high_pass.cutoff_hz = 320.0
+	AudioServer.add_bus_effect(index, high_pass)
+	var low_pass: AudioEffectLowPassFilter = AudioEffectLowPassFilter.new()
+	low_pass.cutoff_hz = 3400.0
+	AudioServer.add_bus_effect(index, low_pass)
+	var compressor: AudioEffectCompressor = AudioEffectCompressor.new()
+	compressor.threshold = -18.0
+	compressor.ratio = 2.5
+	compressor.attack_us = 1500.0
+	compressor.release_ms = 120.0
+	compressor.gain = 2.0
+	AudioServer.add_bus_effect(index, compressor)
+	var texture: AudioEffectDistortion = AudioEffectDistortion.new()
+	texture.mode = AudioEffectDistortion.MODE_LOFI
+	texture.drive = 0.08
+	texture.keep_hf_hz = 3400.0
+	AudioServer.add_bus_effect(index, texture)
+	return &"Telephone"
+
 func _bind_existing(node: Node) -> void:
 	_on_node_added(node)
 	for child: Node in node.get_children():

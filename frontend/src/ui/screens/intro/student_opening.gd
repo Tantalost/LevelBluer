@@ -871,7 +871,7 @@ func _refresh_art(_success: bool) -> void:
 		"opening_five_victims_john_v4": "Five people. Five traps. Shock, confusion, tears, anger and sadness.",
 		"opening_v2_john": "John stares at his phone in disbelief after the prize trap.",
 		"opening_v2_amani": "Amani has no phone signal. Messages appear under her identity.",
-		"opening_v2_liza": "Liza sees a wallet security alert during the supposed support call.",
+		"opening_v2_liza": "Stephanie sees a wallet security alert during the supposed support call.",
 		"opening_v2_rham": "Sir Rham discovers the supposed school coordinator was false.",
 		"opening_v2_mika": "Mika's event-file offer asks to install something unexpected."
 	}

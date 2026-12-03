@@ -50,6 +50,34 @@ static func box(fill: Color = PANEL, border: Color = Color("3b626a"), padding: i
 	b.shadow_offset = Vector2(3, 4)
 	return b
 
+## Lightweight shared pause chrome; the paused scene remains visible behind it.
+static func pause_panel(unit: float = 1.0) -> StyleBoxFlat:
+	var style: StyleBoxFlat = box(Color("0A1730",.86),Color("8FF0E6",.38),ceili(22*unit))
+	style.set_border_width_all(1)
+	style.set_corner_radius_all(ceili(20*unit))
+	style.corner_detail = 8
+	style.shadow_color = Color("050B18",.32)
+	style.shadow_size = ceili(18*unit)
+	style.shadow_offset = Vector2(0,6*unit)
+	return style
+
+## Style existing pause controls without changing their callbacks or touch targets.
+static func style_pause_button(button: Button, primary: bool = false, unit: float = 1.0) -> void:
+	for state: String in ["normal","hover","pressed","focus"]:
+		var fill: Color = Color("153B37",.62) if primary else Color("102040",.22)
+		if state in ["hover","pressed"]: fill = Color("153B37",.88)
+		var border: Color = Color("4FE0D4",.65) if primary else Color("8FF0E6",.16)
+		if state == "focus":
+			fill = Color.TRANSPARENT
+			border = Color("8FF0E6",.8)
+		var style: StyleBoxFlat = box(fill,border,ceili(12*unit))
+		style.set_border_width_all(1)
+		style.set_corner_radius_all(ceili(12*unit))
+		style.shadow_size = 0
+		button.add_theme_stylebox_override(state,style)
+	for state: String in ["font_color","font_hover_color","font_pressed_color","font_focus_color"]:
+		button.add_theme_color_override(state,Color("8FF0E6") if primary else Color("F3ECD6"))
+
 ## Shared beveled pages for the Worlds and Missions journals.
 static func journal_box(fill: Color, border: Color, padding: int) -> StyleBoxFlat:
 	var style: StyleBoxFlat = box(fill, border, padding)

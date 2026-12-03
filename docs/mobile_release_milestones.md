@@ -220,7 +220,7 @@ The release build installs and passes against the deployed environment; mandator
 
 - The delivery target is the whole tested mobile application, including Story, Lessons, BKT and PvP, by 19 November; research fieldwork and analysis are outside this window.
 - The governing campaign is the current school story. The user explicitly selected this over the old BlueTech campaign on 30 October. Legacy scenario mechanics remain reusable, but their corporate plot does not constrain the new story.
-- The user approved the five-chapter-per-module structure and Amani/Liza/Sir Rham/Mika protagonist assignments on 30 October. The chapter breakdown below is the structural baseline for script development. Detailed dialogue, final attribution evidence and new character art still need review; this is not acceptance of the remaining technical Gate 3A checks or authorization to start Gate 3B code automatically.
+- The user approved the five-chapter-per-module structure and Amani/Stephanie/Sir Rham/Mika protagonist assignments on 30 October. The chapter breakdown below is the structural baseline for script development. Detailed dialogue, final attribution evidence and new character art still need review; this is not acceptance of the remaining technical Gate 3A checks or authorization to start Gate 3B code automatically.
 
 ### Baseline and release matrix
 
@@ -282,7 +282,7 @@ The count, protagonists and broad final-module role are approved. Detailed endin
 #### Continuity proposal
 
 - Keep John's Module 1 outcome intact. Jobert remains removed from the club; he cannot casually resume being John's trusted helper in later chapters.
-- Use the approved five viewpoints: John (Module 1), Amani (Module 2), Liza (Module 3), Sir Rham (Module 4) and Mika (Module 5). Amani and Liza already appear by name in the opening's cast; Sir Rham/Mika fill its currently unnamed staff/classmate roles. Check the montage artwork before assigning those figures or updating its captions; the approved role mapping does not establish that the existing illustration already matches their appearances.
+- Use the approved five viewpoints: John (Module 1), Amani (Module 2), Stephanie (Module 3), Sir Rham (Module 4) and Mika (Module 5). Amani and Stephanie already appear by name in the opening's cast; Sir Rham/Mika fill its currently unnamed staff/classmate roles. Check the montage artwork before assigning those figures or updating its captions; the approved role mapping does not establish that the existing illustration already matches their appearances.
 - John becomes a supporting peer who asks verification questions instead of supplying every answer. Sir Rham coordinates legitimate help. Dan and Eric may contribute information; their earlier jokes/financial worries do not automatically make them suspects again.
 - Four lights represent four active attacker connections, not five module counters. The proposed operators are Jobert, a text operator, a voice operator and The Collector. Module 1 closes Jobert's connection; Modules 2 and 3 close the text and voice operations; Modules 4 and 5 expose and contain the Collector's identity/deployment workflow. Module 4 does not extinguish an invented fifth light.
 - The next chapters must introduce evidence of that coordination before asserting it. A similar phrase, timing coincidence, alias or familiar profile picture is not sufficient attribution. Account/service records supplied by an independently verified source, corroborated communications and the eventual admission explain the operation.
@@ -304,17 +304,17 @@ Lesson mapping: suspicious SMS/link inspection, code secrecy, familiar sender cl
 
 #### Module 3 — Phone Tricks: "Stay on the Line"
 
-Viewpoint: Liza. She knows about the text incident and is determined not to be fooled, making a reassuring caller more persuasive than another obvious threatening message. John helps her review what was actually verified. Existing BKT component: vishing.
+Viewpoint: Stephanie. She knows about the text incident and is determined not to be fooled, making a reassuring caller more persuasive than another obvious threatening message. John helps her review what was actually verified. Existing BKT component: vishing.
 
 | Chapter | Story development | Reused interaction / evidence | Learner decision and resolution |
 | --- | --- | --- | --- |
-| 1. The Helpful Caller | A supposed account-security worker calls Liza about the recent school scam and sounds patient and professional. | Existing call panel, transcript and claimed-identity card | Identify the claim without treating caller ID, a calm voice or knowledge of the incident as authentication |
-| 2. They Know My Name | The caller mentions details that were genuinely available in a club post. Liza's confidence rises. | Compare caller statements with the original source; evidence selection | Distinguish knowledge of a person from permission to access their account |
-| 3. Don't Hang Up | A genuine security alert appears during the call. The caller says the code is needed to stop a pending transaction and insists Liza stay connected. | Call/message switching, request inspection, optional pause; accessible choices | Refuse secret sharing and end the caller-controlled interaction; no real call or wallet transaction occurs |
-| 4. Call Back, Safely | A second supposed supervisor offers a callback number. Liza instead finds a trusted contact through a known official channel. | Choose independent contact; compare callback transcript and caller's story | Reject confirmation supplied by the same suspicious chain; authorized support contradicts the request |
-| 5. The Voice Loses Control | Liza reconstructs the attempted takeover. Sir Rham supplies a verified incident acknowledgement before the evidence challenge. | Shared Chapter 5 preparation, cinematic entry, four evidence-command rounds, credibility/hints, counter effects, final contradiction and closing reconstruction; transcript accessible with sound off | Liza secures the account and preserves the call details. The voice operator leaves the masked meeting; the final connection remains |
+| 1. The Helpful Caller | A supposed account-security worker calls Stephanie about the recent school scam and sounds patient and professional. | Existing call panel, transcript and claimed-identity card | Identify the claim without treating caller ID, a calm voice or knowledge of the incident as authentication |
+| 2. They Know My Name | The caller mentions details that were genuinely available in a club post. Stephanie's confidence rises. | Compare caller statements with the original source; evidence selection | Distinguish knowledge of a person from permission to access their account |
+| 3. Don't Hang Up | A genuine security alert appears during the call. The caller says the code is needed to stop a pending transaction and insists Stephanie stay connected. | Call/message switching, request inspection, optional pause; accessible choices | Refuse secret sharing and end the caller-controlled interaction; no real call or wallet transaction occurs |
+| 4. Call Back, Safely | A second supposed supervisor offers a callback number. Stephanie instead finds a trusted contact through a known official channel. | Choose independent contact; compare callback transcript and caller's story | Reject confirmation supplied by the same suspicious chain; authorized support contradicts the request |
+| 5. The Voice Loses Control | Stephanie reconstructs the attempted takeover. Sir Rham supplies a verified incident acknowledgement before the evidence challenge. | Shared Chapter 5 preparation, cinematic entry, four evidence-command rounds, credibility/hints, counter effects, final contradiction and closing reconstruction; transcript accessible with sound off | Stephanie secures the account and preserves the call details. The voice operator leaves the masked meeting; the final connection remains |
 
-Lesson mapping: caller-ID limitations, authority and emotional pressure, codes/secrets, ending a call, independent callback verification. Candidate evidence: asserted identity, public information source, actual security-alert purpose, fabricated callback channel, official contradiction. Red herring: Eric called Liza earlier about club expenses; proximity in a call log is not authorship.
+Lesson mapping: caller-ID limitations, authority and emotional pressure, codes/secrets, ending a call, independent callback verification. Candidate evidence: asserted identity, public information source, actual security-alert purpose, fabricated callback channel, official contradiction. Red herring: Eric called Stephanie earlier about club expenses; proximity in a call log is not authorship.
 
 #### Module 4 — Fake Stories: "The Perfect Credential"
 
@@ -332,7 +332,7 @@ Lesson mapping: pretext plausibility, independent sources, authorization, minimu
 
 #### Module 5 — Tempting Offers: "The Last Gift"
 
-Viewpoint: Mika, preparing the club event. The last operator offers something the club actually wants: a ready-made event asset pack after the earlier disruptions. John, Amani, Liza and Sir Rham now bring different verification skills to the same case. Existing BKT component: baiting; the finale also reviews previously introduced topics without creating new mastery categories.
+Viewpoint: Mika, preparing the club event. The last operator offers something the club actually wants: a ready-made event asset pack after the earlier disruptions. John, Amani, Stephanie and Sir Rham now bring different verification skills to the same case. Existing BKT component: baiting; the finale also reviews previously introduced topics without creating new mastery categories.
 
 | Chapter | Story development | Reused interaction / evidence | Learner decision and resolution |
 | --- | --- | --- | --- |
@@ -348,7 +348,7 @@ Lesson mapping: reward/curiosity bait, source and file-type checks, unexpected e
 
 - Five compact chapters per module, at most three short scored knowledge checks/investigation steps per ordinary chapter; one short reused evidence challenge at each module end. Exact question mapping and answer rationale are authored with the script before code.
 - One location/time card and a brief module transition; reuse existing school/room backgrounds, phone views, portraits, call UI, sound library and hearing effects. Do not budget four new long opening movies or new combat systems.
-- Amani and Liza may need approved portrait references or consistent existing art. Sir Rham and Mika need an asset-availability check before committing to portraits in every scene. Text/phone presentation can carry early scenes; final required assets must be settled before a module is accepted.
+- Amani and Stephanie may need approved portrait references or consistent existing art. Sir Rham and Mika need an asset-availability check before committing to portraits in every scene. Text/phone presentation can carry early scenes; final required assets must be settled before a module is accepted.
 - Reuse the four-light scene only after reviewing the artwork's actual composition. Make the masked cutaways visibly separate from what the protagonists know; an audience reveal does not automatically unlock student evidence.
 - New final source portraits/covers can use the existing Cloudinary workflow when needed. No generated PNG dumps or unused variants are included in commits.
 
@@ -587,73 +587,73 @@ All six Cloudinary delivery URLs were downloaded, decoded and cached through Ass
 
 ## Gate 3C — Module 3 script and integration review (31 October)
 
-Status: the user approved the detailed script, Liza art brief and intro + Chapter 1 implementation slice. The intro and subsequently authorized Chapters 1–5 are implemented and locally checked. The Chapter 5 implementation review below records the final slice. The five dedicated Module 3 environment backgrounds are now integrated; see the environment review below. Approval of the detailed script does not automatically open later implementation slices. Module 2's outstanding device checks remain release requirements.
+Status: the user approved the detailed script, Stephanie art brief and intro + Chapter 1 implementation slice. The intro and subsequently authorized Chapters 1–5 are implemented and locally checked. The Chapter 5 implementation review below records the final slice. The five dedicated Module 3 environment backgrounds are now integrated; see the environment review below. Approval of the detailed script does not automatically open later implementation slices. Module 2's outstanding device checks remain release requirements.
 
 ### Continuity and learning boundary
 
-Title: **Stay on the Line**. Viewpoint: **Liza**, after Amani's hearing. The school is preparing the same club event. Liza has heard the warning about suspicious texts; the new caller uses that warning to sound protective. The setting moves from the event-briefing classroom to a covered walkway, library corner, rainy courtyard and quiet study room, using five dedicated Module 3 environments. The intro flash-forward and Chapter 3 share the same courtyard. John offers support without taking over Liza's decisions. Eric's earlier call about club expenses is a red herring, never attribution evidence.
+Title: **Stay on the Line**. Viewpoint: **Stephanie**, after Amani's hearing. The school is preparing the same club event. Stephanie has heard the warning about suspicious texts; the new caller uses that warning to sound protective. The setting moves from the event-briefing classroom to a covered walkway, library corner, rainy courtyard and quiet study room, using five dedicated Module 3 environments. The intro flash-forward and Chapter 3 share the same courtyard. John offers support without taking over Stephanie's decisions. Eric's earlier call about club expenses is a red herring, never attribution evidence.
 
-The caller claims to work for the fictional wallet's security team. They know Liza's name and event role from a public club post. A genuine **password-reset** code is misrepresented as a way to stop a payment. This distinguishes the call's request from Module 2's new-device authorization. No real credential, phone number, code submission, call recording, microphone access or external call is needed. Caller identity and incident knowledge are claims until independently verified. A calm voice is neither proof of legitimacy nor proof of fraud.
+The caller claims to work for the fictional wallet's security team. They know Stephanie's name and event role from a public club post. A genuine **password-reset** code is misrepresented as a way to stop a payment. This distinguishes the call's request from Module 2's new-device authorization. No real credential, phone number, code submission, call recording, microphone access or external call is needed. Caller identity and incident knowledge are claims until independently verified. A calm voice is neither proof of legitimacy nor proof of fraud.
 
 ### Module-specific intro
 
-Cold open in the covered courtyard: Liza has one hand over her phone, staring at a security alert. An unidentified caller says, "Stay on the line. If you leave, I can't stop it."
+Cold open in the covered courtyard: Stephanie has one hand over her phone, staring at a security alert. An unidentified caller says, "Stay on the line. If you leave, I can't stop it."
 
-Liza's narration: "I knew what a suspicious message looked like. I wasn't ready for someone who sounded like they were helping."
+Stephanie's narration: "I knew what a suspicious message looked like. I wasn't ready for someone who sounded like they were helping."
 
-Cut to a readable phone insert: **PASSWORD RESET REQUESTED**. Do not reveal a real or usable code. Liza: "The voice said stop a payment. The screen said reset my password."
+Cut to a readable phone insert: **PASSWORD RESET REQUESTED**. Do not reveal a real or usable code. Stephanie: "The voice said stop a payment. The screen said reset my password."
 
 Blackout captions: "A familiar name." / "A patient voice." / "One instruction too far." Then **MODULE 03 / STAY ON THE LINE**, returning to the courtyard earlier that afternoon. This is the same location used when Chapter 3 reaches that moment. No new introductory save flag; reuse the existing per-module seen-intro record.
 
 ### Chapter 1 — The Helpful Caller
 
 1. Covered courtyard, after the event briefing. Eric calls about reimbursements. "Keep the receipts. This time, 'trust me' is not an accounting method."
-2. Liza: "I have receipts. What I don't have is a stapler that believes in teamwork."
+2. Stephanie: "I have receipts. What I don't have is a stapler that believes in teamwork."
 3. After that call ends, another incoming call appears with the displayed label **Account Security**. The label is explicitly unverified.
-4. Caller: "Liza? I'm following up on the scam reported by your school. Before anything else, please don't open another message from them."
-5. Liza: "That's the first useful thing anyone's told me today. Which service are you with?"
+4. Caller: "Stephanie? I'm following up on the scam reported by your school. Before anything else, please don't open another message from them."
+5. Stephanie: "That's the first useful thing anyone's told me today. Which service are you with?"
 6. Caller claims the wallet security team and offers an incident reference. John notices her pause; he doesn't claim he can identify a caller from their voice.
-7. Liza: "They sound prepared. I still need something I can check outside this call."
+7. Stephanie: "They sound prepared. I still need something I can check outside this call."
 
 Investigation: review the received call excerpt; sort **claimed identity / observed fact / independently verified fact**; inspect the displayed caller label and self-supplied reference; choose an independently opened service route as the next check. Correct selections stay green and explain the distinction. Evidence: claimed security role, borrowed incident context, no independent identity confirmation. Eric's earlier call stays contextual, not scored as proof.
 
 ### Chapter 2 — They Know My Name
 
-1. A caller excerpt mentions Liza's club role and the event date: "We're protecting the account used for your event expenses."
-2. Liza: "They knew the event. I didn't tell them that."
+1. A caller excerpt mentions Stephanie's club role and the event date: "We're protecting the account used for your event expenses."
+2. Stephanie: "They knew the event. I didn't tell them that."
 3. John: "Who else could have seen it?"
-4. In the library corner, Liza opens the already-published club announcement: her name, role and date are all there.
-5. Liza: "So they did their homework. That doesn't make them the teacher."
+4. In the library corner, Stephanie opens the already-published club announcement: her name, role and date are all there.
+5. Stephanie: "So they did their homework. That doesn't make them the teacher."
 
-Investigation: match each caller detail to the public post; separate **knowledge about Liza** from **permission to access her account**; preserve the source comparison. Evidence: publicly available details, caller's unsupported authorization claim, independent source of that information. Do not infer the poster is the caller.
+Investigation: match each caller detail to the public post; separate **knowledge about Stephanie** from **permission to access her account**; preserve the source comparison. Evidence: publicly available details, caller's unsupported authorization claim, independent source of that information. Do not infer the poster is the caller.
 
 ### Chapter 3 — Don't Hang Up
 
 Return to the courtyard moment from the intro. A genuine alert says a password reset was requested. The caller says, "Read me the code and I'll stop the payment. Don't hang up—we'll lose the protection session."
 
-Liza: "You said a payment. This says password reset." Caller: "That's the security procedure. We need to act before the window closes."
+Stephanie: "You said a payment. This says password reset." Caller: "That's the security procedure. We need to act before the window closes."
 
 Investigation: switch between the saved call statement and alert; highlight **reset password** versus **stop payment**; refuse code sharing and end the call. The end-call action must remain available and must never be penalized. Ending early preserves only received material and the alert; missing explanations are supplied as clearly labeled review guidance, not invented call history. A static caller deadline creates narrative pressure; there is no reading-speed penalty or expiring decision.
 
-Liza: "If hanging up breaks their protection, I'm going to check who that protection belongs to." No code is entered or transmitted. Evidence: alert's actual purpose, contradictory instruction, pressure to prevent independent checking.
+Stephanie: "If hanging up breaks their protection, I'm going to check who that protection belongs to." No code is entered or transmitted. Evidence: alert's actual purpose, contradictory instruction, pressure to prevent independent checking.
 
 ### Chapter 4 — Call Back, Safely
 
-A follow-up message claims to be from the caller's supervisor and supplies a callback number. Liza almost treats the second name as a second source.
+A follow-up message claims to be from the caller's supervisor and supplies a callback number. Stephanie almost treats the second name as a second source.
 
-John: "Where did that number come from?" Liza: "The same conversation I'm trying to verify. Right."
+John: "Where did that number come from?" Stephanie: "The same conversation I'm trying to verify. Right."
 
 Investigation: choose contact details from the independently opened wallet app; compare the trusted support response with the caller's claim; attach the saved call details and alert to a local simulated incident record. Trusted support states it did not request that call or ask her to share the reset code. It confirms the reset request was not completed and recommends reviewing account activity. The supervisor's name and supplied number remain unverified; no claim that two matching attacker-controlled sources are independent.
 
 ### Chapter 5 — The Voice Loses Control
 
-Use the full shared Module 1/2 debate flow. Sir Rham chairs the review with Liza, John and Eric. Preparation introduces the verified incident acknowledgement from the service case, before it can be used as evidence. The opening theory identifies the unsafe request rather than inventing an unsupported real-world culprit.
+Use the full shared Module 1/2 debate flow. Sir Rham chairs the review with Stephanie, John and Eric. Preparation introduces the verified incident acknowledgement from the service case, before it can be used as evidence. The opening theory identifies the unsafe request rather than inventing an unsupported real-world culprit.
 
 - Round 1: "A security label and professional voice verify the caller." Counter with the unverified identity claim and independent service response.
-- Round 2: "Only someone authorized could know Liza's role." Counter with the public club post.
+- Round 2: "Only someone authorized could know Stephanie's role." Counter with the public club post.
 - Round 3: "The reset code was needed to stop a payment." Counter with the alert's stated purpose and the conflicting call instruction.
 - Round 4: "The supervisor's number provides an independent check." Counter with its source in the same suspicious conversation and the separately obtained service contact.
-- Final contradiction: freeze the saved phrase "Don't hang up—we'll lose the protection session." Match it against the independently obtained incident response: Liza ended the call without sharing the code, and the reset was not completed. Hanging up did not authorize that reset.
+- Final contradiction: freeze the saved phrase "Don't hang up—we'll lose the protection session." Match it against the independently obtained incident response: Stephanie ended the call without sharing the code, and the reset was not completed. Hanging up did not authorize that reset.
 - Closing argument: six panels—helpful call, public details, reset alert, refusal/end call, independent callback, evidence review—with red-herring frames that cannot complete the sequence. Play the reconstructed account through the existing narrated-text animatic.
 
 Credibility, hints, terminal commands, counter timing, pause, assistance records and replay follow the existing shared hearing rules. Eric's expense call is always context rather than a culprit clue. Resolution: the attempted reset was not completed; preserve/report the contact and review unfamiliar activity. Do not claim every account is safe.
@@ -664,13 +664,13 @@ Results: chapter selection, discovered evidence, and existing vishing practice. 
 
 ### Approved implementation boundary and first slice
 
-1. **Scene reuse:** extend `ModuleIntroScreen` with Liza's beats; use `SurveyChapterScreen` with module-specific definitions and the existing phone/dialogue hierarchy for Chapters 1–4. Embed the existing `DecisionCallPanel` where a live call is needed. First slice: intro plus Chapter 1, with later chapters visibly in development.
+1. **Scene reuse:** extend `ModuleIntroScreen` with Stephanie's beats; use `SurveyChapterScreen` with module-specific definitions and the existing phone/dialogue hierarchy for Chapters 1–4. Embed the existing `DecisionCallPanel` where a live call is needed. First slice: intro plus Chapter 1, with later chapters visibly in development.
 2. **Signals and lifecycle:** the call panel emits `end_call_requested`; the current chapter/phone owner saves the received transcript and ended state through existing signals and `PlayerManager`. Only the screen owns progression and timing. Pause, backgrounding, account changes and leaving the screen stop owned cues; ended calls do not restart on rebuild. Resize reuses state rather than resetting the call. No new scene manager or save store.
-3. **Shared finale and records:** Chapter 5 supplies Liza's data to `ConfrontationScreen`; extend the existing registry, unlock chain, Codex and Progress projections per completed slice. Keep module IDs, original/replay progress and legacy missions intact. Use the existing focused practice route for `mod_03`.
+3. **Shared finale and records:** Chapter 5 supplies Stephanie's data to `ConfrontationScreen`; extend the existing registry, unlock chain, Codex and Progress projections per completed slice. Keep module IDs, original/replay progress and legacy missions intact. Use the existing focused practice route for `mod_03`.
 
 ### Art brief and local acceptance
 
-Liza currently has a placeholder illustration, not an approved production expression sheet. Proposed design: a student with straight shoulder-length dark hair and round glasses, in the established school uniform, distinct from Amani's side-parted hair/teal clip. Match the existing illustrated game style; six readable expressions, plus a mysterious phone-call title image. Use the already approved courtyard/library/clubroom environments where their chronology fits. Final artwork needs review and Cloudinary hosting; generated source PNGs stay out of commits.
+Stephanie currently has a placeholder illustration, not an approved production expression sheet. Proposed design: a student with straight shoulder-length dark hair and round glasses, in the established school uniform, distinct from Amani's side-parted hair/teal clip. Match the existing illustrated game style; six readable expressions, plus a mysterious phone-call title image. Use the already approved courtyard/library/clubroom environments where their chronology fits. Final artwork needs review and Cloudinary hosting; generated source PNGs stay out of commits.
 
 First-slice checks: intro skip/replay once; legitimate unlock after Module 2 plus the existing vishing lesson requirement; readable transcript with sound off; no missed-call dead end; early end retained; back/menu/background/resume; 48-pixel touch controls and safe-area layout; partial saves and account isolation; evidence discovery; once-only credits and replay; unchanged mastery/assessment records. Subsequent slices add the code/callback comparisons and the full hearing. Physical-phone/deployed-sync acceptance remains pending until actually performed.
 
@@ -678,7 +678,7 @@ First-slice checks: intro skip/replay once; legitimate unlock after Module 2 plu
 ### Gate 3C first-slice review — 1 November 2026
 
 - Implemented **Stay on the Line** intro and **The Helpful Caller**, using the existing intro/chapter screens, phone shell, call panel, save/replay owner and assistance ledger. Only two new production scripts separate the chapter data from its phone interactions; no new save or scene manager.
-- Liza's six poses and the mystery title image use Cloudinary. AssetManager download/cache checks passed; local PNGs and developer verification files remain ignored. [Asset inventory and generation prompts](../output/module3-art/README.md).
+- Stephanie's six poses and the mystery title image use Cloudinary. AssetManager download/cache checks passed; local PNGs and developer verification files remain ignored. [Asset inventory and generation prompts](../output/module3-art/README.md).
 - Chapter 1: receive or decline an unexpected call, end at any received excerpt, classify claim/observation/unverified identity, and select an independently opened wallet Support route. Ending or declining is never a mistake. Saved notes contain only received statements. No microphone, external phone call or real code entry is used.
 - Call end and excerpt signals persist through the existing chapter owner. Reload, resize and asset refresh do not restart an ended call. Phone Continue advances one dialogue page without dropping unread thoughts.
 - Deploy exposes the intro and Chapter 1 after Module 2 completion plus the first Phone Tricks lesson. Chapters 2–5 cannot launch; legacy Module 3 missions remain accessible. Codex reveals three observations from earned findings; Progress counts eleven authored chapters across Modules 1–3.
@@ -692,7 +692,7 @@ First-slice checks: intro skip/replay once; legitimate unlock after Module 2 plu
 
 The user authorized the next slice after the Chapter 1 review. **They Know My Name** now follows the completed first chapter through the existing Next Chapter route and Deploy selector. The existing library research corner gives the comparison a different setting without another asset or manager.
 
-Continuity: the excerpt is a **new voicemail after the earlier call ended**, not retroactively added dialogue. This works whether the player declined Chapter 1's call, ended early or heard everything. Chapter 1's saved received-statement count remains unchanged. Liza independently opens the public club page she already follows; the post existed before the call.
+Continuity: the excerpt is a **new voicemail after the earlier call ended**, not retroactively added dialogue. This works whether the player declined Chapter 1's call, ended early or heard everything. Chapter 1's saved received-statement count remains unchanged. Stephanie independently opens the public club page she already follows; the post existed before the call.
 
 The three activities are:
 1. Tap a caller detail, then the matching public-post field (name, event expense role and 6 November date). Correct pairs stay green, are disabled against duplicate input, and survive partial save/reload. Tapping a destination before selecting a detail gives guidance without a penalty.
@@ -708,7 +708,7 @@ Physical-device, installed-APK, hosted-sync and offline-first acceptance remain 
 
 ### Gate 3C Chapter 3 review — 1 November 2026
 
-The user authorized continuation after Chapter 2. **Don't Hang Up** returns Liza to the covered courtyard from the intro. This is a new incoming call after the voicemail/public-post comparison, so earlier decline/end choices are preserved. The wallet alert explicitly describes a password reset, while the caller claims the code will stop a payment.
+The user authorized continuation after Chapter 2. **Don't Hang Up** returns Stephanie to the covered courtyard from the intro. This is a new incoming call after the voicemail/public-post comparison, so earlier decline/end choices are preserved. The wallet alert explicitly describes a password reset, while the caller claims the code will stop a payment.
 
 - Existing chapter screen, phone shell and call panel are reused. Two production scripts separate chapter data from phone-specific interactions; there is no new manager, save store, timer or external calling integration.
 - The player can answer, decline, switch to the wallet alert, challenge the purpose mismatch, or end immediately. End/Decline stays in the fixed phone footer even while scrolling the alert. Safe exits carry no mistake or speed penalty. The caller's deadline is dialogue only. No actual code is displayed, entered or transmitted.
@@ -730,7 +730,7 @@ Module 3 now has five dedicated environment backgrounds, separate from its portr
 
 ### Gate 3C Chapter 4 gameplay review — 1 November 2026
 
-The user authorized **Call Back, Safely** after Chapter 3. A follow-up message claims to come from a supervisor and supplies its own callback contact. John asks where the contact came from; Liza recognizes that two names in the same suspicious conversation do not make two independent sources.
+The user authorized **Call Back, Safely** after Chapter 3. A follow-up message claims to come from a supervisor and supplies its own callback contact. John asks where the contact came from; Stephanie recognizes that two names in the same suspicious conversation do not make two independent sources.
 
 The existing chapter screen, phone shell, saves/replays, assistance ledger, Codex and Progress are reused. Two production scripts separate the authored chapter from its phone interactions; no additional scene manager, persistence system, real calling or reporting service was introduced.
 
@@ -758,11 +758,11 @@ This closes the five-background inventory/integration requirement. Chapter 5, ph
 
 The user approved **The Voice Loses Control** after the environment pass. This completes Module 3's local story implementation, not physical-device/deployment acceptance.
 
-- Reuses the shared hearing scene and widgets: preparation/new exhibits, theory selection, joining cinematic, four claim/evidence-command rounds, credibility and hints, Liza counter effects, final comparison, six-panel closing reconstruction, narrated-text animatic, aftermath and four-connection cutaway. One chapter-definition script supplies the module content; no new scene manager or persistence system.
-- Sir Rham chairs with Liza, John and Eric. Claims concern caller identity, public details, reset purpose and independent contact. They are explanatory arguments, not accusations against classmates. Eric's expense call stays a red herring. The independently obtained incident acknowledgement is introduced in preparation before it can be used.
+- Reuses the shared hearing scene and widgets: preparation/new exhibits, theory selection, joining cinematic, four claim/evidence-command rounds, credibility and hints, Stephanie counter effects, final comparison, six-panel closing reconstruction, narrated-text animatic, aftermath and four-connection cutaway. One chapter-definition script supplies the module content; no new scene manager or persistence system.
+- Sir Rham chairs with Stephanie, John and Eric. Claims concern caller identity, public details, reset purpose and independent contact. They are explanatory arguments, not accusations against classmates. Eric's expense call stays a red herring. The independently obtained incident acknowledgement is introduced in preparation before it can be used.
 - Original Chapter 3 call history determines transcript content. A declined call has no received statements; the final pressure phrase and payment comparison are clearly marked review examples. An early hang-up includes only the received first statement. Alternate replay histories cannot rewrite original evidence. The evidence drawer, briefing and final comparison use the same read-only context.
 - Chapter 4's Next action and Deploy unlock the hearing. Saves keep original and replay attempts separate; malformed completion is rejected; credits are awarded once. Codex exposes five findings only after their corresponding rebuttals/final match and excludes the audience-only cutaway. Progress now counts fifteen authored chapters. The result offers Chapter Select, Review Evidence and the existing vishing practice route. Module 4 remains labeled in development.
-- The voice operator disconnects in the audience-only ending. Jobert and the text operator remain disconnected, leaving one connection. This does not expose a real-world culprit identity to Liza's evidence archive.
+- The voice operator disconnects in the audience-only ending. Jobert and the text operator remain disconnected, leaving one connection. This does not expose a real-world culprit identity to Stephanie's evidence archive.
 
 Validation passed: complete hearing, wrong theory/no bonus, correct theory bonus, wrong evidence penalties, two-error hint, zero-credibility round retry, duplicate input protection, terminal state timings, counter pause, background/exit cancellation, account-owner rejection, reconstruction save/reload, replay isolation, once-only rewards, source-faithful declined/short/full call records, and hidden/unlocked Codex findings. Mobile renders inspected at 720×360, 844×390 and 932×430; compact theory labels keep all four touch choices visible. Module 1 and Module 2 hearing regressions passed. The older Module 2 verification needed to stop/drain audio before process exit; after local harness cleanup it passed without shutdown warnings. Chapter 4-to-5 handoff and fifteen-chapter Progress checks passed.
 
@@ -775,11 +775,11 @@ Developer checks, UID sidecars and screenshots remain ignored; nothing was stage
 
 The user confirmed that each module must have new images and distinct effect treatment, not merely different dialogue over the same presentation. The UI palette, controls and shared debate mechanics remain consistent. Existing animation states and widgets should deliver story-specific visual motifs, transitions and counter treatments; no separate effects system is required.
 
-Module 3 has five dedicated backgrounds, Liza artwork and a dedicated mystery title. Its distinct signal-wave hearing treatment is implemented in the review below. Final visual acceptance and physical-device checks remain open despite completed local gameplay checks; do not silently begin Module 4 art or code. Later modules must include their imagery/effect plan in their approved implementation slices.
+Module 3 has five dedicated backgrounds, Stephanie artwork and a dedicated mystery title. Its distinct signal-wave hearing treatment is implemented in the review below. Final visual acceptance and physical-device checks remain open despite completed local gameplay checks; do not silently begin Module 4 art or code. Later modules must include their imagery/effect plan in their approved implementation slices.
 
 ### Gate 3C signal-wave presentation review — 3 November 2026
 
-The user approved Module 3 effects in the existing hearing widgets/controller. Liza now has a newly generated, lettered COUNTER! illustration hosted on Cloudinary, referenced through AssetManager and fitted fully inside mobile viewports. The joining sequence shows a cyan audio signal, the title reveals THE VOICE / LOSES CONTROL, the terminal identifies Liza and verifies voice evidence, and the rebuttal collapses the signal before revealing her artwork. Navy/cyan/cream colors and the touch controls remain consistent.
+The user approved Module 3 effects in the existing hearing widgets/controller. Stephanie now has a newly generated, lettered COUNTER! illustration hosted on Cloudinary, referenced through AssetManager and fitted fully inside mobile viewports. The joining sequence shows a cyan audio signal, the title reveals THE VOICE / LOSES CONTROL, the terminal identifies Stephanie and verifies voice evidence, and the rebuttal collapses the signal before revealing her artwork. Navy/cyan/cream colors and the touch controls remain consistent.
 
 The shared controller still owns timing, audio cues, pause/resume and teardown. Existing command duration/easing/sound parameters remain in use. No effects manager, save system or gameplay scoring changes were added. Module 1/2 use their existing presentation by default. Missing cached art retains the existing character-based counter fallback; first acquisition still requires network access.
 
@@ -795,7 +795,7 @@ The user approved moving to Module 4's detailed script and first implementation 
 
 **Learning purpose:** identify a plausible pretext, separate claimed identity from verified authority, and verify the request through an independently chosen school contact. Use the existing `pretexting` component and practice bank. Coached story corrections and perks stay in the assistance ledger, never research assessment scores or graded BKT observations.
 
-**Continuity:** the next school day after Liza's hearing. Sir Rham is helping the club recover from the earlier incidents. The adversary offers institutional help rather than another student reward. All gameplay remains on a phone; a scene containing office furniture does not introduce a desktop computer interface. The coordinator uses the displayed role **Incident Response Coordinator**, with no invented real person's name or portrait. The final active connection belongs to the Collector only in the audience's cutaway; the school cannot infer the operator's real identity from this alone.
+**Continuity:** the next school day after Stephanie's hearing. Sir Rham is helping the club recover from the earlier incidents. The adversary offers institutional help rather than another student reward. All gameplay remains on a phone; a scene containing office furniture does not introduce a desktop computer interface. The coordinator uses the displayed role **Incident Response Coordinator**, with no invented real person's name or portrait. The final active connection belongs to the Collector only in the audience's cutaway; the school cannot infer the operator's real identity from this alone.
 
 #### Intro — The Perfect Credential
 
@@ -870,7 +870,7 @@ Interactions: verify the response's independent route, match each conclusion to 
 
 #### Chapter 5 — The Mask Holds: full shared hearing specification
 
-Location: school briefing room at early evening, with the hearing attended on phones. Cast: Sir Rham, John, Liza and Mika. Sir Rham presents his incident; peers voice plausible explanations so the player can challenge claims without accusing them of participating in the scam.
+Location: school briefing room at early evening, with the hearing attended on phones. Cast: Sir Rham, John, Stephanie and Mika. Sir Rham presents his incident; peers voice plausible explanations so the player can challenge claims without accusing them of participating in the scam.
 
 - Preparation: review already collected records, introduce the office's incident acknowledgement, equip existing permitted story perks, then choose which assumption made the request look trustworthy. Correct theory: “Matching records prove authority.” Keep the shared bonus/three-mistake rules.
 - Cinematic: existing joining states, participant arrival and title reveal with Module 4's document/verification motif. No new scene manager.
@@ -975,7 +975,7 @@ Next slice after explicit confirmation: **Chapter 5 — The Mask Holds**, using 
 
 **All five chapters of Module 4 are playable locally.** Completing *Ask the Real Office* unlocks *The Mask Holds* through Next Chapter and Chapter Select. Progress now counts twenty authored chapters.
 
-Sir Rham, John, Liza and Mika test four explanations using the original appointment, its document sources, the private roster request and the independent office response. The supplied appointment stays at 10:30. The school's correction moves only its internal meeting to 11:00. Players compare the claimed approval with the office denial and reconstruct six events. The school acknowledges the report, and the roster stays private. The Collector remains the sole active connection throughout the audience cutaway. Mika's unopened event-file offer leads into the next module.
+Sir Rham, John, Stephanie and Mika test four explanations using the original appointment, its document sources, the private roster request and the independent office response. The supplied appointment stays at 10:30. The school's correction moves only its internal meeting to 11:00. Players compare the claimed approval with the office denial and reconstruct six events. The school acknowledges the report, and the roster stays private. The Collector remains the sole active connection throughout the audience cutaway. Mika's unopened event-file offer leads into the next module.
 
 The shared hearing handles preparation, joining, credibility, hints, pixel evidence commands, replay and reconstruction. Its existing clock drives Module 4's document layers and reduced-motion treatment. New hosted briefing-room and Sir Rham counter illustrations complete the finale art. The module now has five distinct environments. Five Codex findings unlock through the debate, and the results screen offers pretexting practice. Mika uses the existing camera-off presentation in this hearing.
 
@@ -1002,12 +1002,12 @@ The original save records the message, independent plan and chosen contact route
 | Chapter and scene | Dialogue and touch sequence | Finding the player can keep |
 | --- | --- | --- |
 | **2. Just Open It** · Next morning, school print and design studio | The design desk replies in the established chat, “Our signs are in the club folder. We didn’t send a helper.” The offer sends an image preview and a new instruction to install a “preview helper.” Mika says, “I asked to see a poster. Why am I being asked to install anything?” Inspect three labelled areas of an inert phone mock-up: the poster preview, the actual attachment type (*Android app package*), and the request to allow installation from this source. Tap **Keep closed and preserve details**. | The attractive preview describes the promise. The package type and installation step describe the requested action. The independent desk denies sending that helper. Viewing the in-game record never downloads, installs, or opens a real package. |
-| **3. Everyone Already Has It** · Late morning, campus sign-painting shelter | A cropped endorsement reads, “Tried it. Looks great! — Amani.” Amani answers in the established club chat, “That was about Mika’s hand-painted banner. Look one message up.” Compare the sender’s crop with the original reply and its banner thumbnail. Liza asks, “Can you warn us without sending us the thing?” Choose the warning that names the offer and points to the pinned club folder. | The quoted words were real. The crop changed what “it” referred to. The player preserves both messages and warns classmates without forwarding the package. Mika’s enthusiasm and Amani’s praise are distractors, not attribution evidence. |
-| **4. Four Connections** · Afternoon, student services incident desk | Sir Rham opens the school support case through its established directory entry. He reads a sanitized service report aloud. The report supplies delivery references for the coordinator request and the pack offer. Students pair each reference with its preserved original. The directing account field is withheld pending verification. Mika closes the case note with a question for the hearing: “Who directed the switch?” | This is the first student-accessible evidence connecting the two deliveries. The references link the deliveries. The directing account is revealed in Chapter 5. The person’s real-world identity remains unknown. Separate earlier case cards preserve John’s Jobert outcome, Amani’s rejected device request and Liza’s independent wallet-support check. Their similarities alone cannot establish a shared sender. |
+| **3. Everyone Already Has It** · Late morning, campus sign-painting shelter | A cropped endorsement reads, “Tried it. Looks great! — Amani.” Amani answers in the established club chat, “That was about Mika’s hand-painted banner. Look one message up.” Compare the sender’s crop with the original reply and its banner thumbnail. Stephanie asks, “Can you warn us without sending us the thing?” Choose the warning that names the offer and points to the pinned club folder. | The quoted words were real. The crop changed what “it” referred to. The player preserves both messages and warns classmates without forwarding the package. Mika’s enthusiasm and Amani’s praise are distractors, not attribution evidence. |
+| **4. Four Connections** · Afternoon, student services incident desk | Sir Rham opens the school support case through its established directory entry. He reads a sanitized service report aloud. The report supplies delivery references for the coordinator request and the pack offer. Students pair each reference with its preserved original. The directing account field is withheld pending verification. Mika closes the case note with a question for the hearing: “Who directed the switch?” | This is the first student-accessible evidence connecting the two deliveries. The references link the deliveries. The directing account is revealed in Chapter 5. The person’s real-world identity remains unknown. Separate earlier case cards preserve John’s Jobert outcome, Amani’s rejected device request and Stephanie’s independent wallet-support check. Their similarities alone cannot establish a shared sender. |
 
 #### Chapter 5 · Close the Connection
 
-At dusk in the event production booth, Mika hosts the hearing on her phone. John, Amani, Liza and Sir Rham join. They reconstruct the Collector’s claims from preserved records. The Collector does not receive a live invitation. The opening’s five affected people have a voice, and the four masked connections retain their existing count.
+At dusk in the event production booth, Mika hosts the hearing on her phone. John, Amani, Stephanie and Sir Rham join. They reconstruct the Collector’s claims from preserved records. The Collector does not receive a live invitation. The opening’s five affected people have a voice, and the four masked connections retain their existing count.
 
 Preparation opens the original case record and one **new containment receipt** from the independently opened support case. It says the reported delivery was removed, compromised posting access was revoked, and affected students can contact support through the school directory. Mika kept the pack closed. Her own device has no recorded installation in this story.
 
@@ -1016,7 +1016,7 @@ Theory prompt: **Which assumption made the offer persuasive?** The correct choic
 | Round | Claim to challenge | Correct exhibit and rebuttal | Plausible wrong picks |
 | --- | --- | --- | --- |
 | 1 · The right gift | “It had exactly what the club needed, so **the school must have sent it**.” | Pinned materials plan plus design-desk reply. Mika says, “They knew we needed signs. The people making our signs say this didn’t come from them.” | Attractive preview, banner praise |
-| 2 · Only a preview | “The thumbnail was a poster. **All you had to do was view it.**” | Package details plus installation request. Liza says, “Read the action on the prompt. It asks to install an app.” | Sender display name, schedule correction |
+| 2 · Only a preview | “The thumbnail was a poster. **All you had to do was view it.**” | Package details plus installation request. Stephanie says, “Read the action on the prompt. It asks to install an app.” | Sender display name, schedule correction |
 | 3 · Everyone trusts it | “Amani tried the pack and **endorsed this download**.” | Cropped endorsement beside original banner thread. Amani says, “That’s my sentence. Put the picture it belongs to back above it.” | Poster preview, Mika’s excitement |
 | 4 · Separate deliveries | “The coordinator failed. **There’s nothing connecting that request to this offer.**” | Independently obtained service report paired with the preserved records. Sir Rham says, “These two delivery references match our originals. The contact changed its pitch. These records link the deliveries.” | Shared branding, similar timing, the internal schedule correction |
 
@@ -1525,3 +1525,54 @@ The existing component and chapter signals still own draft changes, submission, 
 Evidence cards now show a camera, identity badge or quotation symbol with distinct type accents and a short title. Body previews and thumbnail text appear only in the inspection view; tapping a card from either desk/report opens that view, and Use Selected Evidence returns to placement. The three report sections now supply explicit authored statements about unclear pay, pressure against verification and unexplained personal-data collection. Slot prompts ask for the supporting message, its sender and its wording. Symbols/colors indicate evidence type, never correctness. Existing captures, IDs, scoring and saves remain intact.
 
 Updated local validation passed 65 Chapter 1 integration checks plus 30 report regression checks. Inspection, selection transfer, statement visibility, mobile layouts, draft propagation, pause and grading were checked. Four rendered sizes were inspected; physical-device testing remains pending. On short landscape screens, the statement sits beside compact section selectors so the supporting slots remain visible. Local verification artifacts remain excluded from commits.
+
+### Milestone 3 — Module 1 Chapter 2 presentation (23 November 2026)
+
+Implemented the approved Chapter 2 structure in the existing chapter screen and shared phone. The opening uses a new exhausted John pose, framed from head to knees above dialogue. The empty-clubroom discovery uses a new illustration before the remote conversation begins, without placing a second John over the artwork. Internal-thought focus preserves his face. Both final images are hosted on Cloudinary and have been downloaded and decoded by Godot; unavailable assets fall back to the existing location and portrait. No generated media is bundled or added to Git.
+
+- Exhausted John: `https://res.cloudinary.com/nfd5bhkz/image/upload/v1795272502/levelblue/story/mod_01/ch_02/john_exhausted_v1.png`
+- Empty clubroom: `https://res.cloudinary.com/nfd5bhkz/image/upload/v1795272512/levelblue/story/mod_01/ch_02/john_empty_clubroom_v1.png`
+
+After the authored line “So why did I read it twice?”, Continue waits for the existing recording to finish, allows a short settling interval, fades to “Later that night....”, then fades into the original nighttime beat. The existing transition overlay owns the sequence. Menu/background pause freezes it; exit cancels owned tweens without advancing an unfinished transition. Reduced Motion retains the title and reading interval with short fades. Voice recordings, dialogue order and subsequent nighttime beats are unchanged.
+
+Chapter 2's email arrival now uses the shared notification queue with the actual subject and existing notification sound. Contacts reuse the shared rows/details, with readable names, role subtitles and portrait crops. The existing Jobert selection and conversation gates remain in place. Missing contact portraits retain the shared silhouette fallback.
+
+Investigation tabs distinguish uninspected, inspected and collected sections. Inspection is saved separately as `comparison_seen` and never grants evidence or stars. Discovery receipts and success highlighting confirm collection; domain feedback highlights the lookalike characters; header matching supports drag or tap and keeps completed targets disabled after pause. Compact landscape layouts retain readable addresses and touch-sized controls, with scrolling for longer wording and feedback.
+
+The task strip now shows the relevant objective, a live star indicator and available/ready/retry status. The existing three objectives remain: identify the three differences without a wrong selection; transcribe the fake domain on the first check; match all three header fields without a wrong placement. Confirmed awards still use the shared result screen and existing completion/reward ledger. No payouts, thresholds, prerequisites or academic evidence rules changed.
+
+Validation: Chapter 2's full story/investigation walkthrough passed with zero failures and no script errors, covering voice-end gating, reduced-motion title pause/resume, notifications, Contacts, evidence, report, header locking, restored progress, replay and reward duplication. The shared phone suite passed 137 checks; the reward suite passed 53; 16 focused presentation checks covered normal-motion timing, background suspension, exit cancellation, art fallbacks, saved inspection state and the live star. Rendered previews were reviewed at 1280×720, 844×390 and 720×360. The app remains landscape-oriented. Physical Android/iOS touch, keyboard, audio listening and live account synchronization acceptance remain pending; no APK or deployment was performed. Developer fixtures, screenshots and the exact task diff remain local and must be excluded from commits.
+
+### Module 1 / Chapter 3 — implementation review (24 November 2026)
+
+Implemented the approved first-person phone, calling and messenger presentation in the existing chapter screen and shared phone. The holding-hand base was approved before producing the typing, tapping and sending atlas. `phone_app_views.gd` owns the non-interactive hand drawing and reusable call/attachment presentation; `payout_phone.gd` owns the Chapter 3 interaction clock, ringing and screenshot send. The chapter screen continues to own narration, pause, progression and saves. This enables the shared first-person presentation for the approved Chapter 3 beats; it does not automatically roll it out to other chapters or close the remaining global device acceptance.
+
+The authored phone beats use a centered frame with hands aligned to its edges. The background is softened and duplicate character portraits are hidden. Hand poses follow typing, tap and send events, return to holding, freeze during pause and remain still under Reduced Motion. They never receive input. Missing hand art leaves the phone usable; completed asset synchronization refreshes the visible hands without resetting the conversation. Mika leaning toward Eric appears during the authored clubroom-doorway passage using their established likenesses.
+
+Jobert's incoming call interrupts the scripted username entry. Answer replaces the ringtone with a brief connection cue and enables the conversation. Connected status and elapsed time follow the scene's pause state. Only Jobert's authored call recordings route through the existing AudioManager's reusable `Telephone` bus (320–3400 Hz filtering, light compression and distortion), which sends to SFX for user volume/mute controls. John and other dialogue retain the normal voice route. Exit detaches pending hosted playback and stops ringing; no separate audio manager was added.
+
+The messenger shows a proportional render of the same fictional login page used by the story and investigation. Send gives visible sending/sent feedback, saves the capture through the existing evidence signal and only then starts John's existing “Sent” recording. Capture requests are invalidated on reconfiguration or exit, and the temporary rendering viewport is freed. This runtime UI capture remains local; it contains no typed credentials. Authored voice timing, evidence requirements, chapter IDs, stars and reward amounts are unchanged.
+
+Final media is hosted and verified in Godot:
+
+- [Holding hands](https://res.cloudinary.com/nfd5bhkz/image/upload/v1795425698/levelblue/phone/hands_hold_v1.png) and [typing/tap/send atlas](https://res.cloudinary.com/nfd5bhkz/image/upload/v1795425705/levelblue/phone/hands_actions_v1.png).
+- [Mika and Eric at the doorway](https://res.cloudinary.com/nfd5bhkz/image/upload/v1795425714/levelblue/story/mod_01/ch_03/mika_eric_doorway_v1.png).
+- [Original ringtone](https://res.cloudinary.com/nfd5bhkz/video/upload/v1795425777/levelblue/phone/phone_ring_v1.wav) and [connection cue](https://res.cloudinary.com/nfd5bhkz/video/upload/v1795425783/levelblue/phone/phone_connect_v1.wav).
+
+Validation: Chapter 3's full story/investigation walkthrough passed 162 assertions with zero script errors, including mobile controls, sending, deferred narration, pause, evidence restoration and repeated completion. Chapter 2's walkthrough also passed. The shared phone suite passed 137 checks and the narration-gating audit passed 314 checks across all 25 chapters. A focused Godot playback/lifecycle check passed 24 assertions, including the hosted WAVs and original Jobert/John recordings, selective telephone routing, mute, late artwork arrival and exit cancellation. Rendered previews were reviewed at 1480×720, 844×390 and 720×360; the narrow Answer label and clipped Send action were corrected.
+
+Physical Android/iOS touch, speaker/headphone listening, suspension and live account synchronization still need device acceptance. No APK, deployment or commit was performed. Exact GDScript changes are saved locally at `frontend/.godot/chapter3_improvements/chapter3_exact.patch`; generated working files, final prompts and delivery URLs are recorded in `frontend/.godot/chapter3_improvements/media_record.md`. These ignored files and developer verification scripts must remain excluded from commits and exports.
+
+### Module 1 / Chapter 5 — preparation redesign (27 November 2026)
+
+Implemented the approved case-briefing layout in ConfrontationScreen and ConfrontationWidgets. Module 1 uses a framed mystery portrait, a short objective, a highlighted New Exhibits dossier, compact Case Record and Perks actions, and a pinned Begin Hearing button with an explicit lock reason. Reading the exhibits changes the dossier to its green added state and enables the existing entry callback. Text scales with available height; compact landscape screens keep the actions and equipped count visible. Other modules retain their existing preparation layout.
+
+The existing controller still owns evidence, saved briefing status, perk selection, credibility, rewards and debate progression. No new assets, managers or gameplay rules were introduced. The full confrontation verification suite and focused preparation checks passed with zero failures. Godot previews were reviewed at 667×375, 844×390 and 1280×720. Physical-device touch/safe-area acceptance remains pending. Local previews, verification code and the exact GDScript diff are in `frontend/.godot/hearing_prep/`, excluded from commits and exports.
+
+Hosted artwork update — 27 November 2026: the six user-supplied Cloudinary URLs are now registered in AssetManager. Module 1's hearing preparation resolves `hearing_mystery_neutral_v2`, with aspect-fit framing to preserve the concealed head and question mark on short screens. Other modules retain their own artwork. All six actual downloads decoded successfully, matched the approved original pixels, and passed cache-version reuse checks. The five Handler states and normal lesson display passed 147 checks; the hearing layout/callback preview also passed. No generated PNG is bundled or tracked. Existing ignored originals remain working copies; physical-device acceptance and APK export are separate.
+
+Debate progression fix — 27 November 2026: removed the implicit first-statement gate that waited for an armed exhibit. The discussion now reaches the claim without requiring the student to choose evidence before hearing it. Reflection still requires Replay Discussion; Hold, evidence/modal inspection, backgrounding and narration loading/playback retain their pauses. No credibility, reward or save rules changed. The complete confrontation suite passed with zero failures, including new unarmed progression/replay checks across all four rounds in normal/reduced motion and playing/pending/finished narration cases. Developer verification remains local and excluded from commits.
+
+Guided reconstruction — 1 December 2026: replaced Module 1's two pages of empty frame slots with six sequential story statements: the survey, false adviser, payout call, prize, challenged claims and admission. Each statement offers three illustrated choices followed by explicit confirmation. Incorrect confirmations explain the mismatch and increment the existing reconstruction/mistake counters once; correct matches are saved in the existing `comic_order`. The next unmatched moment is derived from those saved entries, preserving correct older placements and completed reconstructions without adding a save schema. The existing star rules, rewards and six recorded closing-argument lines remain in use. The shared ClosingArgument widget owns selection and feedback presentation; ConfrontationScreen owns validation, persistence and progression. Other modules retain their current reconstruction until separately approved.
+
+The full Godot confrontation checks passed, including incorrect retries, duplicate signals, pause, reopening after three matches, save cleaning and the transition into the narrated reconstruction. Previews were reviewed at 1280×720, 844×390 and 720×360. The illustrated choices reuse hosted artwork and existing portrait atlases; no new media is bundled. Physical-device touch and live account synchronization acceptance remain pending. Developer checks and rendered previews remain local and excluded from commits.

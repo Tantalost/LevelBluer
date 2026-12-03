@@ -10,8 +10,151 @@ var screen: Control
 var command_cues: PackedStringArray = []
 var command_completions: int = 0
 
+func verify_memory(index: int) -> void:
+	var settings: Node = root.get_node("SettingsService")
+	var original_motion: bool = settings.reduced_motion
+	var was_processing: bool = screen.is_processing()
+	screen.set_process(false)
+	for page: int in screen._dialogue_lines.size():
+		if str(screen._dialogue_lines[page]).begins_with("FLASHBACK"):
+			screen._dialogue_line = page
+			screen._set_line()
+			break
+	var expected_files: PackedStringArray = ["M01_CH01_15_Jobert.mp3","M01_CH02_10_Jobert.mp3","M01_CH03_20_Jobert.mp3","M01_CH04_06_John.mp3"]
+	var beat: Dictionary = Case.FLASHBACKS[index].beat
+	check(str(beat.voice).get_file() == expected_files[index],"Memory points to the intended original chapter recording")
+	check(screen._dialogue.text.ends_with(str(beat.line).replace("\n"," ")),"Memory caption preserves the complete original voice line")
+	check(screen._memory_data == Case.FLASHBACKS[index] and screen._story_voice.memory_effect,"Only a flashback enables the memory voice route")
+	check(screen._story_voice.telephone == (index == 2),"Only Chapter 3 memory retains telephone filtering")
+	var age: float = screen._memory_time
+	screen._menu()
+	screen._process(1.0)
+	check(screen._memory_time == age,"Menu freezes memory transition")
+	screen._close_overlay()
+	screen._backgrounded = true
+	screen._process(1.0)
+	check(screen._memory_time == age,"App suspension freezes memory transition")
+	screen._backgrounded = false
+	screen._process(.7)
+	check(not screen._memory_flash.visible,"Single entry flash settles completely")
+	for dimensions: Vector2i in [Vector2i(1280,720),Vector2i(720,360)]:
+		root.size = dimensions
+		await settle()
+		check(screen._memory_time >= screen.MEMORY_ENTRY_SECONDS,"Resizing does not replay the flash")
+		check(screen._cinematic_art.texture != null,"Original memory artwork resolves in Godot")
+		check(root.get_visible_rect().encloses(screen._dialogue_arrow.get_global_rect()),"Memory Continue stays in the viewport")
+		if index == 2:
+			check(is_instance_valid(screen._memory_call),"Remote Jobert appears in connected call UI, not in John's room")
+			check(screen._cinematic_art.get_global_rect().encloses(screen._memory_call.get_global_rect()),"Call status fits the memory image")
+		await capture("memory_ch%d_%d" % [index+1,dimensions.x])
+	settings.reduced_motion = true
+	screen._memory_time = 0.0
+	screen._update_memory_transition()
+	check(screen._memory_flash.color.r < .1,"Reduced Motion uses a dark fade without a white flash")
+	screen._process(.7)
+	settings.reduced_motion = original_motion
+	# Decode and play the real hosted original; never substitute a generated narration.
+	var voice_script: GDScript = load("res://src/gameplay/decision/story_voice_player.gd")
+	if voice_script.cached_stream(str(beat.voice)) == null:
+		var download: HTTPRequest = voice_script.download(str(beat.voice))
+		await download.request_completed
+	var recording: AudioStream = voice_script.cached_stream(str(beat.voice))
+	check(recording != null and recording.get_length() > 0,"Original Cloudinary recording decodes in Godot")
+	var sound: bool = settings.sound_enabled
+	var master: float = settings.master_volume
+	var sfx: float = settings.sfx_volume
+	settings.sound_enabled = true
+	settings.master_volume = 70
+	settings.sfx_volume = 70
+	screen._story_voice.play_clip(str(beat.voice))
+	screen._suspend_voice()
+	await settle()
+	var bus_name: StringName = screen._story_voice.bus
+	check(String(bus_name).begins_with("MemoryVoice_") and screen._story_voice.playing,"Real flashback voice plays on its own effect bus")
+	var bus_index: int = AudioServer.get_bus_index(bus_name)
+	check(bus_index >= 0 and AudioServer.get_bus_effect_count(bus_index) == 2,"Memory voice has subtle echo and reverb")
+	screen._menu()
+	check(AudioServer.get_bus_index(bus_name) == -1 and screen._story_voice.stream_paused,"Pause removes echo buffers and holds narration")
+	screen._close_overlay()
+	check(AudioServer.get_bus_index(bus_name) >= 0,"Resume restores the voice effect without restarting the clip")
+	screen._story_voice.clear_clip()
+	check(AudioServer.get_bus_index(bus_name) == -1,"Clearing narration removes the private effect bus")
+	settings.sound_enabled = sound
+	settings.master_volume = master
+	settings.sfx_volume = sfx
+	screen.set_process(was_processing)
+
 func command_completed() -> void:
 	command_completions += 1
+
+func verify_final_opening() -> void:
+	var settings: Node = root.get_node("SettingsService")
+	var motion: bool = settings.reduced_motion
+	var speed: String = settings.text_speed
+	var processing: bool = screen.is_processing()
+	var credibility: int = screen.state.credibility
+	screen.set_process(false)
+	settings.reduced_motion = false
+	settings.text_speed = "normal"
+	screen._final_opening_done = false
+	screen._final_opening_cued = false
+	screen._final_opening_time = 0.0
+	screen._elapsed = 0.0
+	screen._build()
+	root.size = Vector2i(844,390)
+	await settle()
+	check(is_instance_valid(screen._final_opening) and screen._chat_text.visible_characters == 0,"Final opening precedes all message typing")
+	screen._match_typo()
+	screen._open_final_record("typo1")
+	check(not screen.state.final_matched and not is_instance_valid(screen._overlay),"Opening prevents accidental evidence and confrontation actions")
+	screen._process(.8)
+	await capture("final_opening_claims_844")
+	screen._menu()
+	var age: float = screen._final_opening_time
+	screen._process(2)
+	screen._finish_final_opening()
+	check(screen._final_opening_time == age and not screen._final_opening_done,"Menu pauses opening and blocks hidden Skip")
+	screen._close_overlay()
+	screen._backgrounded = true
+	screen._process(2)
+	check(screen._final_opening_time == age,"Backgrounding freezes opening")
+	screen._backgrounded = false
+	screen._process(.9)
+	await capture("final_opening_detail_844")
+	root.size = Vector2i(1280,720)
+	await settle()
+	check(is_equal_approx(screen._final_opening_time,1.7),"Resize preserves opening clock")
+	screen._process(1.2)
+	await capture("final_opening_title_1280")
+	check(screen._final_opening_cued and screen._elapsed == 0.0,"One title cue fires while message clock remains frozen")
+	screen._build()
+	check(screen._final_opening_cued and is_equal_approx(screen._final_opening_time,2.9),"Rebuild preserves title cue and progress")
+	screen._process(1.2)
+	check(screen._final_opening_done and screen._elapsed == 0.0 and screen._chat_text.visible_characters == 0,"Opening completion starts the message from its first character")
+	screen._process(.2)
+	check(screen._chat_text.visible_characters > 0,"Message typing starts after opening")
+	# Reduced Motion keeps static composition, and Skip can finish early at phone size.
+	settings.reduced_motion = true
+	screen._final_opening_done = false
+	screen._final_opening_time = 0.0
+	screen._final_opening_cued = false
+	screen._elapsed = 0.0
+	root.size = Vector2i(720,360)
+	screen._build()
+	screen._process(.5)
+	await settle()
+	await capture("final_opening_gentle_720")
+	var skip: Button = screen.find_child("SkipFinalOpening",true,false) as Button
+	check(screen._final_opening.gentle and root.get_visible_rect().encloses(skip.get_global_rect()),"Reduced Motion title has an accessible on-screen Skip")
+	check(skip.size.y/root.get_final_transform().get_scale().y >= 48,"Skip retains a mobile touch target")
+	skip.pressed.emit()
+	screen._finish_final_opening()
+	check(screen._final_opening_done and not screen._final_opening_cued and screen.state.credibility == credibility,"Early Skip is idempotent, silent and awards no credibility")
+	check(Case.clean(screen.state).phase == "final","Opening leaves saved progression in existing final phase")
+	settings.reduced_motion = motion
+	settings.text_speed = speed
+	screen._update_final_chat()
+	screen.set_process(processing)
 
 func verify_command_states() -> void:
 	var widgets: GDScript = load("res://src/ui/screens/deploy/confrontation_widgets.gd")
@@ -47,6 +190,90 @@ func resolve_command(evidence: String, weak: String) -> void:
 
 func record_command_cue(id: String) -> void:
 	command_cues.append(id)
+
+func verify_unarmed_discussion() -> void:
+	var settings: Node = root.get_node("SettingsService")
+	var original_motion: bool = settings.reduced_motion
+	var original_round: int = int(screen.state.round)
+	var credibility: int = int(screen.state.credibility)
+	screen.set_process(false)
+	for gentle: bool in [false, true]:
+		settings.reduced_motion = gentle
+		for round_index: int in Case.ROUNDS.size():
+			screen.state.round = round_index
+			screen._voice = 0
+			screen._armed = ""
+			screen._elapsed = 0
+			screen._round_intro = 0
+			screen._reflecting = false
+			screen._build()
+			screen._toggle_hold()
+			screen._process(10)
+			check(screen._voice == 0 and screen._elapsed == 0,"Hold still pauses an unarmed discussion")
+			screen._toggle_hold()
+			screen._evidence(false,false)
+			screen._process(10)
+			check(screen._voice == 0 and screen._elapsed == 0,"Evidence inspection pauses an unarmed discussion")
+			screen._close_overlay()
+			screen._backgrounded = true
+			screen._process(10)
+			check(screen._voice == 0 and screen._elapsed == 0,"Backgrounding pauses an unarmed discussion")
+			screen._backgrounded = false
+			for expected: int in [1,2,3]:
+				screen._process(4.1)
+				check(screen._voice == expected and screen._armed.is_empty(),"Discussion advances without preselecting evidence: round %d voice %d" % [round_index,expected])
+			screen._process(8.1)
+			check(screen._reflecting,"An unanswered claim reaches reflection instead of freezing")
+			check(screen._stage.thought_backdrop.visible and screen._stage.thought_portrait.visible,"Reflection shows grey backdrop and sharp thinking portrait")
+			check(screen._stage.portraits.reflecting,"Reflection removes duplicate broadcast portraits")
+			screen._stage._arrange()
+			check(screen._stage.reflection_button.get_rect().get_center().distance_to(screen._stage.size*.5) < 1.0,"Replay is centered in the stage")
+			screen._repeat_discussion()
+			check(not screen._stage.thought_backdrop.visible and not screen._stage.thought_portrait.visible,"Replay restores normal presentation")
+			screen._process(4.1)
+			check(screen._voice == 1 and not screen._reflecting,"Unarmed replay advances normally")
+			check(screen.state.credibility == credibility,"Listening and replay do not penalize credibility")
+	# A narration clip or a pending request must still hold the current statement.
+	screen._voice = 0
+	screen._elapsed = 0
+	screen._stop_voice()
+	var sound: bool = settings.sound_enabled
+	var master: float = settings.master_volume
+	var sfx: float = settings.sfx_volume
+	settings.sound_enabled = true
+	settings.master_volume = 70
+	settings.sfx_volume = 70
+	var clip: AudioStreamWAV = AudioStreamWAV.new()
+	clip.mix_rate = 8000
+	clip.format = AudioStreamWAV.FORMAT_8_BITS
+	var samples: PackedByteArray = PackedByteArray()
+	samples.resize(64000)
+	samples.fill(128)
+	clip.data = samples
+	screen._story_voice._play_stream(clip)
+	screen._process(4.1)
+	check(screen._voice == 0,"Unarmed dialogue waits for playing narration")
+	screen._story_voice.clear_clip()
+	var pending: HTTPRequest = HTTPRequest.new()
+	root.add_child(pending)
+	screen._story_voice._request = pending
+	screen._process(4.1)
+	check(screen._voice == 0,"Unarmed dialogue waits for pending narration")
+	screen._story_voice.clear_clip()
+	pending.queue_free()
+	settings.sound_enabled = false
+	screen._process(.1)
+	check(screen._voice == 1,"Finished or failed narration releases the unarmed statement")
+	settings.sound_enabled = sound
+	settings.master_volume = master
+	settings.sfx_volume = sfx
+	screen.state.round = original_round
+	screen._voice = 3
+	screen._elapsed = 0
+	screen._reflecting = false
+	settings.reduced_motion = original_motion
+	screen._build()
+	screen.set_process(true)
 
 func _initialize() -> void:
 	_run.call_deferred()
@@ -276,10 +503,30 @@ func _run() -> void:
 	screen._fire(Case.ROUNDS[0].correct,Case.ROUNDS[0].weak)
 	check(screen.state.credibility == before_entrance,"Round entrance rejects early rebuttals")
 	screen._process(2.5)
+	verify_unarmed_discussion()
+	for reflection_size: Vector2i in [Vector2i(844,390),Vector2i(720,360)]:
+		root.size = reflection_size
+		screen._reflecting = true
+		screen._update_statement()
+		await settle()
+		await capture("thinking_"+str(reflection_size.x))
+		check(not screen._stage.reflection_button.get_rect().intersects(screen._stage.claim_panel.get_rect()),"Centered replay does not cover the thought caption")
+		touch_geometry(screen)
+		screen._stage.reflection_button.pressed.emit()
+		check(not screen._reflecting and screen._voice == 0,"Centered replay button restarts discussion")
+	root.size = Vector2i(844,390)
 	screen._voice = 3
 	screen._update_statement()
 	await settle()
 	await capture("debate_844")
+	screen._voice = 2
+	screen._update_statement()
+	await settle()
+	check(screen._stage.portraits.speaker == "Mika" and screen._stage.portraits.pose_override == 2,"Mika questions the evidence with her authored thinking expression")
+	await capture("mika_questioning_844")
+	screen._voice = 3
+	screen._update_statement()
+	check(screen._stage.portraits.pose_override == -1,"Following statement restores its normal expression")
 	touch_geometry(screen)
 	var target: Button = screen.find_child("WeakPoint",true,false) as Button
 	check(target.get_global_rect().end.y <= screen.size.y,"Weak point remains on-screen")
@@ -399,24 +646,162 @@ func _run() -> void:
 			screen._start_round()
 			check(screen.state.phase == "rebuttal","Counter cannot be skipped by a double tap")
 		screen._process(2.3)
-		if index == 0: await capture("rebuttal_844")
+		if index == 0:
+			await settle()
+			check(is_instance_valid(screen._response_portrait), "Counter response has a portrait layer")
+			check(not screen._response_portrait.visible, "Counter banner does not show a speaking portrait")
+			screen._dialogue_arrow.pressed.emit()
+			check(screen._dialogue.text.begins_with("John:") and screen._response_portrait.visible, "Arrow advances to John with his portrait")
+			for dimensions: Vector2i in [Vector2i(1280,720),Vector2i(844,390),Vector2i(720,360)]:
+				root.size = dimensions
+				await settle()
+				check(screen._dialogue_arrow.text == "›", "Dialogue uses compact arrow")
+				check(screen._dialogue_arrow.size.y * root.get_final_transform().get_scale().y >= 47.5, "Arrow retains mobile touch height")
+				check(screen._dialogue_arrow.size.x * root.get_final_transform().get_scale().x < 80, "Arrow does not stretch across the screen")
+				check(root.get_visible_rect().encloses(screen._dialogue_arrow.get_global_rect()), "Arrow fits mobile viewport")
+				await capture("john_response_%d" % dimensions.x)
+				for member: String in ["Eric","Sir Rham"]:
+					for response_index: int in screen._dialogue_lines.size():
+						if str(screen._dialogue_lines[response_index]).begins_with(member+":"):
+							screen._dialogue_line = response_index
+							screen._set_line()
+							break
+					await settle()
+					check(screen._response_speaker == member and screen._response_portrait.visible,"Current refutation speaker has portrait: "+member)
+					check(screen._response_panel.size.y < screen._body.size.y*.4,"Response box stays compact")
+					check(screen._cinematic_art.size.y > screen._body.size.y*.55,"Portrait receives most of the scene height")
+					check(root.get_visible_rect().encloses(screen._dialogue_arrow.get_global_rect()),"Response arrow remains visible")
+					await capture(member.replace(" ","_").to_lower()+"_response_%d" % dimensions.x)
+			root.size = Vector2i(844,390)
+			await settle()
+		await verify_memory(index)
 		var restored: Dictionary = Case.clean(screen.state)
 		check(restored.phase == "rebuttal" and restored.round == index,"Rebuttal save preserves current explanation")
 		screen._start_round()
+		check(screen._memory_data.is_empty() and not screen._story_voice.memory_effect and not screen._story_voice.telephone,"Returning to hearing clears all memory presentation and audio routing")
 		screen._process(2.5)
 	check(screen.state.phase == "final" and screen.state.credibility == 80,"Four clean rebuttals after restart reach eighty")
+	await verify_final_opening()
 	await settle()
-	await capture("final_844")
-	screen._match_typo()
-	screen._match_typo()
-	check(screen.state.credibility == 100 and screen.state.final_matched,"Final typo awards twenty once")
-	for index: int in Case.ADMISSION.size(): screen._next_admission()
-	check(screen.state.admitted and screen.state.phase == "comic","Admission precedes reconstruction")
-	screen._place_frame("dan_prank",0)
-	screen._check_comic()
-	check(not screen.state.comic_checked,"Unsupported comic frame cannot finish")
+	for dimensions: Vector2i in [Vector2i(1280,720),Vector2i(844,390),Vector2i(720,360)]:
+		root.size = dimensions
+		await settle()
+		check(root.get_visible_rect().encloses(screen._chat_match.get_global_rect()),"Final confront action stays visible on mobile")
+		check(screen._final_portrait.size.x > 0,"Jobert has a visible portrait in the final chat")
+		for card: Node in screen._final_cards.get_children():
+			check((card as Control).size.y >= 48*screen._u,"Evidence card retains a touch-sized target")
+			check((card as Control).get_global_rect().end.y <= screen._chat_match.global_position.y,"Evidence excerpt fits above the fixed action without clipping")
+		await capture("final_"+str(dimensions.x))
+	screen._open_final_record("typo1")
+	check(is_instance_valid(screen._overlay),"Final evidence opens the full record and caution")
 	screen._close_overlay()
-	for index: int in 6: screen._place_frame(Case.COMIC_ORDER[index],index)
+	settings.reduced_motion = false
+	screen._match_typo()
+	screen._match_typo()
+	check(screen._final_linking >= 0.0 and not screen.state.final_matched,"Double taps start only one connection sequence")
+	screen.set_process(false)
+	screen._process(.4)
+	await capture("final_connecting_720")
+	screen._menu()
+	var link_age: float = screen._final_linking
+	screen._process(2)
+	check(screen._final_linking == link_age,"Pause freezes the final connection")
+	screen._close_overlay()
+	screen._backgrounded = true
+	screen._process(2)
+	check(screen._final_linking == link_age,"Backgrounding freezes the final connection")
+	screen._backgrounded = false
+	screen._process(1)
+	screen.set_process(true)
+	check(screen.state.credibility == 100 and screen.state.final_matched,"Final typo awards twenty once")
+	screen._match_typo()
+	check(screen.state.credibility == 100 and screen.state.phase == "admission","Repeated final actions cannot duplicate rewards or skip the admission")
+	for index: int in Case.ADMISSION.size():
+		for dimensions: Vector2i in [Vector2i(1280,720),Vector2i(844,390),Vector2i(720,360)]:
+			root.size = dimensions
+			await settle()
+			check(is_instance_valid(screen._admission_records),"Admission has a right-side record panel")
+			check(screen._response_portrait.visible and screen._response_speaker == Case.ADMISSION[index].get_slice(":",0),"Admission shows its actual speaker")
+			check(screen._cinematic_art.texture == root.get_node("AssetManager").get_texture("hearing_debate_v1"),"Admission stays in the hearing")
+			check(screen._response_panel.size.y < screen._body.size.y*.4,"Admission dialogue remains compact")
+			check(root.get_visible_rect().encloses(screen._dialogue_arrow.get_global_rect()),"Admission arrow fits the mobile viewport")
+			check(screen._response_portrait.get_global_rect().end.x <= screen._admission_records.global_position.x,"Evidence does not overlap the speaker")
+			if index in [0,3,4,5]: await capture("admission_%d_%d" % [index,dimensions.x])
+		for page: int in screen._dialogue_lines.size():
+			screen._dialogue_line = page
+			screen._set_line()
+			if index == 3:
+				check(screen._admission_transcript.text == screen._dialogue.text,"Admission transcript cannot reveal future pages")
+				check(screen._admission_transcript.visible_characters == screen._dialogue.visible_characters,"Transcript follows the current reveal")
+		screen._next_admission()
+	check(screen.state.admitted and screen.state.phase == "comic","Admission precedes reconstruction")
+	check(screen._stage.beat_index == 0 and screen._stage.confirm.disabled,"Guided reconstruction begins at the first story statement")
+	var before_errors: int = int(screen.state.comic_errors)
+	screen._stage._select("eric_alone")
+	check(screen.state.comic_order[0] == "","Tapping a frame does not grade it before confirmation")
+	screen._stage._confirm_beat()
+	screen._place_frame("eric_alone",0)
+	check(screen.state.comic_errors == before_errors+1 and screen._stage.result_shown,"An incorrect confirmation counts once, despite repeated signals")
+	check(screen.state.comic_order[0] == "" and not screen.state.comic_checked,"Wrong frames cannot advance the narrative")
+	screen.set_process(false)
+	settings.reduced_motion = false
+	screen._process(.025)
+	check(screen._stage.error_art.modulate.g < 1.0 and absf(screen._stage.error_art.position.x) > screen._u,"Incorrect frame receives a red tint and a restrained shake")
+	await capture("guided_wrong_effect_720")
+	var feedback_age: float = screen._stage.error_age
+	screen._menu()
+	screen._process(1.0)
+	check(screen._stage.error_age == feedback_age,"Pause freezes incorrect-answer feedback")
+	screen._close_overlay()
+	screen._backgrounded = true
+	screen._process(1.0)
+	check(screen._stage.error_age == feedback_age,"Backgrounding freezes incorrect-answer feedback")
+	screen._backgrounded = false
+	settings.reduced_motion = true
+	screen._process(.025)
+	check(screen._stage.error_art.position.x == 0.0 and screen._stage.error_art.modulate.g < 1.0,"Reduced Motion retains red feedback without shaking")
+	var tinted_art: TextureRect = screen._stage.error_art
+	screen._process(.5)
+	check(screen._stage.error_age < 0.0 and tinted_art.position.x == 0.0 and tinted_art.modulate == Color.WHITE,"Feedback fully restores the frame")
+	settings.reduced_motion = false
+	screen.set_process(true)
+	await settle()
+	await capture("guided_retry_720")
+	screen._stage._confirm_beat()
+	check(screen._stage.beat_index == 0 and screen._stage.confirm.disabled,"Retry retains the current narrative without a selected answer")
+	for index: int in 6:
+		for dimensions: Vector2i in [Vector2i(1280,720),Vector2i(844,390),Vector2i(720,360)]:
+			root.size = dimensions
+			await settle()
+			check(screen._stage.beat_index == index,"Resize preserves confirmed story progress")
+			check(screen._stage.choices.size() == 3,"Each statement offers three frame choices")
+			check(root.get_visible_rect().encloses(screen._stage.confirm.get_global_rect()),"Guided confirmation fits mobile safe area")
+			for story_choice: Button in screen._stage.choices:
+				check(story_choice.size.y >= 90*screen._u and root.get_visible_rect().encloses(story_choice.get_global_rect()),"Illustrated choice remains visible and touch sized")
+			if index in [0,2,5]: await capture("guided_%d_%d" % [index,dimensions.x])
+		screen._stage._select(Case.COMIC_ORDER[index])
+		screen._menu()
+		screen._place_frame(Case.COMIC_ORDER[index],index)
+		check(screen.state.comic_order[index] != Case.COMIC_ORDER[index],"Pause blocks confirmation")
+		screen._close_overlay()
+		screen._stage._confirm_beat()
+		check(screen._stage.result_correct and screen.state.comic_order[index] == Case.COMIC_ORDER[index],"Correct match is saved before Continue")
+		check(Case.clean(player.story_checkpoint(Case.ID,false)).comic_order[index] == Case.COMIC_ORDER[index],"Confirmed moment survives save cleaning")
+		await settle()
+		check(root.get_visible_rect().encloses(screen._stage.confirm.get_global_rect()),"Feedback leaves Continue visible")
+		if index in [0,2]: await capture("guided_confirmed_%d_720" % index)
+		if index == 2:
+			screen.on_exit()
+			screen.queue_free()
+			await settle()
+			screen = scene.instantiate() as Control
+			root.add_child(screen)
+			screen.on_enter({"test":true})
+			await settle()
+			check(screen._stage.beat_index == 3,"Interrupted reconstruction resumes after the three confirmed memories")
+		else:
+			screen._stage._confirm_beat()
+	check(screen._stage.beat_index == 6 and not screen.state.comic_checked,"All six matches reach recap before completion")
 	var comic_snapshot: Dictionary = player.story_checkpoint(Case.ID,false).duplicate(true)
 	check(Case.clean(comic_snapshot).comic_order == Case.COMIC_ORDER,"Comic placement survives save cleaning")
 	screen.on_exit()
@@ -438,9 +823,26 @@ func _run() -> void:
 	screen._play_animatic()
 	await settle()
 	await capture("animatic_844")
-	for index: int in 6: screen._next_panel()
+	for index: int in 6:
+		for dimensions: Vector2i in [Vector2i(1280,720),Vector2i(844,390),Vector2i(720,360)]:
+			root.size = dimensions
+			await settle()
+			check(screen._cinematic_art.texture == root.get_node("AssetManager").get_texture("hearing_debate_v1"),"Closing narration retains the hearing setting")
+			check(screen._response_portrait.visible and screen._response_speaker == "John","Every closing narration page has John's portrait")
+			check(screen._cinematic_art.material == null,"Present-day closing argument is not a grayscale empty room")
+			check(screen._response_panel.size.y < screen._body.size.y*.4,"Closing dialogue stays compact")
+			check(root.get_visible_rect().encloses(screen._dialogue_arrow.get_global_rect()),"Closing Continue fits mobile viewport")
+			if index in [0,5]: await capture("closing_%d_%d" % [index,dimensions.x])
+		var closing_frame: Dictionary = Case.frame(Case.COMIC_ORDER[index])
+		check(str(screen._dialogue_voices.get(0,"")) == str(closing_frame.voice),"Closing retains the original recording")
+		screen._next_panel()
 	check(screen.state.animatic_done and screen.state.phase == "aftermath","All panels shown before aftermath")
-	for index: int in Case.AFTERMATH.size(): screen._next_aftermath()
+	for index: int in Case.AFTERMATH.size():
+		await settle()
+		check(screen._response_portrait.visible and screen._response_speaker == Case.AFTERMATH[index].get_slice(":",0),"Final spoken lines show their current speaker")
+		check(screen._cinematic_art.texture == root.get_node("AssetManager").get_texture("hearing_debate_v1"),"Final spoken lines remain in the hearing until the masked cutaway")
+		if index == 0: await capture("closing_sir_rham_720")
+		screen._next_aftermath()
 	screen._finish()
 	check(not screen.state.completed,"Lights finish gates completion")
 	screen._process(6.3)
@@ -510,13 +912,20 @@ func _run() -> void:
 		screen._start_round()
 		screen._process(2.5)
 	check(screen.state.credibility == 95,"Theory bonus plus four correct rebuttals reaches ninety-five")
+	screen._finish_final_opening()
 	settings.text_speed = "normal"
 	screen._elapsed = 0
 	screen._build()
+	check(screen._final_cards.modulate.a == 0,"Evidence comparison waits for the repeated spelling")
+	screen._process(.55)
+	check(screen._final_cards.modulate.a > 0 and screen._chat_match.text == "REVEAL MESSAGE","Comparison appears as the repeated spelling is typed")
 	screen._match_typo()
 	check(not screen.state.final_matched,"First tap reveals a message that is still typing")
+	settings.reduced_motion = true
 	screen._match_typo()
+	check(screen.state.phase == "admission","Reduced Motion reaches the admission without a moving connection effect")
 	check(screen.state.credibility == 100,"Theory bonus never exceeds credibility cap")
+	settings.reduced_motion = false
 	settings.text_speed = "instant"
 	var replay_balance: int = player.credits
 	var replay_clear: Dictionary = clean.duplicate(true)

@@ -5,6 +5,7 @@ const Perks: GDScript = preload("res://src/gameplay/decision/story_perks.gd")
 const W: GDScript = preload("res://src/ui/screens/deploy/confrontation_widgets.gd")
 const UI: GDScript = preload("res://src/ui/screens/intel/study_ui.gd")
 const VoicePlayer: GDScript = preload("res://src/gameplay/decision/story_voice_player.gd")
+const PhoneViews: GDScript = preload("res://src/gameplay/decision/phone_app_views.gd")
 @export_group("Evidence command animation")
 ## Order: anticipation, terminal entrance, typing, confirmation, return.
 @export var command_durations: PackedFloat32Array = [.25,.40,.80,.45,.70]
@@ -39,6 +40,13 @@ var _held: bool = false
 var _armed: String = ""
 var _impact: bool = false
 var _rebuild_pending: bool = false
+var _response_portrait: Control
+var _response_speaker: String = ""
+var _response_panel: PanelContainer
+var _response_scroll: ScrollContainer
+var _admission_records: VBoxContainer
+var _admission_transcript: RichTextLabel
+var _dialogue_arrow: Button
 var _dialogue: Label
 var _letters: float = 0.0
 var _dialogue_next: Callable
@@ -50,6 +58,15 @@ var _rebuttal_fx: W.RebuttalImpact
 var _chat_text: RichTextLabel
 var _chat_status: Label
 var _chat_match: Button
+var _final_cards: HBoxContainer
+var _final_record_buttons: Array[Button] = []
+var _final_portrait: Control
+var _final_link: Control
+var _final_linking: float = -1.0
+var _final_opening: W.TitleImpact
+var _final_opening_time: float = 0.0
+var _final_opening_done: bool = false
+var _final_opening_cued: bool = false
 var _result_audio: AudioStreamPlayer
 var _suspect_selected: String = ""
 var _round_intro: float = 0.0
@@ -71,6 +88,12 @@ var _voice_page_start: int = 0
 var _voice_waiting_for_continue: bool = false
 var _voiced_dialogue_page: int = -1
 var _ending_caption: Label
+var _memory_data: Dictionary = {}
+var _memory_key: String = ""
+var _memory_time: float = 0.0
+var _memory_flash: ColorRect
+var _memory_call: Control
+const MEMORY_ENTRY_SECONDS: float = .65
 
 func _ready() -> void:
 	_background = ColorRect.new()
@@ -104,6 +127,10 @@ func on_enter(args: Dictionary) -> void:
 	_case_context = Case.hearing_context(PlayerManager.chapter_progress) if Case.has_method("hearing_context") else {}
 	_suspect_selected = ""
 	_dialogue_text = ""
+	_final_linking = -1.0
+	_final_opening_time = 0.0
+	_final_opening_done = false
+	_final_opening_cued = false
 	_elapsed = 0
 	_voice = 0
 	_held = false
@@ -202,9 +229,23 @@ func _build() -> void:
 	_close_overlay()
 	UI.clear(_safe)
 	_dialogue = null
+	_response_portrait = null
+	_response_speaker = ""
+	_response_panel = null
+	_response_scroll = null
+	_admission_records = null
+	_admission_transcript = null
+	_dialogue_arrow = null
 	_cinematic_art = null
+	_memory_flash = null
+	_memory_call = null
 	_rebuttal_fx = null
 	_chat_text = null
+	_final_cards = null
+	_final_record_buttons.clear()
+	_final_portrait = null
+	_final_link = null
+	_final_opening = null
 	_stage = null
 	_ending_caption = null
 	_background.color = Color.BLACK if state.get("phase","") == "lights" and _has_ending() else W.BG
@@ -261,6 +302,9 @@ func _column() -> VBoxContainer:
 	return column
 
 func _prep() -> void:
+	if Case.ID == "mod_01_ch_05":
+		_prep_case_briefing()
+		return
 	var row: HBoxContainer = HBoxContainer.new()
 	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	row.add_theme_constant_override("separation",ceili(16*_u))
@@ -285,6 +329,54 @@ func _prep() -> void:
 	action_area.add_child(begin)
 	begin.tooltip_text = "Read the new exhibits before joining." if not state.briefed else "Enter the hearing"
 
+func _prep_case_briefing() -> void:
+	var briefing_unit: float = _u * clampf(size.y / _u / 440.0, 1.0, 1.5)
+	var row: HBoxContainer = HBoxContainer.new()
+	row.name = "HearingPreparation"
+	row.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	row.add_theme_constant_override("separation", ceili(16 * briefing_unit))
+	_body.add_child(row)
+	var cover: PanelContainer = UI.panel(row, W.PANEL)
+	cover.size_flags_horizontal = SIZE_EXPAND_FILL
+	cover.size_flags_stretch_ratio = 0.34
+	cover.add_theme_stylebox_override("panel", UI.journal_box(W.PANEL, W.BORDER, ceili(12 * briefing_unit)))
+	var visual: VBoxContainer = UI.column(cover, ceili(8 * briefing_unit))
+	visual.add_child(W.copy("CASE FILE / MODULE 01", briefing_unit, W.CYAN, 14))
+	visual.add_child(W.copy("THE HEARING", briefing_unit, W.CREAM, 26))
+	var frame: PanelContainer = UI.panel(visual, W.BG)
+	frame.size_flags_vertical = SIZE_EXPAND_FILL
+	frame.add_theme_stylebox_override("panel", UI.box(W.BG, W.BORDER, ceili(3 * briefing_unit)))
+	frame.add_child(_hearing_art())
+	visual.add_child(W.copy("Challenge the claims.\nLet the evidence speak.", briefing_unit, W.CREAM, 18))
+	var preparation: VBoxContainer = UI.column(row, ceili(8 * briefing_unit))
+	preparation.size_flags_horizontal = SIZE_EXPAND_FILL
+	preparation.size_flags_stretch_ratio = 0.66
+	preparation.add_child(W.copy("PREPARE YOUR CASE", briefing_unit, W.CYAN, 24))
+	var cards: VBoxContainer = UI.scroll_column(preparation)
+	cards.size_flags_vertical = SIZE_EXPAND_FILL
+	cards.alignment = BoxContainer.ALIGNMENT_CENTER
+	cards.add_theme_constant_override("separation", ceili(8 * briefing_unit))
+	var exhibits: Button = W.dossier_action("New exhibits", "Two new records from Sir Rham.", "ADDED TO CASE" if state.briefed else "REQUIRED / START HERE", IntelPixelIcon.Kind.ENVELOPE, _briefing, briefing_unit, true, state.briefed)
+	exhibits.name = "PrepareExhibits"
+	cards.add_child(exhibits)
+	var support: HBoxContainer = HBoxContainer.new()
+	support.add_theme_constant_override("separation", ceili(12 * briefing_unit))
+	cards.add_child(support)
+	var record: Button = W.dossier_action("Case record", "Revisit your evidence.", "REVIEW", IntelPixelIcon.Kind.FOLDER, _evidence.bind(true, false), briefing_unit)
+	record.name = "PrepareCaseRecord"
+	support.add_child(record)
+	var loadout: Array = state.perk_run.get("loadout", [])
+	var perks: Button = W.dossier_action("Perks", "%d / 2 equipped" % loadout.size(), "OPTIONAL", IntelPixelIcon.Kind.GEAR, _set_perks, briefing_unit)
+	perks.name = "PreparePerks"
+	support.add_child(perks)
+	var footer: VBoxContainer = UI.column(preparation, ceili(6 * briefing_unit))
+	footer.add_child(W.copy("Ready to enter. You can still review your case." if state.briefed else "Read New Exhibits to unlock the hearing.", briefing_unit, W.GREEN if state.briefed else W.ORANGE, 16))
+	var begin: Button = W.button("BEGIN HEARING", _begin, briefing_unit, true)
+	begin.name = "BeginHearing"
+	begin.disabled = not state.briefed
+	begin.accessibility_name = "Begin hearing" if state.briefed else "Begin hearing locked. Read New Exhibits first."
+	footer.add_child(begin)
+
 func _large_action(text: String, action: Callable, primary: bool = false) -> Button:
 	var button: Button = W.button(text,action,_u,primary)
 	button.custom_minimum_size.y = 64*_u
@@ -292,7 +384,9 @@ func _large_action(text: String, action: Callable, primary: bool = false) -> But
 	return button
 
 func _hearing_art() -> TextureRect:
-	var art: TextureRect = W.art(_text("prep_art","hearing_mystery_v1"),40*_u)
+	var default_art: String = "hearing_mystery_neutral_v2" if Case.ID == "mod_01_ch_05" else "hearing_mystery_v1"
+	var art: TextureRect = W.art(_text("prep_art",default_art),40*_u)
+	if Case.ID == "mod_01_ch_05": art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	return art
 
 func _set_perks() -> void:
@@ -473,7 +567,8 @@ func _update_statement() -> void:
 	var round_data: Dictionary = Case.ROUNDS[int(state.round)]
 	var speaker: String = str(round_data.get("speaker","Jobert")) if _voice == 3 else str(round_data.voices[_voice].who)
 	var text: String = str(round_data.claim) if _voice == 3 else str(round_data.voices[_voice].text)
-	_stage.show_statement(speaker,text,str(round_data.weak) if _voice == 3 else "",_armed,_held)
+	var face: int = int(round_data.get("claim_face",-1)) if _voice == 3 else int(round_data.voices[_voice].get("face",-1))
+	_stage.show_statement(speaker,text,str(round_data.weak) if _voice == 3 else "",_armed,_held,face)
 	_statement_voice()
 	if not _story_voice.pending_or_playing(): AudioManager.play_dialogue_reaction(speaker,"neutral",self)
 
@@ -573,7 +668,14 @@ func _rebuttal() -> void:
 	var voices: Dictionary = {1:str(round_data.get("result_voice",""))}
 	var later: Dictionary = round_data.get("result_voices",{})
 	for line: int in later: voices[line+1] = str(later[line])
-	_story("CLAIM REFUTED / +15\n"+str(round_data.result)+"\nFLASHBACK / "+str(round_data.flash),_start_round,str(round_data.art),true,voices)
+	var text: String = "CLAIM REFUTED / +15\n"+str(round_data.result)
+	var memory: Dictionary = _round_memory()
+	var flash_line: String = "FLASHBACK / " + str(round_data.flash)
+	if not memory.is_empty():
+		var beat: Dictionary = memory.beat
+		voices[text.split("\n",false).size()] = str(beat.voice)
+		flash_line = "FLASHBACK / CH%d / %s: %s" % [int(memory.chapter),str(beat.who),str(beat.line).replace("\n"," ")]
+	_story(text+"\n"+flash_line,_start_round,str(round_data.art),true,voices)
 	if _elapsed < 2.2:
 		(_body.get_child(0) as Control).hide()
 		_rebuttal_fx = W.RebuttalImpact.new()
@@ -590,6 +692,10 @@ func _rebuttal() -> void:
 		_body.add_child(_rebuttal_fx)
 
 func _final_blow() -> void:
+	if Case.ID == "mod_01_ch_05":
+		_final_connection()
+		if not _final_opening_done: _show_final_opening()
+		return
 	var column: VBoxContainer = _column()
 	column.add_child(W.copy(_text("final_title","MEETING CHAT / JOBERT"),_u,W.CYAN,22))
 	var scroll: VBoxContainer = UI.scroll_column(column)
@@ -613,20 +719,209 @@ func _final_blow() -> void:
 	column.add_child(_chat_match)
 	_update_final_chat()
 
+func _show_final_opening() -> void:
+	_final_opening = W.TitleImpact.new()
+	_final_opening.name = "FinalConnectionOpening"
+	_final_opening.effect_style = "final_connection"
+	_final_opening.mouse_filter = MOUSE_FILTER_STOP
+	_final_opening.clip_contents = true
+	_body.add_child(_final_opening)
+	_final_opening.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var skip: Button = W.button("SKIP",_finish_final_opening,_u)
+	skip.name = "SkipFinalOpening"
+	_final_opening.add_child(skip)
+	skip.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
+	skip.offset_left = -100*_u
+	skip.offset_top = -60*_u
+	skip.offset_right = -8*_u
+	skip.offset_bottom = -12*_u
+	_update_final_opening()
+
+func _update_final_opening() -> void:
+	if not is_instance_valid(_final_opening): return
+	_final_opening.elapsed = _final_opening_time
+	_final_opening.gentle = SettingsService.reduced_motion
+	_final_opening.modulate.a = 1.0-smoothstep(3.65,4.0,_final_opening_time)
+	_final_opening.queue_redraw()
+
+func _finish_final_opening() -> void:
+	if not _interactive() or state.phase != "final" or _final_opening_done: return
+	_final_opening_done = true
+	_final_opening_time = 4.0
+	_elapsed = 0.0
+	AudioManager.stop_dialogue_blips(self)
+	if is_instance_valid(_final_opening):
+		_final_opening.hide()
+		_final_opening.queue_free()
+	_final_opening = null
+	_update_final_chat()
+
+func _final_connection() -> void:
+	var column: VBoxContainer = _column()
+	var heading: HBoxContainer = HBoxContainer.new()
+	column.add_child(heading)
+	var title: Label = W.copy("FINAL CONNECTION",_u,W.CYAN,22)
+	title.autowrap_mode = TextServer.AUTOWRAP_OFF
+	title.size_flags_horizontal = SIZE_EXPAND_FILL
+	heading.add_child(title)
+	var markers: Control = Control.new()
+	markers.custom_minimum_size = Vector2(72,22)*_u
+	markers.mouse_filter = MOUSE_FILTER_IGNORE
+	heading.add_child(markers)
+	markers.draw.connect(func() -> void:
+		for index: int in 4:
+			var at: Vector2 = Vector2(8+index*18,11)*_u
+			markers.draw_circle(at,6*_u,Color(W.GREEN,.18))
+			markers.draw_polyline(PackedVector2Array([at+Vector2(-3,0)*_u,at+Vector2(-1,2)*_u,at+Vector2(4,-3)*_u]),W.GREEN,2*_u,true))
+	var progress: Label = W.copy("4 / 4 CLAIMS CHALLENGED",_u,W.GREEN,14)
+	progress.autowrap_mode = TextServer.AUTOWRAP_OFF
+	heading.add_child(progress)
+	var content: VBoxContainer = UI.scroll_column(column)
+	content.size_flags_vertical = SIZE_EXPAND_FILL
+	content.alignment = BoxContainer.ALIGNMENT_CENTER
+	content.add_theme_constant_override("separation",ceili(10*_u))
+	var message: PanelContainer = UI.panel(content,W.CARD)
+	message.size_flags_vertical = SIZE_SHRINK_CENTER
+	message.add_theme_stylebox_override("panel",UI.pause_panel(_u))
+	var message_style: StyleBoxFlat = message.get_theme_stylebox("panel") as StyleBoxFlat
+	message_style.set_content_margin_all(ceili(8*_u))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation",ceili(16*_u))
+	message.add_child(row)
+	_final_portrait = Control.new()
+	_final_portrait.name = "FinalJobertPortrait"
+	var portrait_height: float = clampf(size.y*.19,76*_u,136*_u)
+	_final_portrait.custom_minimum_size = Vector2(portrait_height*.95,portrait_height)
+	_final_portrait.mouse_filter = MOUSE_FILTER_IGNORE
+	_final_portrait.clip_contents = true
+	row.add_child(_final_portrait)
+	_final_portrait.draw.connect(func() -> void:
+		var area: Rect2 = Rect2(Vector2.ZERO,_final_portrait.size)
+		_final_portrait.draw_style_box(UI.box(W.PANEL,Color(W.CYAN,.4),0),area)
+		W.draw_person(_final_portrait,"Jobert",area,2,Color.WHITE,true))
+	_final_portrait.resized.connect(_final_portrait.queue_redraw)
+	var speech: VBoxContainer = UI.column(row,ceili(6*_u))
+	speech.size_flags_horizontal = SIZE_EXPAND_FILL
+	speech.size_flags_vertical = SIZE_SHRINK_CENTER
+	speech.add_child(W.copy("JOBERT / MEETING CHAT",_u,W.CYAN,14))
+	_chat_text = _final_quote("I didn't [bgcolor=#FFB648][color=#101623]recieve[/color][/bgcolor] anything from those messages. You can't blame me for helping.",W.CREAM,20 if size.y/_u < 440 else 26)
+	speech.add_child(_chat_text)
+	_chat_status = W.copy("Jobert is typing…",_u,W.CYAN,16)
+	speech.add_child(_chat_status)
+	_final_cards = HBoxContainer.new()
+	_final_cards.name = "FinalEvidenceComparison"
+	_final_cards.add_theme_constant_override("separation",ceili(12*_u))
+	_final_cards.size_flags_vertical = SIZE_SHRINK_CENTER
+	content.add_child(_final_cards)
+	_final_evidence_card("typo1","CH1 / THE SURVEY","To recieve your reward, send your full birth date and home address…")
+	_final_evidence_card("typo4","CH4 / THE PRIZE","…confirm your account password to recieve your prize.")
+	_chat_match = W.button("CONFRONT JOBERT",_match_typo,_u,true)
+	column.add_child(_chat_match)
+	if _final_linking >= 0.0: _show_final_link()
+	_update_final_chat()
+
+func _final_quote(text: String, ink: Color, pixels: int) -> RichTextLabel:
+	var quote: RichTextLabel = RichTextLabel.new()
+	quote.bbcode_enabled = true
+	quote.fit_content = true
+	quote.scroll_active = false
+	quote.mouse_filter = MOUSE_FILTER_IGNORE
+	quote.add_theme_font_override("normal_font",UI.FONT)
+	quote.add_theme_font_size_override("normal_font_size",ceili(pixels*_u))
+	quote.add_theme_color_override("default_color",ink)
+	quote.text = text
+	return quote
+
+func _final_evidence_card(id: String, title: String, quote: String) -> void:
+	var card: PanelContainer = PanelContainer.new()
+	card.name = "FinalRecord_"+id
+	card.size_flags_horizontal = SIZE_EXPAND_FILL
+	var paper_style: StyleBoxFlat = UI.box(W.CREAM,Color("AD9C78"),ceili(8*_u))
+	paper_style.set_corner_radius_all(ceili(12*_u))
+	paper_style.corner_detail = 1
+	paper_style.shadow_size = 0
+	card.add_theme_stylebox_override("panel",paper_style)
+	_final_cards.add_child(card)
+	var paper: VBoxContainer = UI.column(card,ceili(5*_u))
+	paper.mouse_filter = MOUSE_FILTER_IGNORE
+	paper.add_child(W.copy(title,_u,Color("315B57"),14))
+	paper.add_child(_final_quote(quote.replace("recieve","[bgcolor=#FFB648]recieve[/bgcolor]"),W.INK,18 if size.y/_u < 440 else 24))
+	if size.y/_u >= 440: paper.add_child(W.copy("TAP TO INSPECT FULL RECORD",_u,Color("315B57"),14))
+	var action: Button = W.button("",_open_final_record.bind(id),_u)
+	action.accessibility_name = title+". "+quote+". Open full evidence."
+	for mode: String in ["normal","hover","pressed","focus","disabled"]:
+		var style: StyleBoxFlat = UI.box(Color.TRANSPARENT,W.CYAN if mode in ["pressed","focus"] else Color.TRANSPARENT,0)
+		style.set_corner_radius_all(ceili(12*_u))
+		style.corner_detail = 1
+		style.shadow_size = 0
+		action.add_theme_stylebox_override(mode,style)
+	card.add_child(action)
+	_final_record_buttons.append(action)
+
+func _open_final_record(id: String) -> void:
+	if not _interactive() or state.phase != "final" or _final_linking >= 0.0: return
+	if Case.ID == "mod_01_ch_05" and not _final_opening_done: return
+	var item: Dictionary = _exhibit(id)
+	_message(str(item.source),str(item.detail))
+
+func _show_final_link() -> void:
+	_final_link = Control.new()
+	_final_link.name = "FinalConnectionEffect"
+	_final_link.mouse_filter = MOUSE_FILTER_STOP
+	_body.add_child(_final_link)
+	_final_link.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_final_link.draw.connect(func() -> void:
+		var area: Vector2 = _final_link.size
+		_final_link.draw_rect(Rect2(Vector2.ZERO,area),Color("050B18",.88))
+		var progress: float = clampf(_final_linking/.75,0.0,1.0)
+		var start: Vector2 = area*Vector2(.20,.46)
+		var finish: Vector2 = area*Vector2(.80,.46)
+		_final_link.draw_line(start,start.lerp(finish,progress),W.CYAN,3*_u,true)
+		for index: int in 3:
+			var point: Vector2 = start.lerp(finish,float(index)/2)
+			_final_link.draw_circle(point,9*_u,W.CYAN if progress >= float(index)/2 else W.BORDER)
+		_final_link.draw_string(UI.FONT,Vector2(0,area.y*.68),"BRING THE RECORDS TOGETHER",HORIZONTAL_ALIGNMENT_CENTER,area.x,ceili(22*_u),W.CREAM))
+
 func _update_final_chat() -> void:
 	if not is_instance_valid(_chat_text): return
+	if Case.ID == "mod_01_ch_05" and not _final_opening_done:
+		_chat_text.visible_characters = 0
+		_final_cards.modulate.a = 0.0
+		for button: Button in _final_record_buttons: button.disabled = true
+		_chat_match.disabled = true
+		return
 	var letters: int = int(_elapsed*35)
 	var finished: bool = SettingsService.text_speed == "instant" or letters >= _chat_text.get_total_character_count()
 	_chat_text.visible_characters = -1 if finished else letters
+	if Case.ID == "mod_01_ch_05":
+		var revealed: bool = finished or letters >= 16
+		var alpha: float = 1.0 if SettingsService.reduced_motion or finished else clampf((_elapsed-16.0/35.0)/.35,0.0,1.0)
+		_final_cards.modulate.a = alpha if revealed else 0.0
+		for button: Button in _final_record_buttons: button.disabled = not revealed or _final_linking >= 0.0
+		_chat_status.text = "The same spelling. One more question." if revealed else "Jobert is typing…"
+		_chat_match.text = "CONFRONT JOBERT" if finished else "REVEAL MESSAGE"
+		_chat_match.disabled = _final_linking >= 0.0
+		return
 	_chat_status.text = _text("final_frozen","CONVERSATION FROZEN / That spelling appeared before.") if finished else _text("final_typing","Jobert is typing...")
 	_chat_match.text = _text("final_match","MATCH ‘RECIEVE’ / CH1 + CH4") if finished else "REVEAL MESSAGE"
 
 func _match_typo() -> void:
 	if not _interactive() or state.phase != "final" or state.solved.size() != 4 or state.final_matched: return
+	if Case.ID == "mod_01_ch_05" and not _final_opening_done: return
+	if _final_linking >= 0.0: return
 	if is_instance_valid(_chat_text) and _chat_text.visible_characters >= 0:
 		_elapsed = float(_chat_text.get_total_character_count())/35.0+1.0
 		_update_final_chat()
 		return
+	if Case.ID == "mod_01_ch_05" and not SettingsService.reduced_motion:
+		_final_linking = 0.0
+		_show_final_link()
+		_update_final_chat()
+		return
+	_complete_final_match()
+
+func _complete_final_match() -> void:
+	if state.phase != "final" or state.final_matched: return
 	state.final_matched = true
 	state.credibility = mini(100,int(state.credibility)+20)
 	AudioManager.play_sfx("ui_success")
@@ -634,6 +929,7 @@ func _match_typo() -> void:
 
 func _story(text: String, next: Callable, artwork: String, gray: bool = false, voices: Dictionary = {}) -> void:
 	var column: VBoxContainer = _column()
+	var compact: bool = state.phase == "rebuttal" or _is_admission_hearing() or _is_closing_hearing()
 	if state.phase == "aftermath" and artwork == "opening_collector_meeting_v2" and (not bool(Case.PRESENTATION.get("disconnect",true)) or _module_index() == 4):
 		var lights: W.MeetingLights = _meeting_lights()
 		# The final cutaway starts with three inactive connections. The lights
@@ -647,8 +943,46 @@ func _story(text: String, next: Callable, artwork: String, gray: bool = false, v
 		_cinematic_art.size_flags_vertical = SIZE_EXPAND_FILL
 		column.add_child(_cinematic_art)
 		if gray: W.grayscale(_cinematic_art)
-	var scroll: VBoxContainer = UI.scroll_column(column)
-	(scroll.get_parent() as Control).size_flags_stretch_ratio = .65
+		if compact:
+			_response_portrait = Control.new()
+			_response_portrait.name = "CounterSpeaker"
+			_response_portrait.mouse_filter = MOUSE_FILTER_IGNORE
+			_cinematic_art.add_child(_response_portrait)
+			_response_portrait.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+			_response_portrait.draw.connect(_draw_rebuttal_portrait.bind(_response_portrait))
+			_response_portrait.resized.connect(_response_portrait.queue_redraw)
+			if _is_admission_hearing():
+				_response_portrait.anchor_right = .44
+				var records: PanelContainer = PanelContainer.new()
+				records.name = "AdmissionRecords"
+				var record_style: StyleBoxFlat = UI.pause_panel(_u)
+				record_style.set_content_margin_all(ceili((10 if size.y/_u < 440 else 20)*_u))
+				records.add_theme_stylebox_override("panel",record_style)
+				_cinematic_art.add_child(records)
+				records.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+				records.anchor_left = .45
+				records.offset_top = 12*_u
+				records.offset_right = -12*_u
+				records.offset_bottom = -12*_u
+				_admission_records = UI.scroll_column(records)
+				_admission_records.add_theme_constant_override("separation",ceili((6 if size.y/_u < 440 else 12)*_u))
+	var dialogue_parent: Control = column
+	if compact:
+		_response_panel = PanelContainer.new()
+		_response_panel.name = "ResponseDialogue"
+		_response_panel.add_theme_stylebox_override("panel",UI.box(W.PANEL,W.BORDER,ceili(12*_u)))
+		column.add_child(_response_panel)
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation",ceili(16*_u))
+		_response_panel.add_child(row)
+		dialogue_parent = row
+	var scroll: VBoxContainer = UI.scroll_column(dialogue_parent)
+	if compact:
+		_response_scroll = scroll.get_parent() as ScrollContainer
+		_response_scroll.size_flags_vertical = SIZE_SHRINK_CENTER
+		_response_panel.resized.connect(_fit_response_dialogue)
+	else:
+		(scroll.get_parent() as Control).size_flags_stretch_ratio = .65
 	_dialogue = W.copy("",_u,W.CREAM,21)
 	scroll.add_child(_dialogue)
 	_dialogue_next = next
@@ -672,7 +1006,150 @@ func _story(text: String, next: Callable, artwork: String, gray: bool = false, v
 		_letters = 0
 	_dialogue_voices = voices
 	_set_line()
-	column.add_child(W.button("REVEAL / CONTINUE",_advance_dialogue,_u,true))
+	_dialogue_arrow = W.button("›",_advance_dialogue,_u)
+	_dialogue_arrow.name = "DialogueContinue"
+	_dialogue_arrow.size_flags_horizontal = SIZE_SHRINK_END
+	_dialogue_arrow.custom_minimum_size = Vector2.ONE * 48 * _u
+	_dialogue_arrow.add_theme_font_size_override("font_size", ceili(28 * _u))
+	_dialogue_arrow.accessibility_name = "Reveal dialogue or continue"
+	_dialogue_arrow.tooltip_text = "Reveal this sentence / next sentence"
+	for state_name: String in ["normal", "hover", "pressed", "focus"]:
+		var fill: Color = W.PANEL if state_name == "normal" else Color("2E6BFF") if state_name == "pressed" else Color("153B37")
+		var style: StyleBoxFlat = UI.box(fill, W.CYAN, ceili(8 * _u))
+		style.set_corner_radius_all(ceili(22 * _u))
+		_dialogue_arrow.add_theme_stylebox_override(state_name, style)
+	dialogue_parent.add_child(_dialogue_arrow)
+	if compact:
+		_dialogue_arrow.size_flags_vertical = SIZE_SHRINK_END
+		_dialogue.resized.connect(_fit_response_dialogue)
+		_fit_response_dialogue.call_deferred()
+
+func _is_admission_hearing() -> bool:
+	return Case.ID == "mod_01_ch_05" and state.phase == "admission"
+
+func _is_closing_hearing() -> bool:
+	return Case.ID == "mod_01_ch_05" and state.phase in ["animatic","aftermath"]
+
+func _update_admission_records() -> void:
+	if not is_instance_valid(_admission_records): return
+	for child: Node in _admission_records.get_children():
+		_admission_records.remove_child(child)
+		child.queue_free()
+	_admission_transcript = null
+	var step: int = int(state.admission_step)
+	if step <= 2:
+		_admission_records.add_child(W.copy("JOBERT / MEETING CHAT",_u,W.CYAN,16))
+		_admission_records.add_child(_final_quote("I didn't [bgcolor=#FFB648][color=#101623]recieve[/color][/bgcolor] anything from those messages. You can't blame me for helping.",W.CREAM,22))
+		_admission_record("CH1 / SURVEY EMAIL","To recieve your reward, send your full birth date and home address in your reply.")
+		_admission_record("CH4 / PRIZE EMAIL","Follow the link and confirm your account password to recieve your prize.")
+		_admission_records.add_child(W.copy("Supporting context—not proof of who sent it.",_u,W.CYAN,16))
+	elif step == 3:
+		_admission_records.add_child(W.copy("HEARING / LIVE TRANSCRIPT",_u,W.CYAN,16))
+		# Only this page is shown. Later admissions must not precede the recording.
+		_admission_transcript = _final_quote(_dialogue.text,W.CREAM,24)
+		_admission_transcript.visible_characters = _dialogue.visible_characters
+		_admission_records.add_child(_admission_transcript)
+	elif step == 4:
+		_admission_records.add_child(W.copy("CAPTURED RECORD / THE CALL",_u,W.CYAN,16))
+		_admission_record("18:41:12 / FAKE PAYOUT PAGE","First input transmitted.")
+		_admission_record("18:41:12 / INCOMING CALL","Jobert calls John at the same time.")
+		_admission_records.add_child(W.copy("Timing supports the account. It does not identify the operator alone.",_u,W.CYAN,16))
+	else:
+		_admission_records.add_child(W.copy("CASE RECORD / PRESERVE TOGETHER",_u,W.CYAN,16))
+		_admission_record("JOBERT'S ADMISSION","The survey messages. The fake advisor. The payout link. The prize.")
+		_admission_record("SUPPORTING RECORDS","Original emails, the captured page and the incoming-call time.")
+	(_admission_records.get_parent() as ScrollContainer).scroll_vertical = 0
+
+func _admission_record(title: String, text: String) -> void:
+	var paper: PanelContainer = UI.panel(_admission_records,W.CREAM)
+	var compact: bool = size.y/_u < 440
+	var style: StyleBoxFlat = UI.box(W.CREAM,Color("AD9C78"),ceili((6 if compact else 10)*_u))
+	style.set_corner_radius_all(ceili(8*_u))
+	style.shadow_size = 0
+	paper.add_theme_stylebox_override("panel",style)
+	var content: VBoxContainer = UI.column(paper,ceili(5*_u))
+	content.add_child(W.copy(title,_u,Color("315B57"),14))
+	content.add_child(_final_quote(text.replace("recieve","[bgcolor=#FFB648]recieve[/bgcolor]"),W.INK,18 if compact else 20))
+
+func _fit_response_dialogue() -> void:
+	if not is_instance_valid(_response_scroll) or not is_instance_valid(_dialogue): return
+	# Short responses stay compact; long recorded lines can scroll without shrinking text.
+	var maximum: float = maxf(48*_u,_body.size.y*.30)
+	_response_scroll.custom_minimum_size.y = clampf(_dialogue.get_minimum_size().y+4*_u,48*_u,maximum)
+
+func _draw_rebuttal_portrait(portrait: Control) -> void:
+	if _is_closing_hearing():
+		var face: int = 4 if _response_speaker == "John" else 0
+		W.draw_person(portrait,_response_speaker,Rect2(portrait.size*Vector2(.25,.03),portrait.size*Vector2(.5,.97)),face,Color.WHITE,false,true)
+		return
+	if _is_admission_hearing():
+		var face: int = 4 if _response_speaker == "John" else 2 if _response_speaker == "Jobert" else 0
+		W.draw_person(portrait,_response_speaker,Rect2(portrait.size*Vector2(.02,.04),portrait.size*Vector2(.96,.96)),face,Color.WHITE,false,true)
+		return
+	if not _memory_data.is_empty():
+		var beat: Dictionary = _memory_data.beat
+		# In bedroom illustrations John is already painted into the scene; the caller is remote.
+		if str(beat.bg) in ["john_desk_night","john_bed_night"]: return
+		var cast: Array = beat.get("cast",["john"] if str(beat.bg) == "intro_morning" else ["john","eric","jobert"])
+		var width: float = portrait.size.x / (cast.size()+.4)
+		for index: int in cast.size():
+			var person: String = str(cast[index]).capitalize()
+			var face: int = int(beat.face) if person == str(beat.who) else 0
+			W.draw_person(portrait,person,Rect2(Vector2(width*(index+.2),portrait.size.y*.04),Vector2(width,portrait.size.y*.96)),face,Color.WHITE,false,true)
+		return
+	var bounds: Rect2 = Rect2(portrait.size * Vector2(0.25, 0.03), portrait.size * Vector2(0.5, 0.97))
+	var pose: int = 5 if _response_speaker == "John" else 4 if _response_speaker == "Eric" else 2 if _response_speaker == "Mika" else 0
+	W.draw_person(portrait, _response_speaker, bounds, pose)
+
+func _round_memory() -> Dictionary:
+	var memories: Variant = Case.get("FLASHBACKS")
+	var index: int = int(state.get("round",0))
+	return memories[index] if memories is Array and index >= 0 and index < memories.size() else {}
+
+func _show_memory() -> void:
+	var memory: Dictionary = _round_memory() if state.phase == "rebuttal" and _dialogue.text.begins_with("FLASHBACK / ") else {}
+	_memory_data = memory
+	_story_voice.memory_effect = not memory.is_empty()
+	_story_voice.telephone = not memory.is_empty() and memory.beat.has("call")
+	if memory.is_empty(): return
+	var key: String = "%s:%d" % [Case.ID,int(state.round)]
+	if key != _memory_key:
+		_memory_key = key
+		_memory_time = 0.0
+	var beat: Dictionary = memory.beat
+	var artwork: String = str(memory.get("art","story_bg_"+str(beat.bg)))
+	_cinematic_art.texture = AssetManager.get_texture(artwork)
+	_cinematic_art.set_meta("memory_art",artwork)
+	_response_speaker = str(beat.who)
+	_response_portrait.show()
+	# Use the same desaturation on existing sprite draws, without affecting captions.
+	_response_portrait.material = _cinematic_art.material
+	_response_portrait.queue_redraw()
+	if beat.has("call") and not is_instance_valid(_memory_call):
+		_memory_call = MarginContainer.new()
+		_memory_call.name = "MemoryPhoneCall"
+		_cinematic_art.add_child(_memory_call)
+		_memory_call.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+		_memory_call.grow_horizontal = GROW_DIRECTION_BEGIN
+		_memory_call.offset_right = -12*_u
+		_memory_call.offset_top = 12*_u
+		var call_column: VBoxContainer = UI.column(_memory_call,0)
+		PhoneViews.call_view(call_column,"Jobert",null,false,Callable())
+		_memory_call.mouse_filter = MOUSE_FILTER_IGNORE
+	if not is_instance_valid(_memory_flash):
+		_memory_flash = ColorRect.new()
+		_memory_flash.name = "MemoryTransition"
+		_memory_flash.mouse_filter = MOUSE_FILTER_IGNORE
+		_body.add_child(_memory_flash)
+		_memory_flash.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_update_memory_transition()
+
+func _update_memory_transition() -> void:
+	if _memory_data.is_empty() or not is_instance_valid(_memory_flash): return
+	var progress: float = clampf(_memory_time/MEMORY_ENTRY_SECONDS,0.0,1.0)
+	var opacity: float = 1.0-smoothstep(0.0,1.0,progress)
+	_memory_flash.color = Color(0.02,0.03,0.05,opacity) if SettingsService.reduced_motion else Color(1.0,.98,.93,opacity*.72)
+	_memory_flash.visible = progress < 1.0
 
 func _sentences(text: String) -> PackedStringArray:
 	var result: PackedStringArray = []
@@ -700,8 +1177,17 @@ func _sentence_sources(text: String) -> PackedInt32Array:
 func _set_line() -> void:
 	if not is_instance_valid(_dialogue): return
 	_dialogue.text = _dialogue_lines[_dialogue_line]
+	if is_instance_valid(_response_portrait):
+		_response_speaker = _dialogue.text.get_slice(":",0).strip_edges() if _dialogue.text.contains(":") else ""
+		_response_portrait.visible = _response_speaker in ["John","Eric","Jobert","Dan","Mika","Sir Rham","Amani","Stephanie"]
+		_response_portrait.queue_redraw()
+		_response_scroll.scroll_vertical = 0
+		_fit_response_dialogue.call_deferred()
+	_show_memory()
 	_dialogue.visible_characters = -1 if SettingsService.text_speed == "instant" else int(_letters)
+	_update_admission_records()
 	var source: int = _dialogue_sources[_dialogue_line] if _dialogue_line < _dialogue_sources.size() else -1
+	_suspend_voice()
 	_cue_voice("%s:%d:%d" % [state.phase,_dialogue_text.hash(),source],str(_dialogue_voices.get(source,"")))
 	_voice_page_start = _dialogue_sources.find(source)
 	if _voiced_dialogue_page != _dialogue_line:
@@ -735,6 +1221,11 @@ func _sync_voice_page() -> void:
 		_story_voice.seek_clip(_voice_page_times[next])
 
 func _stop_voice() -> void:
+	_memory_data = {}
+	_memory_key = ""
+	_memory_time = 0.0
+	_story_voice.memory_effect = false
+	_story_voice.telephone = false
 	_feedback_voice = false
 	_story_cue = ""
 	_voice_waiting_for_continue = false
@@ -743,7 +1234,7 @@ func _stop_voice() -> void:
 	_story_voice.clear_clip()
 
 func _suspend_voice() -> void:
-	_story_voice.suspend_clip(_voice_waiting_for_continue or _held or _backgrounded or (is_instance_valid(_overlay) and not _feedback_voice))
+	_story_voice.suspend_clip(_voice_waiting_for_continue or _held or _backgrounded or (not _memory_data.is_empty() and _memory_time < MEMORY_ENTRY_SECONDS) or (is_instance_valid(_overlay) and not _feedback_voice))
 
 ## A step's entry is a path for its first line, or {line: path} when only one speaker in a mixed step is voiced.
 func _case_voices(table: String, index: int) -> Dictionary:
@@ -753,6 +1244,7 @@ func _case_voices(table: String, index: int) -> Dictionary:
 
 func _advance_dialogue() -> void:
 	if not _interactive() or not is_instance_valid(_dialogue): return
+	if not _memory_data.is_empty() and _memory_time < MEMORY_ENTRY_SECONDS: return
 	if _dialogue.visible_characters >= 0 and _dialogue.visible_characters < _dialogue.text.length():
 		_letters = _dialogue.text.length()
 		_dialogue.visible_characters = -1
@@ -785,6 +1277,23 @@ func _comic() -> void:
 
 func _place_frame(id: String, slot: int) -> void:
 	if not _interactive() or state.phase != "comic" or slot < 0 or slot >= 6 or Case.frame(id).is_empty(): return
+	if _stage is W.ClosingArgument and not _stage.beats.is_empty():
+		if _stage.result_shown or slot != _stage.beat_index or not _stage.beats[slot].options.has(id): return
+		var correct: bool = id == str(Case.COMIC_ORDER[slot])
+		if not correct:
+			state.comic_errors += 1
+			state.mistakes += 1
+			_save()
+			var reason: String = str(Case.frame(id).narration) if id in ["dan_prank","eric_alone"] else "That frame belongs to a different moment."
+			_stage.show_result(false,reason+" "+str(_stage.beats[slot].hint))
+			return
+		var old_slot: int = state.comic_order.find(id)
+		if old_slot >= 0 and old_slot != slot: state.comic_order[old_slot] = ""
+		state.comic_order[slot] = id
+		_save()
+		_stage.order = state.comic_order.duplicate()
+		_stage.show_result(true,str(_stage.beats[slot].confirmed))
+		return
 	var previous: int = state.comic_order.find(id)
 	if previous >= 0: state.comic_order[previous] = state.comic_order[slot]
 	state.comic_order[slot] = id
@@ -814,7 +1323,7 @@ func _play_animatic() -> void:
 
 func _animatic() -> void:
 	var frame: Dictionary = Case.frame(Case.COMIC_ORDER[int(state.animatic_step)])
-	_story(str(frame.narration),_next_panel,str(frame.art),int(state.animatic_step)<4,{0:str(frame.get("voice",""))})
+	_story(str(frame.narration),_next_panel,_text("closing_art",str(frame.art)),not _is_closing_hearing() and int(state.animatic_step)<4,{0:str(frame.get("voice",""))})
 	_title.text = "CLOSING ARGUMENT / %d OF 6" % (int(state.animatic_step)+1)
 
 func _next_panel() -> void:
@@ -889,6 +1398,11 @@ func _ending_lines() -> Array:
 	return lines if lines is Array else []
 
 func _prefetch_ending() -> void:
+	var memories: Variant = Case.get("FLASHBACKS")
+	if memories is Array and _story_voice.audible():
+		for memory: Dictionary in memories:
+			var recording: String = str(memory.beat.voice)
+			if VoicePlayer.cached_stream(recording) == null: VoicePlayer.download(recording)
 	if not _has_ending() or not _story_voice.audible(): return
 	var paths: Array[String] = [str(Case.get("ENDING_LAUGH"))]
 	for line: Dictionary in _ending_lines(): paths.append(str(line.voice))
@@ -1233,9 +1747,15 @@ func _menu() -> void:
 		else: _close_overlay()
 		return
 	var content: VBoxContainer = _modal("HEARING PAUSED",true)
-	content.add_child(W.button("RESUME",_close_overlay,_u,true))
-	content.add_child(W.button("SETTINGS",func() -> void: Router.push(&"settings"),_u))
-	content.add_child(W.button("SAVE & CHAPTER SELECT",_leave,_u))
+	_shade.color = Color("050B18",.40)
+	_overlay.add_theme_stylebox_override("panel",UI.pause_panel(_u))
+	(content.get_child(0) as Label).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var resume: Button = W.button("RESUME",_close_overlay,_u,true)
+	var settings: Button = W.button("SETTINGS",func() -> void: Router.push(&"settings"),_u)
+	var leave: Button = W.button("SAVE & CHAPTER SELECT",_leave,_u)
+	for button: Button in [resume,settings,leave]:
+		UI.style_pause_button(button,button == resume,_u)
+		content.add_child(button)
 
 func consume_back() -> bool:
 	_menu()
@@ -1259,6 +1779,11 @@ func _sync_story_music() -> void:
 	AudioManager.pause_story_music(self,_backgrounded or _held or is_instance_valid(_overlay))
 
 func _change(phase: String) -> void:
+	_final_linking = -1.0
+	if phase == "final":
+		_final_opening_time = 0.0
+		_final_opening_done = false
+		_final_opening_cued = false
 	if phase != "debate": _cancel_command()
 	_stop_voice()
 	state.phase = phase
@@ -1269,6 +1794,31 @@ func _change(phase: String) -> void:
 
 func _process(delta: float) -> void:
 	if not _interactive(): return
+	if _stage is W.ClosingArgument:
+		_stage.advance_feedback(delta,SettingsService.reduced_motion)
+	if state.phase == "final" and Case.ID == "mod_01_ch_05" and not _final_opening_done:
+		_final_opening_time = minf(4.0,_final_opening_time+delta*(1.7 if SettingsService.reduced_motion else 1.0))
+		if _final_opening_time >= 2.55 and not _final_opening_cued:
+			_final_opening_cued = true
+			AudioManager.play_opening_cue("thump",self)
+		_update_final_opening()
+		if _final_opening_time >= 4.0: _finish_final_opening()
+		return
+	if state.phase == "final" and _final_linking >= 0.0:
+		_final_linking += delta
+		if is_instance_valid(_final_link): _final_link.queue_redraw()
+		if SettingsService.reduced_motion or _final_linking >= .85: _complete_final_match()
+		return
+	if not _memory_data.is_empty() and _memory_time < MEMORY_ENTRY_SECONDS:
+		_memory_time = minf(MEMORY_ENTRY_SECONDS,_memory_time+delta)
+		_update_memory_transition()
+		_suspend_voice()
+		return
+	if not _memory_data.is_empty() and is_instance_valid(_memory_call):
+		var status: Label = _memory_call.find_child("CallStatus",true,false) as Label
+		if status != null:
+			var seconds: int = int(_story_voice.get_playback_position()) if _story_voice.playing else 0
+			status.text = "CONNECTED · %02d:%02d" % [seconds / 60,seconds % 60]
 	if is_instance_valid(_command_fx):
 		_position_command()
 		_command_fx.advance(delta)
@@ -1296,7 +1846,9 @@ func _process(delta: float) -> void:
 			_elapsed = 0
 			if _round_intro == 0: _statement_voice()
 			return
-		if _reflecting or (_armed.is_empty() and _voice == 0):
+		# Listening must not require choosing evidence before hearing the claim.
+		# Reflection remains an explicit replay gate; drawers and Hold pause above.
+		if _reflecting:
 			_elapsed = 0
 			return
 		if int(state.credibility) == 0:
@@ -1344,6 +1896,8 @@ func _process(delta: float) -> void:
 		if _letters >= _dialogue.text.length():
 			_dialogue.visible_characters = -1
 			AudioManager.stop_dialogue_blips(self)
+	if is_instance_valid(_admission_transcript):
+		_admission_transcript.visible_characters = _dialogue.visible_characters
 	if state.phase == "animatic" and is_instance_valid(_cinematic_art) and not SettingsService.reduced_motion:
 		_cinematic_art.modulate.a = minf(1,.55+_elapsed*1.4)
 

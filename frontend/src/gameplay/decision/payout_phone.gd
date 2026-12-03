@@ -9,6 +9,18 @@ var _ringing: bool = false
 var _username: Label
 var _selected_clue: String = ""
 var _chat_contact: String = "Jobert"
+const HostedVoice: GDScript = preload("res://src/gameplay/decision/story_voice_player.gd")
+const RING: String = "v1795425777/levelblue/phone/phone_ring_v1.wav"
+const CONNECT: String = "v1795425783/levelblue/phone/phone_connect_v1.wav"
+var _call_audio: AudioStreamPlayer
+var _call_status: Label
+var _call_elapsed: float = 0.0
+var _call_connected: bool = false
+var _call_scope: String = ""
+var _attachment: TextureRect
+var _attachment_serial: int = 0
+var _attachment_sending: bool = false
+var _attachment_clock: float = 0.0
 
 class ShortLink extends Button:
 	func _get_drag_data(_at: Vector2) -> Variant:
@@ -30,6 +42,14 @@ func _init() -> void:
 
 func _ready() -> void:
 	super._ready()
+	_call_audio = HostedVoice.new()
+	_call_audio.duck_music = false
+	_call_audio.volume_db = -9.0
+	add_child(_call_audio)
+	for path: String in [RING,CONNECT]:
+		if HostedVoice.cached_stream(path) == null: HostedVoice.download(path)
+	_call_audio.finished.connect(func() -> void:
+		if _ringing and not _event_done and is_visible_in_tree(): _call_audio.play_clip(RING))
 	_hold_timer = Timer.new()
 	_hold_timer.one_shot = true
 	_hold_timer.wait_time = 0.65
@@ -39,6 +59,18 @@ func _ready() -> void:
 
 func configure_chapter(next_mode: String, snapshot: Dictionary) -> void:
 	_cancel_hold()
+	_call_audio.clear_clip()
+	_attachment_sending = false
+	_attachment_serial += 1
+	_call_status = null
+	var call_beat: bool = snapshot.get("phase", "") == "day" and Chapter.STORY[int(snapshot.beat)].has("call")
+	var scope: String = AuthService.participant_code() + ":" + str(snapshot.get("perk_run",{}).get("id",""))
+	if scope != _call_scope:
+		_call_elapsed = 0.0
+		_previews.erase("payout")
+		_call_scope = scope
+	_call_connected = call_beat
+	if not call_beat: _call_elapsed = 0.0
 	_event_done = false
 	_event_clock = 0.0
 	_ringing = false
@@ -49,19 +81,31 @@ func configure_chapter(next_mode: String, snapshot: Dictionary) -> void:
 	_chat_contact = "Jobert" if snapshot.get("phase", "") == "sleep" else str(Chapter.STORY[int(snapshot.beat)].get("contact", "Jobert"))
 	super.configure_chapter(next_mode, snapshot)
 	if next_mode == "chat": _begin_chat_turn()
-	if next_mode == "read" and _event() == "notification": AudioManager.play_sfx("ui_notification")
+	if next_mode == "read" and _event() == "notification":
+		notify_phone({"id":"payout_arrival","app":"Mail","sender":"Survey Rewards","preview":str(Chapter.MESSAGES[0].subject)})
 
 func _event() -> String:
 	return str(Chapter.STORY[int(state.get("beat", 0))].get("event", ""))
 
 func _process(delta: float) -> void:
 	super._process(delta)
+	if not _locked and is_visible_in_tree():
+		if _call_connected:
+			_call_elapsed += delta
+			if is_instance_valid(_call_status): _call_status.text = "CONNECTED · %02d:%02d" % [int(_call_elapsed) / 60,int(_call_elapsed) % 60]
+		if _attachment_sending:
+			_attachment_clock += delta
+			if is_instance_valid(_attachment):
+				_attachment.modulate.a = 1.0 if _reduced_motion() else lerpf(0.55,1.0,minf(_attachment_clock / 0.4,1.0))
+			if _attachment_clock >= (0.05 if _reduced_motion() else 0.45): _finish_attachment()
 	if _locked or not is_visible_in_tree() or _app != "mail" or mode != "read" or _event() != "interrupt" or _event_done or _ringing: return
 	_event_clock += delta
-	if is_instance_valid(_username): _username.text = "john_demo".left(mini(9, int(_event_clock * 4)))
+	if is_instance_valid(_username): _username.text = "Username: " + "john_demo".left(mini(9, int(_event_clock * 4))) + "\nPassword: [not entered]"
+	if is_instance_valid(_hands): _hands.typing = first_person
 	if _event_clock >= 1.8:
 		_ringing = true
-		AudioManager.play_sfx("ui_notification")
+		_hands.typing = false
+		_call_audio.play_clip(RING)
 		_render()
 
 func _render() -> void:
@@ -78,6 +122,7 @@ func _render() -> void:
 	_chat_send = null
 	match mode:
 		"read": _payout_story()
+		"call": _show_call(false)
 		"reveal": _link_inspection()
 		"expand": _link_expander()
 		"flaws": _flaw_hunt()
@@ -99,26 +144,81 @@ func _payout_story() -> void:
 			_ink("Verify your e-wallet\n" + Chapter.DISPLAY_URL)
 			_action("VERIFY YOUR E-WALLET" if _event() == "open_link" else "KEEP EMAIL / CONTINUE", _complete_event)
 		"interrupt":
-			if _ringing:
-				_ink(("CALL CONNECTED" if _event_done else "INCOMING CALL") + "\nJOBERT")
-				_ink("Typing stopped. Nothing was submitted.")
-				if not _event_done: _action("ANSWER CALL", _complete_event)
+			if _ringing or _event_done:
+				_show_call(not _event_done)
 			else:
-				_ink("PocketWallet\nSign in to receive your payout")
-				_ink("USERNAME · STORY SIMULATION")
-				_username = _ink("", UI.panel(_content, Color.WHITE))
-				_ink("Scripted demo only. Never enter real credentials.")
+				_login_snapshot(_content)
+				_ink("Practice · scripted entry")
 		"screenshot":
-			_ink("JOBERT / PRIVATE CHAT")
-			_ink("Screenshot attached · Login page\nNo credentials submitted.")
-			_action("SEND SCREENSHOT", func() -> void:
-				if not _locked:
-					_add("captures", "payout")
-					_complete_event())
+			_show_attachment()
 	if _event_done: _ink("✓ " + ("Screenshot sent to Jobert" if _event() == "screenshot" else "Continue the conversation"))
+
+func _show_call(incoming: bool) -> void:
+	var entry: Dictionary = {"portrait":"chapter1_jobert"}
+	var portrait: Texture2D = _contact_display(entry).get("portrait") as Texture2D
+	_call_status = AppViews.call_view(_content,"Jobert",portrait,incoming,_complete_event)
+	if incoming and get_viewport_rect().size.y * get_viewport().get_final_transform().get_scale().y >= 500: _ink("Typing stopped. Nothing was submitted.")
+
+func _show_attachment() -> void:
+	var bubble: PanelContainer = UI.panel(_content,Color("153B37"))
+	bubble.name = "AttachmentBubble"
+	var body: VBoxContainer = UI.column(bubble,8)
+	var heading: Label = _ink("John · Login page",body)
+	heading.add_theme_color_override("font_color",Color("F3ECD6"))
+	_attachment = AppViews.attachment(body,_previews.get("payout") as Texture2D)
+	var receipt: Label = _ink("Sent · Just now" if _event_done else "Sending…" if _attachment_sending else "Attachment ready to send",body)
+	receipt.add_theme_color_override("font_color",Color("8FF0E6"))
+	if not _event_done:
+		var send: Button = _action("SEND SCREENSHOT",_send_attachment)
+		send.name = "SendAttachment"
+		send.disabled = _locked or _attachment_sending or _attachment.texture == null
+	if _attachment.texture == null: _prepare_attachment.call_deferred(_attachment_serial)
+
+func _prepare_attachment(serial: int) -> void:
+	if serial != _attachment_serial or not is_inside_tree(): return
+	if is_instance_valid(_capture_view): return
+	_capture_view = SubViewport.new()
+	_capture_view.size = Vector2i(640,640)
+	_capture_view.disable_3d = true
+	_capture_view.gui_disable_input = true
+	_capture_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(_capture_view)
+	var page_root: VBoxContainer = VBoxContainer.new()
+	_capture_view.add_child(page_root)
+	page_root.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_login_snapshot(page_root)
+	for index: int in 2: await get_tree().process_frame
+	if serial != _attachment_serial or not is_instance_valid(_capture_view): return
+	_capture_view.size.y = ceili(page_root.get_child(0).get_combined_minimum_size().y)
+	for index: int in 2: await get_tree().process_frame
+	if serial != _attachment_serial or not is_instance_valid(_capture_view): return
+	await RenderingServer.frame_post_draw
+	if serial != _attachment_serial or not is_instance_valid(_capture_view): return
+	var image: Image = _capture_view.get_texture().get_image()
+	_previews["payout"] = ImageTexture.create_from_image(image)
+	_capture_view.queue_free()
+	_capture_view = null
+	if mode == "read" and _event() == "screenshot": _render()
+
+func _send_attachment() -> void:
+	if _locked or _event_done or _attachment_sending or not _previews.has("payout"): return
+	phone_gesture("send")
+	_attachment_sending = true
+	_attachment_clock = 0.0
+	_render()
+
+func _finish_attachment() -> void:
+	_attachment_sending = false
+	_add("captures","payout")
+	_complete_event()
 
 func _complete_event() -> void:
 	if _locked or _event_done: return
+	if _event() == "interrupt":
+		_call_audio.clear_clip()
+		_ringing = false
+		_call_connected = true
+		_call_audio.play_clip(CONNECT)
 	_event_done = true
 	_add("read", "payout")
 	AudioManager.play_sfx("ui_confirm")
@@ -241,7 +341,7 @@ func _login_snapshot(parent: Control) -> void:
 	logo.add_theme_constant_override("shadow_offset_y", 1)
 	_ink("Sign in to receive your payout", snapshot)
 	var fields: PanelContainer = UI.panel(snapshot, Color("f2f4f3"))
-	_ink("Username: john_d…\nPassword: [not entered]", fields)
+	_username = _ink("Username: john_d…\nPassword: [not entered]", fields)
 	_hotspot("LOGN IN", "spelling", snapshot)
 
 func _flaw_hunt() -> void:
@@ -287,13 +387,29 @@ func _refresh() -> void:
 	if _nav.visible:
 		_close.accessibility_name = "Continue the story"
 		_close.tooltip_text = "Continue the story"
-	_status.visible = mode in ["read","chat"]
+	_status.visible = mode in ["read","chat","call"]
 	if mode not in Chapter.TASKS: _title.visible = true
 	_title.text = _chat_contact + " / Private chat" if mode == "chat" else "✉ Mail / " + {"read":"Survey Rewards", "reveal":"Inspect Link", "expand":"Expand Link", "flaws":"Login Screenshot"}.get(mode, "Payout")
 	_title.add_theme_color_override("font_color", INK)
+	if mode == "call" or (mode == "read" and _event() == "interrupt" and (_ringing or _event_done)): _title.text = "Phone"
+	if mode == "read" and _event() == "screenshot": _title.text = "Messages / Jobert"
+	var send: Button = _content.find_child("SendAttachment",true,false) as Button
+	if send != null: send.disabled = _locked or _attachment_sending or not _previews.has("payout")
+	if first_person: _first_person_metrics()
 
 func _fit_shell() -> void:
 	super._fit_shell()
+	if is_instance_valid(_shell) and mode in ["read", "chat", "call"] and _app == "mail":
+		var ui_scale: float = maxf(0.25,get_viewport().get_final_transform().get_scale().y)
+		var footer: float = _close.custom_minimum_size.y + 18 / ui_scale if _nav.visible else 10 / ui_scale
+		_shell.size.y = maxf(100, size.y - footer)
+		if is_instance_valid(_chat_footer): _chat_draft.custom_minimum_size.y = 64 / ui_scale
+	# Keep the shared upright phone used by Chapters 1 and 2.
+	# Scale the captured page inside the app without changing the handset.
+	if mode == "read" and _event() == "screenshot" and is_instance_valid(_attachment):
+		var physical: float = maxf(0.25,get_viewport().get_final_transform().get_scale().y)
+		_attachment.custom_minimum_size.y = clampf(size.y * physical - 220,64,180) / physical
+
 	if not is_instance_valid(_shell) or mode not in Chapter.TASKS or _app != "mail": return
 	var physical: float = maxf(0.25, get_viewport().get_final_transform().get_scale().y)
 	var frame: StyleBoxEmpty = _shell.get_theme_stylebox("panel") as StyleBoxEmpty
@@ -308,6 +424,9 @@ func _fit_shell() -> void:
 
 func _metrics() -> void:
 	super._metrics()
+	if first_person:
+		_first_person_metrics()
+		return
 	if mode not in Chapter.TASKS: return
 	var physical: float = maxf(0.25, get_viewport().get_final_transform().get_scale().y)
 	_title.visible = get_viewport_rect().size.y * physical >= 500
@@ -319,6 +438,7 @@ func _metrics() -> void:
 
 func phase_ready() -> bool:
 	match mode:
+		"call": return true
 		"read": return _event_done
 		"chat": return _chat_stage == "done"
 		"reveal": return state.get("revealed", []).has("payout")
@@ -328,8 +448,14 @@ func phase_ready() -> bool:
 
 func set_locked(value: bool) -> void:
 	if value: _cancel_hold()
+	if is_instance_valid(_call_audio): _call_audio.suspend_clip(value)
 	super.set_locked(value)
 
 func stop() -> void:
 	_cancel_hold()
+	_attachment_serial += 1
+	_attachment_sending = false
+	_ringing = false
+	_call_connected = false
+	if is_instance_valid(_call_audio): _call_audio.clear_clip()
 	super.stop()

@@ -3,6 +3,7 @@ extends Control
 ## Match pause overlay. Root is PROCESS_MODE_ALWAYS so Resume still receives clicks.
 
 const FONT_PATH := "res://assets/fonts/PressStart2P-Regular.ttf"
+const UI: GDScript = preload("res://src/ui/screens/intel/study_ui.gd")
 
 @onready var _dim: ColorRect = %Dim
 @onready var _panel: PanelContainer = %Panel
@@ -16,13 +17,15 @@ func _ready() -> void:
 	visible = false
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	_dim.color = Color(Palette.BG_DEEP, 0.78)
+	_dim.color = Color("050B18", 0.40)
 	_style_panel()
 	_style_label(_title, Palette.TEXT_PRIMARY, 16)
 	_title.text = "SYSTEM PAUSED"
 	_style_button(_btn_resume, Palette.CYAN, "RESUME")
 	_style_button(_btn_settings, Palette.GOLD, "SETTINGS")
 	_style_button(_btn_retreat, Palette.RED, "RETREAT")
+	for button: Button in [_btn_resume,_btn_settings,_btn_retreat]:
+		UI.style_pause_button(button,button == _btn_resume)
 	_btn_resume.pressed.connect(_on_resume_pressed)
 	_btn_settings.pressed.connect(_on_settings_pressed)
 	_btn_retreat.pressed.connect(_on_retreat_pressed)
@@ -70,15 +73,7 @@ func _on_retreat_pressed() -> void:
 
 
 func _style_panel() -> void:
-	var box := StyleBoxFlat.new()
-	box.bg_color = Palette.BG_PANEL
-	box.border_color = Palette.CYAN
-	box.set_border_width_all(2)
-	box.content_margin_left = 28.0
-	box.content_margin_right = 28.0
-	box.content_margin_top = 22.0
-	box.content_margin_bottom = 22.0
-	_panel.add_theme_stylebox_override("panel", box)
+	_panel.add_theme_stylebox_override("panel", UI.pause_panel())
 
 
 func _style_label(label: Label, color: Color, size_px: int) -> void:

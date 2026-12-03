@@ -197,6 +197,95 @@ const DOMAIN := {
 	"baiting": {"term": "Baiting", "definition": "Baiting offers a tempting reward or interesting find to make you install software, connect an unknown device or give away information.", "rule": "Do not trade your login for a prize or connect an unknown USB drive. Ask trusted staff to handle the item or verify the offer.", "app": "Device Security", "inspect": "Inspect item without opening", "verify": "Check with trusted staff", "action": "Reject and report item", "unsafe": "Open / install the offer"},
 }
 
+## Lesson-specific teaching, not a substitute for the module's BKT skill or assessment.
+## Story connections prepare an investigation without revealing its solution or culprit.
+const PHISHING_TEACHING: Array[Dictionary] = [
+	{
+		"term":"The lure, the request and the pressure",
+		"objective":"Identify what an email wants you to do, and why it wants you to act now.",
+		"definition":"Phishing uses a deceptive message to push you toward an unsafe action. The lure gets your attention; the request asks for information or access; pressure discourages you from checking.",
+		"teaching_points":[
+			["1 / Name the lure","A reward, an account warning or an official-looking name can make a message feel important. A familiar logo is a claim, not proof of who sent it."],
+			["2 / Find the requested action","Separate reading from acting. Is the sender asking you to reveal a password, open a file, follow a login link or share personal details? That action determines the risk."],
+			["3 / Test the pressure","A deadline alone does not prove a scam. Look for pressure combined with an unusual request, and verify through a contact or portal you already trust."]
+		],
+		"story_connection":"Chapter 1 / The Survey: John hopes to earn money. When the survey messages arrive, distinguish the promised reward from each request and the reason given for hurrying. Ordinary school mail belongs in the comparison too.",
+		"takeaway":"The campus-email example combines fear of losing access with a request to re-enter a password. The twelve-minute timer is pressure, not a reason to skip checking the sender and portal.",
+		"rule":"Pause before the requested action. Check the source independently; never send a password or one-time code in a reply.",
+		"summary":"You can separate an email's lure, requested action and pressure, then choose an independent check."
+	},
+	{
+		"term":"Display names, From and Reply-To",
+		"objective":"Check who a message claims to be from and where your reply would actually go.",
+		"definition":"Sender impersonation makes a message look as if it came from someone you trust. A display name, signature or familiar subject can be copied; the full address gives you something concrete to compare.",
+		"teaching_points":[
+			["1 / Expand the sender","Open the sender details. Compare the domain after @ with the address in a trusted school directory. A public mailbox is not automatically malicious, but it does not establish an official role."],
+			["2 / Check the reply destination","From identifies the claimed source; Reply-To can direct your response elsewhere. A mismatch needs checking. Matching addresses still do not prove the request is authorized."],
+			["3 / Verify outside the message","Use a saved contact or the school's known directory, not a number supplied by the suspicious email. Ask whether the office made this request; do not reply with your password."]
+		],
+		"story_connection":"Chapter 2 / The Advisor Email: compare the advisor's claimed identity with the message details and your saved contact. Keep the sender, reply destination and requested action as separate evidence.",
+		"takeaway":"The Helpdesk name and ticket number make the example sound familiar. The unverified mailbox deserves checking; the request for a password by email is the decisive unsafe action. A real-looking signature would not make it acceptable.",
+		"rule":"Verify both the sender and the request through a known contact. A name, signature or matching address cannot authorize password sharing.",
+		"summary":"You can compare sender details and verify a claimed role without trusting a display name."
+	},
+	{
+		"term":"Lookalike domains and hidden destinations",
+		"objective":"Compare a link's actual destination with the service you intended to reach.",
+		"definition":"A link's visible words can differ from its destination. Lookalike domains imitate a real service, while shortened links conceal the address. A convincing login page does not establish who operates it.",
+		"teaching_points":[
+			["1 / Compare the whole hostname","westfie1d.edu swaps the letter l for the digit 1. In westfield.edu.form-reply.com, the domain is form-reply.com; westfield.edu is only a subdomain. A school name at the start does not make an address school-owned."],
+			["2 / Reveal without visiting","Use the simulation's preview and expander to inspect the destination. A short link is not proof of fraud, but its hidden destination is not verified. On your phone, use the known app or saved portal instead."],
+			["3 / Separate encryption from trust","HTTPS protects the connection; it does not prove a site's owner is honest. HTTP is an additional reason not to enter credentials. Check the domain even when the connection is encrypted."]
+		],
+		"story_connection":"Chapter 3 / The Payout: John receives a payout link. Compare the displayed address, shortened destination and login page before accepting the site's claim to represent his wallet service.",
+		"takeaway":"Mentioning Wi-Fi is ordinary. Changing a letter in the school's domain while demanding a password is not. Compare the actual address with the known campus portal and check the request there.",
+		"rule":"Do not log in through an unverified email link. Open the app or saved site you already use and check the request there.",
+		"summary":"You can distinguish link text, destination and connection security before entering credentials."
+	},
+	{
+		"term":"Attachments and disguised file types",
+		"objective":"Identify a risky attachment from its type and requested action without opening it.",
+		"definition":"An attachment can be used to deliver harmful software or lead you to a fake login. A document icon or familiar filename is only appearance; inspect the complete name, file type and reason it was sent.",
+		"teaching_points":[
+			["1 / Inspect the complete name","FINE_NOTICE.PDF.exe ends in .exe: it is a Windows executable, not a PDF. The PDF text earlier in the name does not change the type. Inspect properties without running the file."],
+			["2 / Check the action, not just the icon","Unexpected instructions to install software, enable macros or log in to read a notice need independent verification. Even an ordinary-looking document is not automatically safe."],
+			["3 / Separate context from evidence","A fine amount can be legitimate. The stronger concern is an unexpected executable combined with an unverified sender and pressure. Ask the real office about the notice through its known portal."]
+		],
+		"story_connection":"Across Chapters 1–4, John must distinguish reassuring appearances from risky requests. Apply that habit to this library attachment: what does the message want you to open, and has the real office confirmed it?",
+		"takeaway":"The library example asks you to run FINE_NOTICE.PDF.exe. Inspecting its properties reveals a program; the fine amount alone does not. Verify the notice through the library's known channel and report the suspicious request without running the attachment.",
+		"rule":"Do not open an unexpected attachment to find out whether it is safe. Inspect its properties and verify with the sender through a known channel.",
+		"summary":"You can explain why an attachment is risky using its file type and request, rather than its icon or the amount of a fine."
+	},
+	{
+		"term":"Urgency, familiarity and inbox decisions",
+		"objective":"Choose whether to keep, independently verify or report a message using evidence rather than pressure.",
+		"definition":"Phishing can borrow a classmate's name or a personal detail to earn trust, then add a deadline to suppress questions. Triage means deciding how to handle each message from its request and evidence, not from how urgent it feels.",
+		"teaching_points":[
+			["1 / Pause the emotional push","Ask what you are afraid of losing or hoping to gain. A real deadline can exist; it does not excuse an unusual request for a password, personal ID or installation."],
+			["2 / Familiarity is not authorization","A copied name, shared joke or previous conversation can make a request believable. Check with the person using a known contact. A familiar account can also be compromised."],
+			["3 / Choose a proportionate response","Use the known portal for routine requests. Verify uncertain messages independently. Report requests for secrets or other suspicious actions; skip harmless announcements you do not need. Do not label every deadline a scam."]
+		],
+		"story_connection":"Chapters 1 and 4 / The Survey and The Prize: compare ordinary messages with offers that use rewards, deadlines or personal references. Those details help explain persuasion; they do not by themselves identify who sent the messages.",
+		"takeaway":"Mia's name and a deadline do not verify the shared folder. Contact her through your saved contact and open the established class drive yourself. Compare that request with a routine notice that asks for no new login or secret.",
+		"rule":"Decide from the request, address and independent confirmation. Being rushed or recognizing a name is not a substitute for verification.",
+		"summary":"You can sort messages by evidence and explain why a familiar or urgent request still needs checking."
+	},
+	{
+		"term":"Credential theft, recovery and reporting",
+		"objective":"Distinguish what happened during a risky interaction and choose the next protective action.",
+		"definition":"Credential phishing tries to capture passwords or login codes through a fake page or reply. Reading a message, visiting a page, entering information and running a file are different events; the response depends on what actually happened.",
+		"teaching_points":[
+			["1 / Stop and record the facts","Close the suspicious page and stop interacting. Note whether you entered information, approved a prompt, downloaded or ran anything. A click can carry risk, but it does not prove your password was stolen."],
+			["2 / Protect exposed access","If you entered a password, use the real service to change it and any reused password. Ask trusted IT to review sessions and recovery settings. Enable MFA; never share codes or approve unexpected prompts."],
+			["3 / Report useful evidence","Use the school's known reporting route. Include the original message, full sender, destination, time and what you did; never include passwords or codes. If software ran or downloaded, ask IT about a security scan."]
+		],
+		"story_connection":"Chapters 3–5: track John's actions separately from the sender's claims. Practice building an evidence-based report before the hearing: explain the request, the observed action and the risk without inventing a loss or accusing someone from one clue.",
+		"takeaway":"The Wi-Fi example tries to move you onto a lookalike password page. Visiting it does not prove account takeover, but entering a password can expose it, even before Submit. Act promptly through the real service and preserve the facts for a report.",
+		"rule":"Prevent exposure by using the known portal. If you already entered a secret or ran a file, stop, contact trusted support and report exactly what happened.",
+		"summary":"You can distinguish an unsafe request from an observed exposure and describe recovery and reporting steps."
+	},
+]
+
 const PHISHING_BRIEFINGS: Array[Dictionary] = [
 	{
 		"title": "Operation: Inbox Impostor",
@@ -328,6 +417,7 @@ static func build(module_id: String, index: int) -> Dictionary:
 		result["simulation_id"] = "sender_cross_check"
 	if module_id == "mod_01" and index < PHISHING_BRIEFINGS.size():
 		result["simulation_briefing"] = PHISHING_BRIEFINGS[index].duplicate(true)
+		result.merge(PHISHING_TEACHING[index].duplicate(true), true)
 	return result
 
 static func _scenario(source: Dictionary) -> String:

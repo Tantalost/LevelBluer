@@ -112,6 +112,7 @@ func _run() -> void:
 	for beat_index: int in Case.STORY.size():
 		check(screen.state.beat == beat_index, "Sequential Chapter 4 story beat %d" % beat_index)
 		var beat: Dictionary = Case.STORY[beat_index]
+		check(not bool(beat.get("first_person", false)), "Chapter 4 retains the shared upright-phone presentation")
 		check(beat.bg == "intro_morning", "Every story beat stays in the intro bedroom")
 		if beat.has("caption"):
 			for step: int in 12:

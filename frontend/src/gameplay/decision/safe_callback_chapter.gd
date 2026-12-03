@@ -3,7 +3,7 @@ extends RefCounted
 const ID: String = "mod_03_ch_04"
 const NUMBER: int = 4
 const TITLE: String = "Call Back, Safely"
-const PROTAGONIST: String = "Liza"
+const PROTAGONIST: String = "Stephanie"
 const PHONE_PATH: String = "res://src/gameplay/decision/safe_callback_phone.gd"
 const BACKGROUND_ASSET: String = "story_bg_mod3_quiet_study_room_v1"
 const NIGHT_BACKGROUND: String = "mod3_quiet_study_room_v1"
@@ -26,16 +26,16 @@ const SUPPORT_REPLY: String = "WALLET / SUPPORT RESPONSE\nWe did not request tha
 const CHAT_MESSAGES: Array[Dictionary] = []
 const MESSAGES: Array[Dictionary] = [{"id":"callback","sender":"Security Supervisor (unverified)","address":CONTACT,"subject":"Independent callback / Incident record","body":REQUEST,"phrase":"Verify through a contact you obtained independently.","suspicious":true}]
 const STORY: Array[Dictionary] = [
- {"mood":"calm", "who":"Liza","voice":"v1794323897/levelblue/voice/mod_03/ch_04/liza_01.mp3","face":4,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"caption":"The covered courtyard. Just after ending the call.","line":"The call ended. My code stayed private. For one beautiful second, my phone was quiet.","art":"story_bg_mod3_rain_courtyard_v1"},
- {"mood":"mystery", "who":"Liza","voice":"v1794323911/levelblue/voice/mod_03/ch_04/liza_02.mp3","face":3,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"line":"A supervisor now? This operation has more management than our club.","mail":true,"art":"story_bg_mod3_rain_courtyard_v1"},
- {"mood":"suspense", "who":"Liza","voice":"v1794323924/levelblue/voice/mod_03/ch_04/liza_03.mp3","face":4,"bg":"mod3_quiet_study_room_v1","cast":["liza","john"],"line":"Maybe I can call this number and check with someone else.","art":"story_bg_mod3_quiet_study_room_v1","caption":"Liza and John step into a quiet study room beside the courtyard."},
+ {"mood":"calm", "who":"Stephanie","voice":"v1794323897/levelblue/voice/mod_03/ch_04/liza_01.mp3","face":4,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"caption":"The covered courtyard. Just after ending the call.","line":"The call ended. My code stayed private. For one beautiful second, my phone was quiet.","art":"story_bg_mod3_rain_courtyard_v1"},
+ {"mood":"mystery", "who":"Stephanie","voice":"v1794323911/levelblue/voice/mod_03/ch_04/liza_02.mp3","face":3,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"line":"A supervisor now? This operation has more management than our club.","mail":true,"art":"story_bg_mod3_rain_courtyard_v1"},
+ {"mood":"suspense", "who":"Stephanie","voice":"v1794323924/levelblue/voice/mod_03/ch_04/liza_03.mp3","face":4,"bg":"mod3_quiet_study_room_v1","cast":["liza","john"],"line":"Maybe I can call this number and check with someone else.","art":"story_bg_mod3_quiet_study_room_v1","caption":"Stephanie and John step into a quiet study room beside the courtyard."},
  {"mood":"mystery", "who":"John","face":4,"bg":"mod3_quiet_study_room_v1","cast":["liza","john"],"line":"Where did that number come from?","art":"story_bg_mod3_quiet_study_room_v1"},
- {"who":"Liza","voice":"v1794323954/levelblue/voice/mod_03/ch_04/liza_04.mp3","face":4,"bg":"mod3_quiet_study_room_v1","cast":["liza","john"],"line":"The same conversation I'm trying to verify. Right.","art":"story_bg_mod3_quiet_study_room_v1"},
- {"who":"Liza","voice":"v1794323972/levelblue/voice/mod_03/ch_04/liza_05.mp3","face":1,"bg":"mod3_quiet_study_room_v1","cast":["liza"],"line":"Two names. One source. That's not a second opinion. That's an echo with a promotion.","art":"story_bg_mod3_quiet_study_room_v1"},
+ {"who":"Stephanie","voice":"v1794323954/levelblue/voice/mod_03/ch_04/liza_04.mp3","face":4,"bg":"mod3_quiet_study_room_v1","cast":["liza","john"],"line":"The same conversation I'm trying to verify. Right.","art":"story_bg_mod3_quiet_study_room_v1"},
+ {"who":"Stephanie","voice":"v1794323972/levelblue/voice/mod_03/ch_04/liza_05.mp3","face":1,"bg":"mod3_quiet_study_room_v1","cast":["liza"],"line":"Two names. One source. That's not a second opinion. That's an echo with a promotion.","art":"story_bg_mod3_quiet_study_room_v1"},
  {"who":"John","face":0,"bg":"mod3_quiet_study_room_v1","cast":["liza","john"],"line":"Use the wallet app you already have. Find Support there, outside this message.","art":"story_bg_mod3_quiet_study_room_v1"},
- {"mood":"resolve", "who":"Liza","voice":"v1794323989/levelblue/voice/mod_03/ch_04/liza_06.mp3","face":5,"bg":"mod3_quiet_study_room_v1","cast":["liza"],"line":"My route. My pace. And a report that says what happened, without guessing who was behind it.","art":"story_bg_mod3_quiet_study_room_v1"}
+ {"mood":"resolve", "who":"Stephanie","voice":"v1794323989/levelblue/voice/mod_03/ch_04/liza_06.mp3","face":5,"bg":"mod3_quiet_study_room_v1","cast":["liza"],"line":"My route. My pace. And a report that says what happened, without guessing who was behind it.","art":"story_bg_mod3_quiet_study_room_v1"}
 ]
-const EVIDENCE: String = "01 / The supposed supervisor supplied a callback contact in the same suspicious conversation. The name and number remain unverified.\n02 / Independently reached wallet Support says it did not request the call or ask for the reset code. It confirms this reset was not completed and recommends reviewing account activity.\n03 / Liza attaches the alert and her actual saved call notes to a simulated incident record. No code is attached.\n\nThe response does not identify the caller or prove every account is safe."
+const EVIDENCE: String = "01 / The supposed supervisor supplied a callback contact in the same suspicious conversation. The name and number remain unverified.\n02 / Independently reached wallet Support says it did not request the call or ask for the reset code. It confirms this reset was not completed and recommends reviewing account activity.\n03 / Stephanie attaches the alert and her actual saved call notes to a simulated incident record. No code is attached.\n\nThe response does not identify the caller or prove every account is safe."
 const SEAL_LINE: String = "I didn't ask the caller to verify the caller. I checked with the service."
 const SLEEP_LINE: String = "The reset wasn't completed. That's a specific answer I can use, not a promise that nothing else could be wrong.\n\nMy incident record keeps the message, the alert, and the call notes together. Next, we can challenge the claims with their sources in front of us."
 const END_CAPTION: String = ""

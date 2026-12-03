@@ -39,7 +39,7 @@ func _render() -> void:
 			_activity_text("MY EXISTING WALLET APP\nOpened directly from my apps. No link or contact from the message was used.")
 			_action("SUPPORT / CONTACT US", _open_support)
 		else:
-			_activity_text("The supervisor offers a callback number. Which source will Liza use to verify the call?")
+			_activity_text("The supervisor offers a callback number. Which source will Stephanie use to verify the call?")
 			_choices("MESSAGE'S CALLBACK NUMBER", _wrong.bind("The message supplied that number. A second name using the same source is not an independent check."), "OPEN MY WALLET APP", _open_wallet)
 	elif mode == "compare":
 		if phase_ready():

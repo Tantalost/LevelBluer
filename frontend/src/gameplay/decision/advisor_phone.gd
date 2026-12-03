@@ -203,7 +203,7 @@ func _compare() -> void:
 	instruction.add_theme_color_override("font_color", INK)
 	var rows: Array[Dictionary] = [
 		{"id":"domain","name":"SENDER","real":Chapter.MESSAGES[0].address,"fake":Chapter.MESSAGES[1].address},
-		{"id":"format","name":"SUBJECT FORMAT","real":"[CLUB UPDATE]","fake":"[CLUB UPDATE]"},
+		{"id":"format","name":"SUBJECT","real":"[CLUB UPDATE]","fake":"[CLUB UPDATE]"},
 		{"id":"wording","name":"WORDING","real":Chapter.MESSAGES[0].body,"fake":Chapter.MESSAGES[1].body},
 		{"id":"signature","name":"SIGNATURE","real":Chapter.MESSAGES[0].signature,"fake":Chapter.MESSAGES[1].signature}
 	]
@@ -436,6 +436,7 @@ func _headers() -> void:
 	for field: String in ["From","Reply-To","Subject"]:
 		var target: HeaderTarget = HeaderTarget.new()
 		target.name = "Header_" + field.replace("-", "_")
+		target.set_meta("header_field", field)
 		var value: String = str(entry[{"From":"address","Reply-To":"reply","Subject":"subject"}[field]])
 		target.text = (field if state.headers.has(field) else "Tap or drop a label") + ":\n" + value
 		target.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -496,6 +497,7 @@ func _refresh() -> void:
 		_title.visible = get_viewport_rect().size.y * get_viewport().get_final_transform().get_scale().y >= 500
 	for node: Node in _content.find_children("*", "Button", true, false):
 		if node is HeaderChip: (node as Button).disabled = _locked or state.headers.has(node.field)
+		if node.has_meta("header_field"): (node as Button).disabled = _locked or state.headers.has(str(node.get_meta("header_field")))
 		if node.has_meta("compare_evidence"): (node as Button).disabled = _locked or state.flags.has(str(node.get_meta("compare_evidence")))
 
 func _style_header_button(button: Button) -> void:
@@ -527,7 +529,7 @@ func _fit_shell() -> void:
 		(_content.get_parent() as ScrollContainer).vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 	if mode == "compare" and _app == "mail":
 		var physical: float = maxf(0.25, get_viewport().get_final_transform().get_scale().y)
-		var padding: float = 44.0 if _title.visible else 24.0
+		var padding: float = 44.0 if _title.visible else 16.0
 		for edge: String in ["left", "right", "top", "bottom"]: frame.set("content_margin_" + edge, padding / physical)
 		var heading_height: float = _title.get_combined_minimum_size().y + 8 if _title.visible else 0.0
 		_shell.size.y = minf(size.y - 8, _content.get_combined_minimum_size().y + heading_height + padding * 2 / physical)
@@ -554,9 +556,17 @@ func _metrics() -> void:
 		_title.visible = get_viewport_rect().size.y * physical >= 500
 		for node: Node in _content.find_children("*", "Button", true, false):
 			(node as Button).custom_minimum_size.y = 48 / physical
+			(node as Button).add_theme_font_size_override("font_size", ceili(16 / physical))
+		for node: Node in _content.find_children("Comparison_*", "PanelContainer", true, false):
+			var paper: StyleBoxFlat = (node as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
+			paper.set_content_margin_all((18.0 if _title.visible else 8.0) / physical)
+		for node: Node in _content.find_children("*", "VBoxContainer", true, false):
+			(node as VBoxContainer).add_theme_constant_override("separation", ceili((12.0 if _title.visible else 6.0) / physical))
 	if mode in ["compare","report","headers"]:
 		for node: Node in _content.find_children("*", "Label", true, false):
 			(node as Label).add_theme_font_size_override("font_size", ceili(float(node.get_meta("report_pixels", node.get_meta("compare_pixels", 18))) / physical))
+			if mode == "compare" and _comparison_field == "domain" and node.has_meta("compare_value") and get_viewport_rect().size.x * physical < 780:
+				(node as Label).add_theme_font_size_override("font_size", ceili(20 / physical))
 			var compact: bool = get_viewport_rect().size.y * physical < 500
 			if node.has_meta("compare_value"): (node as Label).custom_minimum_size.y = (32.0 if compact else 90.0) / physical
 			if node.has_meta("compare_section") or node.has_meta("compare_instruction"): (node as Label).visible = not compact

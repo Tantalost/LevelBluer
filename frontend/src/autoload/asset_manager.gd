@@ -476,14 +476,14 @@ func _college_story_catalog() -> Array[Dictionary]:
 
 func _school_story_catalog() -> Array[Dictionary]:
 	var catalog: Array[Dictionary] = []
-	catalog.append(_catalog_entry("story_mika_poses","Module 5 / Mika","image","%s/v1793836991/levelblue_mod5_mika_poses_v1_20261105.png" % CLOUD_ROOT))
+	catalog.append(_catalog_entry("story_mika_poses","Module 5 / Mika","image","https://res.cloudinary.com/nfd5bhkz/image/upload/v1795922968/levelblue/mika/mika_poses_v2_20261129.png"))
 	catalog.append(_catalog_entry("story_bg_mod5_auditorium_wings_v1","Module 5 / Auditorium wings","image","%s/v1793836998/levelblue_mod5_auditorium_wings_v1_20261105.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod5_print_studio_v1","Module 5 / Print and design studio","image","%s/v1793839334/levelblue_mod5_print_studio_v1_20261105.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod5_sign_shelter_v1","Module 5 / Sign-painting shelter","image","%s/v1793857912/levelblue_mod5_sign_shelter_v1_20261105.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod5_incident_desk_v1","Module 5 / Student services incident desk","image","%s/v1793858817/levelblue_mod5_incident_desk_v1_20261105.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("module5_mystery_title_v1","Module 5 / The Last Gift","image","%s/v1793837008/levelblue_mod5_mystery_title_v1_20261105.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod5_production_booth_v1","Module 5 / Event production booth","image","%s/v1793924632/levelblue_mod5_production_booth_v1_20261106.png" % CLOUD_ROOT))
-	catalog.append(_catalog_entry("module5_mika_counter_paper_v1","Module 5 / Mika counter","image","%s/v1793924642/levelblue_mod5_mika_counter_paper_v1_20261106.png" % CLOUD_ROOT))
+	catalog.append(_catalog_entry("module5_mika_counter_paper_v1","Module 5 / Mika counter","image","https://res.cloudinary.com/nfd5bhkz/image/upload/v1795922925/levelblue/mika/mika_counter_v2_20261129.png"))
 	catalog.append(_catalog_entry("story_rham_poses", "Module 4 / Sir Rham expression sheet", "image", "%s/v1793694622/levelblue_mod4_sir_rham_poses_v1_20261103.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod4_faculty_workroom_v1", "Module 4 / Faculty workroom", "image", "%s/v1793694625/levelblue_mod4_faculty_workroom_v1_20261103.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod4_admin_reception_v1", "Module 4 / Administration reception", "image", "%s/v1793734229/levelblue_mod4_admin_reception_v1_20261104.png" % CLOUD_ROOT))
@@ -492,14 +492,15 @@ func _school_story_catalog() -> Array[Dictionary]:
 	catalog.append(_catalog_entry("module4_rham_counter_documents_v1", "Module 4 / Sir Rham document counter", "image", "%s/v1793765303/levelblue_mod4_rham_counter_documents_v1_20261104.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod4_consultation_room_v1", "Module 4 / Consultation room", "image", "%s/v1793694634/levelblue_mod4_consultation_room_v1_20261103.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("module4_mystery_title_v1", "Module 4 / The Perfect Credential", "image", "%s/v1793694637/levelblue_mod4_mystery_title_v1_20261103.png" % CLOUD_ROOT))
-	catalog.append(_catalog_entry("story_liza_poses", "Module 3 / Liza expression sheet", "image", "%s/v1793475659/levelblue_mod3_liza_poses_v2_20261101.png" % CLOUD_ROOT))
-	catalog.append(_catalog_entry("module3_mystery_title_v1", "Module 3 / Stay on the Line", "image", "%s/v1793475662/levelblue_mod3_mystery_title_v1_20261101.png" % CLOUD_ROOT))
-	catalog.append(_catalog_entry("module3_liza_counter_signal_v1", "Module 3 / Liza signal counter", "image", "%s/v1793681235/levelblue_mod3_liza_counter_signal_v1_20261103.png" % CLOUD_ROOT))
+	catalog.append(_catalog_entry("story_liza_poses", "Module 3 / Stephanie expression sheet", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795735605/levelblue/stephanie/stephanie_poses_v1_20261127.png"))
+	catalog.append(_catalog_entry("module3_mystery_title_v1", "Module 3 / Stay on the Line", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795735737/levelblue/stephanie/stephanie_title_v1_20261127.png"))
+	catalog.append(_catalog_entry("module3_liza_counter_signal_v1", "Module 3 / Stephanie signal counter", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795735745/levelblue/stephanie/stephanie_counter_v1_20261127.png"))
 	catalog.append(_catalog_entry("story_bg_mod3_briefing_classroom_v1", "Module 3 / Event briefing classroom", "image", "%s/v1793518527/levelblue_mod3_bg_briefing_classroom_v1_20261101.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod3_covered_walkway_v1", "Module 3 / Covered walkway", "image", "%s/v1793518531/levelblue_mod3_bg_covered_walkway_v1_20261101.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod3_library_research_v1", "Module 3 / Library research corner", "image", "%s/v1793518534/levelblue_mod3_bg_library_research_v1_20261101.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod3_rain_courtyard_v1", "Module 3 / Rainy courtyard", "image", "%s/v1793518538/levelblue_mod3_bg_rain_courtyard_v1_20261101.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod3_quiet_study_room_v1", "Module 3 / Quiet study room", "image", "%s/v1793518541/levelblue_mod3_bg_quiet_study_room_v1_20261101.png" % CLOUD_ROOT))
+	catalog.append(_catalog_entry("story_dan_poses", "School cast / Dan expression sheet", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795921642/levelblue/dan/dan_poses_v2_20261129.png"))
 	catalog.append(_catalog_entry("story_amani_poses", "Module 2 / Amani expression sheet", "image", "%s/v1793339789/levelblue_mod2_amani_poses_v1.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_event_room_day", "Module 2 / Club event preparation room", "image", "%s/v1793410992/levelblue_mod2_art_20261031_event_workroom_day_v2.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("module2_mystery_title_v1", "Module 2 / The Message That Knew", "image", "%s/v1793410815/levelblue_mod2_art_20261031_mystery_title_v1.png" % CLOUD_ROOT))
@@ -511,6 +512,9 @@ func _school_story_catalog() -> Array[Dictionary]:
 	catalog.append(_catalog_entry("chapter2_empty_clubroom", "Chapter 2 / Empty clubroom", "image", "%s/v1795272512/levelblue/story/mod_01/ch_02/john_empty_clubroom_v1.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_chapter2_cover", "Chapter 2 / The Advisor Email", "image", "%s/v1792721173/chapter2_advisor_cover_v1.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_chapter3_cover", "Chapter 3 / The Payout", "image", "%s/v1793086637/chapter3_payout_cover_v2.png" % CLOUD_ROOT))
+	catalog.append(_catalog_entry("phone_hands_hold", "Phone / holding hands", "image", "%s/v1795425698/levelblue/phone/hands_hold_v1.png" % CLOUD_ROOT))
+	catalog.append(_catalog_entry("phone_hands_actions", "Phone / typing, tapping and sending", "image", "%s/v1795425705/levelblue/phone/hands_actions_v1.png" % CLOUD_ROOT))
+	catalog.append(_catalog_entry("chapter3_mika_eric", "Chapter 3 / Outside the clubroom", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795922890/levelblue/mika/mika_doorway_v2_20261129.png"))
 	catalog.append(_catalog_entry("story_chapter4_cover", "Chapter 4 / The Prize", "image", "%s/v1793086638/chapter4_prize_cover_v2.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_john_laugh", "John / Laughing pose", "image", "%s/v1792721629/john_laugh_v1.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_john_bed_night", "Chapter 2 / John's nighttime investigation", "image", "%s/v1792721171/john_bed_night_v1.png" % CLOUD_ROOT))
@@ -546,9 +550,9 @@ func _ui_catalog() -> Array[Dictionary]:
 	return [
 		_catalog_entry("opening_v2_john", "Opening / john", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1794511459/levelblue/opening_v2/20261112/john_distress_v1.png"),
 		_catalog_entry("opening_v2_amani", "Opening / amani", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1794511470/levelblue/opening_v2/20261112/amani_identity_v2.png"),
-		_catalog_entry("opening_v2_liza", "Opening / liza", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1794511484/levelblue/opening_v2/20261112/liza_security_v1.png"),
+		_catalog_entry("opening_v2_liza", "Opening / Stephanie", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795736049/levelblue/stephanie/stephanie_opening_v2_20261127.png"),
 		_catalog_entry("opening_v2_rham", "Opening / rham", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1794511498/levelblue/opening_v2/20261112/rham_coordinator_v1.png"),
-		_catalog_entry("opening_v2_mika", "Opening / mika", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1794511509/levelblue/opening_v2/20261112/mika_event_file_v1.png"),
+		_catalog_entry("opening_v2_mika", "Opening / mika", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795922909/levelblue/mika/mika_opening_v2_20261129.png"),
 		_catalog_entry("opening_v2_waiting", "Opening / waiting", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1794511519/levelblue/opening_v2/20261112/john_waiting_v1.png"),
 		_catalog_entry("opening_v2_delete", "Opening / delete", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1794511529/levelblue/opening_v2/20261112/john_delete_v1.png"),
 		_catalog_entry("module1_email_tricks_title_v1", "Module 1 / Email Tricks cinematic title", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1792510294/module1_email_tricks_john_personal_v1.png"),
@@ -611,6 +615,12 @@ func _ui_catalog() -> Array[Dictionary]:
 		_catalog_entry("handler_female_c", "Female Handler / reactions", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1794447980/levelblue/handler/handler_female_c_v1.png"),
 		_catalog_entry("hearing_debate_v1", "Hearing / debate stage", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1792930826/hearing_debate_v1.png"),
 		_catalog_entry("hearing_mystery_v1", "Hearing / mystery", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1792930833/hearing_mystery_v1.png"),
+		_catalog_entry("hearing_mystery_neutral_v2", "Hearing / concealed identity", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795733952/hearing_mystery_neutral_v2.png"),
+		_catalog_entry("handler_crt_calm_v1", "Handler comms / calm", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795733893/handler_crt_calm_v1.png"),
+		_catalog_entry("handler_crt_talking_v1", "Handler comms / talking", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795733893/handler_crt_talking_v1.png"),
+		_catalog_entry("handler_crt_thinking_v1", "Handler comms / thinking", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795733893/handler_crt_thinking_v1.png"),
+		_catalog_entry("handler_crt_concerned_v1", "Handler comms / concerned", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795733894/handler_crt_concerned_v1.png"),
+		_catalog_entry("handler_crt_smiling_v1", "Handler comms / smiling", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795733893/handler_crt_smiling_v1.png"),
 		_catalog_entry("john_counter_lettered_v1", "John / counter", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1792930834/john_counter_lettered_v1.png"),
 	]
 

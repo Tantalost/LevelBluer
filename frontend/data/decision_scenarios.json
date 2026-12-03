@@ -12887,10 +12887,10 @@
 				{"speaker": "Ana", "text": "Six hundred."},
 				{"speaker": "Daniel", "text": "I heard you.", "emotion": "frustrated"},
 				{"speaker": "Ana", "text": "It went to a changed supplier account. The one accounting updated after the call."},
-				{"speaker": "", "text": "Liza, Daniel's long-time bookkeeper, stands near the doorway."},
-				{"speaker": "Liza", "text": "Sir..."},
+				{"speaker": "", "text": "Stephanie, Daniel's long-time bookkeeper, stands near the doorway."},
+				{"speaker": "Stephanie", "text": "Sir..."},
 				{"speaker": "Daniel", "text": "Who called you?"},
-				{"speaker": "Liza", "text": "It sounded like you."},
+				{"speaker": "Stephanie", "text": "It sounded like you."},
 				{"speaker": "", "text": "Silence."},
 				{"speaker": "Daniel", "text": "I already learned that a channel I didn't start isn't proof of anything.", "emotion": "frustrated", "when": {"mod03_s4_isolation_response": "independent_coordination"}},
 				{"speaker": "Daniel", "text": "Mia warned the staff while I stayed stuck on that call.", "emotion": "frustrated", "when": {"mod03_s4_isolation_response": "delegated_response"}},
@@ -12902,11 +12902,11 @@
 				{"speaker": "Daniel", "text": "So we might get it back."},
 				{"speaker": "Security Assistant", "text": "Maybe. Part of it, possibly all of it. Recovery isn't guaranteed yet."},
 				{"speaker": "Daniel", "text": "I can live with maybe.", "emotion": "relieved"},
-				{"speaker": "Liza", "text": "I'm still sorry."},
+				{"speaker": "Stephanie", "text": "I'm still sorry."},
 				{"speaker": "Daniel", "text": "So am I."},
-				{"speaker": "Liza", "text": "For what?"},
+				{"speaker": "Stephanie", "text": "For what?"},
 				{"speaker": "Daniel", "text": "For looking at you like you were the problem.", "emotion": "sad"},
-				{"speaker": "Liza", "text": "We were both being used."},
+				{"speaker": "Stephanie", "text": "We were both being used."},
 				{"speaker": "Daniel", "text": "Yeah.", "emotion": "determined"},
 				{"speaker": "Security Assistant", "text": "The fake Daniel call to accounting, the fake Ana voice, the fake BlueTech security call, and these recovery calls all correlate."},
 				{"speaker": "Mia", "text": "Same campaign?"},
@@ -12959,27 +12959,27 @@
 				{
 					"id": "mod03_stage05_incident02", "module_id": "mod_03", "stage": 5, "title": "Who Failed?", "bkt_skill": "vishing", "affected_system": "SANTOS BUSINESS INCIDENT RESPONSE",
 					"story": [
-						{"speaker": "Liza", "text": "I'm sorry."},
+						{"speaker": "Stephanie", "text": "I'm sorry."},
 						{"speaker": "Daniel", "text": "Don't."},
-						{"speaker": "Liza", "text": "I should've called you."},
+						{"speaker": "Stephanie", "text": "I should've called you."},
 						{"speaker": "Daniel", "text": "You thought you did.", "emotion": "frustrated"},
-						{"speaker": "Liza", "text": "I approved it."},
+						{"speaker": "Stephanie", "text": "I approved it."},
 						{"speaker": "Daniel", "text": "They made you think I told you to."},
-						{"speaker": "Liza", "text": "But I still pressed approve."},
+						{"speaker": "Stephanie", "text": "But I still pressed approve."},
 						{"speaker": "", "text": "Daniel is quiet."},
 						{"speaker": "", "text": "The real bank asks Santos Logistics to document who received the call, who approved the request, what information was disclosed, and how the attacker authenticated themselves."},
 						{"speaker": "", "text": "Another call arrives. Caller ID: FRAUD INVESTIGATION SUPERVISOR."},
 						{"speaker": "Caller", "text": "We need to determine employee responsibility before the recovery can continue."},
 						{"speaker": "Daniel", "text": "They want to know who to blame.", "emotion": "angry"}
 					],
-					"situation": "The real bank needs Santos Logistics to document who received the call, who approved the payment, what information was disclosed, and how the attacker authenticated themselves. A caller claiming to be a Fraud Investigation Supervisor now asks Daniel to privately confirm Liza's full identity, employee ID, contact details, and internal approval role, framing it as necessary for the recovery.",
+					"situation": "The real bank needs Santos Logistics to document who received the call, who approved the payment, what information was disclosed, and how the attacker authenticated themselves. A caller claiming to be a Fraud Investigation Supervisor now asks Daniel to privately confirm Stephanie's full identity, employee ID, contact details, and internal approval role, framing it as necessary for the recovery.",
 					"evidence": ["The request sounds plausible for an investigation", "The caller asks for it privately, not through the documented bank process", "The legitimate bank asked Santos Logistics to document this, not to hand it over by phone"],
 					"call": {"enabled": true, "caller": "FRAUD INVESTIGATION SUPERVISOR", "number": "PRIVATE NUMBER", "status": "CONNECTED", "show_duration": true, "allow_end_call": false},
 					"choices": [
 						{"label": "Provide the requested staff details because identifying who authorized the payment seems necessary for fraud recovery.", "outcome": "CRITICAL", "consequence": "The attacker is exploiting Daniel's need to assign responsibility — the details go straight into refining the next impersonation, not into any real recovery process."},
 						{"label": "Provide required employee information only through the verified bank case process, not through the unsolicited call.", "outcome": "SAFE", "consequence": "The documentation still reaches the bank, but only through the channel Daniel already knows is real."},
 						{"label": "Confirm only basic employee details while withholding account credentials.", "outcome": "RISKY", "consequence": "No credentials are exposed, but personal and internal role data can still help the attacker refine future impersonation."},
-						{"label": "Ask the caller to confirm Liza's existing case details before sharing anything.", "outcome": "RISKY", "consequence": "The caller confirms details accurately, but knowledge of the case still does not authenticate who's asking for more."}
+						{"label": "Ask the caller to confirm Stephanie's existing case details before sharing anything.", "outcome": "RISKY", "consequence": "The caller confirms details accurately, but knowledge of the case still does not authenticate who's asking for more."}
 					],
 					"explanation": "The attacker is exploiting Daniel's need to assign responsibility after a loss. Determining who's at fault is the bank's documented process, not an unsolicited caller's request.", "breach_gold": 30, "next": "mod03_stage05_incident03"
 				},
@@ -12996,7 +12996,7 @@
 						{"speaker": "Daniel", "text": "My sister's voice.", "emotion": "crying"},
 						{"speaker": "Daniel", "text": "Then my voice.", "emotion": "crying"},
 						{"speaker": "Daniel", "text": "And someone who trusted me is sitting there thinking she ruined everything.", "emotion": "crying"},
-						{"speaker": "Liza", "text": "Sir..."},
+						{"speaker": "Stephanie", "text": "Sir..."},
 						{"speaker": "Daniel", "text": "No.", "emotion": "crying"},
 						{"speaker": "Daniel", "text": "You didn't do this.", "emotion": "crying"},
 						{"speaker": "Daniel", "text": "They did."},
@@ -13006,11 +13006,11 @@
 						{"speaker": "Caller", "text": "Mr. Santos, I understand you're angry."},
 						{"speaker": "Daniel", "text": "Don't tell me what I am.", "emotion": "angry"},
 						{"speaker": "Caller", "text": "I can still recover the money."},
-						{"speaker": "", "text": "The caller knows the exact stolen amount, Liza's role, the bank case details, and the destination account, and says Daniel must authorize a temporary recovery verification transfer. A genuine bank-app verification prompt appears."},
+						{"speaker": "", "text": "The caller knows the exact stolen amount, Stephanie's role, the bank case details, and the destination account, and says Daniel must authorize a temporary recovery verification transfer. A genuine bank-app verification prompt appears."},
 						{"speaker": "Caller", "text": "That prompt proves the recovery process is active."},
 						{"speaker": "Daniel", "text": "The prompt looks real.", "emotion": "shocked"}
 					],
-					"situation": "A caller claiming to be a recovery specialist knows the exact stolen amount, Liza's role, the bank case details, and the destination account. They say a temporary 'recovery verification transfer' must be authorized, and a genuine bank-app verification prompt appears to back up the claim.",
+					"situation": "A caller claiming to be a recovery specialist knows the exact stolen amount, Stephanie's role, the bank case details, and the destination account. They say a temporary 'recovery verification transfer' must be authorized, and a genuine bank-app verification prompt appears to back up the claim.",
 					"evidence": ["The caller accurately knows details only someone watching the case would have", "A genuine bank-app prompt appears, but Daniel did not request it", "The caller frames the prompt itself as proof the recovery is active", "The recovery window is framed as closing soon"],
 					"call": {"enabled": true, "caller": "RECOVERY SPECIALIST", "number": "PRIVATE NUMBER", "status": "CONNECTED", "show_duration": true, "allow_end_call": false},
 					"timer": {"enabled": true, "seconds": 15, "label": "RECOVERY WINDOW MAY CLOSE", "timeout_outcome": "RISKY", "timeout_story_event": [{"type": "dialogue", "speaker": "Daniel", "text": "I keep wanting to fix this before I think.", "emotion": "worried"}]},
@@ -13074,15 +13074,15 @@
 					"id": "mod03_stage06_incident01", "module_id": "mod_03", "stage": 6, "title": "Badge Number", "bkt_skill": "vishing", "affected_system": "DANIEL / CYBERCRIME INVESTIGATION UNIT IDENTITY CHECK",
 					"story": [
 						{"speaker": "Caller", "text": "My name is Investigator Reyes, badge number CIU-4471, Cybercrime Investigation Unit. Our office is listed at the unit's public address."},
-						{"speaker": "Caller", "text": "This concerns the ₱18,600 fraud against Santos Logistics. I have your bookkeeper Liza's statement and your sister Ana's report on file."},
+						{"speaker": "Caller", "text": "This concerns the ₱18,600 fraud against Santos Logistics. I have your bookkeeper Stephanie's statement and your sister Ana's report on file."},
 						{"speaker": "", "text": "Daniel opens the unit's public staff directory."},
 						{"speaker": "Daniel", "text": "She's real.", "emotion": "shocked"},
 						{"speaker": "Security Assistant", "text": "The person exists."},
 						{"speaker": "Daniel", "text": "That's not what I said."},
 						{"speaker": "Security Assistant", "text": "It needs to be."}
 					],
-					"situation": "The caller provides a name, badge number, a fictional unit, a public office address, the exact ₱18,600 fraud amount, Santos Logistics details, references to Ana and Liza, and a BlueTech connection. Daniel independently checks the unit's public directory and finds a real Investigator Reyes listed.",
-					"evidence": ["An Investigator Reyes is genuinely listed in the unit's public directory", "The caller knows the exact fraud amount and Santos Logistics details", "The caller references Ana and Liza by name", "A listed identity is not the same as a verified caller"],
+					"situation": "The caller provides a name, badge number, a fictional unit, a public office address, the exact ₱18,600 fraud amount, Santos Logistics details, references to Ana and Stephanie, and a BlueTech connection. Daniel independently checks the unit's public directory and finds a real Investigator Reyes listed.",
+					"evidence": ["An Investigator Reyes is genuinely listed in the unit's public directory", "The caller knows the exact fraud amount and Santos Logistics details", "The caller references Ana and Stephanie by name", "A listed identity is not the same as a verified caller"],
 					"call": {"enabled": true, "caller": "CYBERCRIME INVESTIGATION UNIT", "number": "PRIVATE NUMBER", "status": "CONNECTED", "show_duration": true, "allow_end_call": false},
 					"choices": [
 						{"label": "Continue the call because the name, badge, office, unit, and case details all match.", "outcome": "CRITICAL", "consequence": "Every detail matching a real record proves the record is real, not that the voice on the phone belongs to it.", "story_event": [{"type": "status", "title": "IDENTITY CHECK", "text": "INVESTIGATOR REYES — LISTED"}, {"type": "dialogue", "speaker": "Security Assistant", "text": "Everything except the voice on your phone."}]},
@@ -13184,7 +13184,7 @@
 				{"speaker": "Reyes", "text": "We haven't confirmed every source yet."},
 				{"speaker": "", "text": "Daniel's phone rings."},
 				{"speaker": "", "text": "Ana's phone rings."},
-				{"speaker": "", "text": "Liza's phone rings."},
+				{"speaker": "", "text": "Stephanie's phone rings."},
 				{"speaker": "", "text": "Mia receives another call."},
 				{"speaker": "", "text": "BlueTech Security receives an incoming report."},
 				{"speaker": "", "text": "CALL 1: BANK FRAUD. CALL 2: SANTOS LOGISTICS. CALL 3: BLUETECH SECURITY. CALL 4: UNKNOWN."},
@@ -13240,20 +13240,20 @@
 				{
 					"id": "mod03_stage07_incident02", "module_id": "mod_03", "stage": 7, "title": "My Own Voice", "bkt_skill": "vishing", "affected_system": "SANTOS BUSINESS ACCOUNTING",
 					"story": [
-						{"speaker": "", "text": "Liza's phone rings. Caller ID: DANIEL SANTOS."},
-						{"speaker": "Caller", "text": "Liza, it's me. Hold the supplier change. Security is testing whether the account is still compromised."},
+						{"speaker": "", "text": "Stephanie's phone rings. Caller ID: DANIEL SANTOS."},
+						{"speaker": "Caller", "text": "Stephanie, it's me. Hold the supplier change. Security is testing whether the account is still compromised."},
 						{"speaker": "Daniel", "text": "They're using my voice to sound careful now?!", "emotion": "angry"},
-						{"speaker": "Liza", "text": "If I didn't know you were standing here..."},
+						{"speaker": "Stephanie", "text": "If I didn't know you were standing here..."},
 						{"speaker": "Daniel", "text": "I know.", "emotion": "sad"}
 					],
-					"situation": "A caller displaying DANIEL SANTOS and sounding like Daniel tells Liza to hold the supplier change because Security is supposedly testing whether the account is still compromised, then asks her to reveal which supplier records are frozen, who currently holds payment approval authority, and which controls changed after the fraud.",
-					"evidence": ["Caller ID displays Daniel's own name", "The voice sounds like Daniel and uses cautious, security-aware language", "The real Daniel is standing beside Liza while the call is happening", "No credentials or money are directly requested"],
+					"situation": "A caller displaying DANIEL SANTOS and sounding like Daniel tells Stephanie to hold the supplier change because Security is supposedly testing whether the account is still compromised, then asks her to reveal which supplier records are frozen, who currently holds payment approval authority, and which controls changed after the fraud.",
+					"evidence": ["Caller ID displays Daniel's own name", "The voice sounds like Daniel and uses cautious, security-aware language", "The real Daniel is standing beside Stephanie while the call is happening", "No credentials or money are directly requested"],
 					"call": {"enabled": true, "caller": "DANIEL SANTOS", "number": "(SPOOFED)", "status": "CONNECTED", "show_duration": true, "allow_end_call": false},
 					"choices": [
-						{"label": "Liza follows the request because the voice, caller identity, and cautious security language all match Daniel.", "outcome": "CRITICAL", "consequence": "Security-aware language can itself be part of the impersonation — sounding careful is not the same as being verified.", "story_event": [{"type": "status", "title": "BUSINESS PROCESS", "text": "APPROVAL ROLES DISCLOSED"}, {"type": "dialogue", "speaker": "Daniel", "text": "They don't even need me to approve anything anymore...", "emotion": "shocked"}]},
-						{"label": "Liza ignores the inbound identity and verifies the request with the real Daniel using their newly established internal verification process.", "outcome": "SAFE", "consequence": "Checking with Daniel directly, through their own process, resolves it in seconds — no matter how the caller sounded."},
-						{"label": "Liza asks the caller personal or business questions only Daniel should know.", "outcome": "RISKY", "consequence": "Knowledge challenges can be answered using information the attacker already collected elsewhere."},
-						{"label": "Liza gives only general process information because no credentials or money are requested.", "outcome": "RISKY", "consequence": "No money moves, but workflow information can still help an attacker map who to target next."}
+						{"label": "Stephanie follows the request because the voice, caller identity, and cautious security language all match Daniel.", "outcome": "CRITICAL", "consequence": "Security-aware language can itself be part of the impersonation — sounding careful is not the same as being verified.", "story_event": [{"type": "status", "title": "BUSINESS PROCESS", "text": "APPROVAL ROLES DISCLOSED"}, {"type": "dialogue", "speaker": "Daniel", "text": "They don't even need me to approve anything anymore...", "emotion": "shocked"}]},
+						{"label": "Stephanie ignores the inbound identity and verifies the request with the real Daniel using their newly established internal verification process.", "outcome": "SAFE", "consequence": "Checking with Daniel directly, through their own process, resolves it in seconds — no matter how the caller sounded."},
+						{"label": "Stephanie asks the caller personal or business questions only Daniel should know.", "outcome": "RISKY", "consequence": "Knowledge challenges can be answered using information the attacker already collected elsewhere."},
+						{"label": "Stephanie gives only general process information because no credentials or money are requested.", "outcome": "RISKY", "consequence": "No money moves, but workflow information can still help an attacker map who to target next."}
 					],
 					"explanation": "Sounding cautious and security-aware is not the same as being verified. The fastest, safest check was standing right there the whole time.", "breach_gold": 42, "next": "mod03_stage07_incident03"
 				},
@@ -13294,7 +13294,7 @@
 			"opening": [
 				{"speaker": "", "text": "Daniel's phone rings. CALLER ID: BANK FRAUD."},
 				{"speaker": "", "text": "Ana's phone rings. CALLER ID: SANTOS LOGISTICS."},
-				{"speaker": "", "text": "Liza's phone rings. CALLER ID: BLUETECH SECURITY."},
+				{"speaker": "", "text": "Stephanie's phone rings. CALLER ID: BLUETECH SECURITY."},
 				{"speaker": "", "text": "Mia receives a call. CALLER ID: UNKNOWN."},
 				{"speaker": "", "text": "BlueTech Security receives another incoming report."},
 				{"speaker": "Daniel", "text": "All of them?!", "emotion": "shocked"},
@@ -13312,7 +13312,7 @@
 				{"speaker": "Mia", "text": "They were making everyone convince each other."},
 				{"speaker": "Daniel", "text": "Fake calls..."},
 				{"speaker": "Ana", "text": "...real information..."},
-				{"speaker": "Liza", "text": "...real systems..."},
+				{"speaker": "Stephanie", "text": "...real systems..."},
 				{"speaker": "Security Assistant", "text": "...all pointed at the same action."},
 				{"speaker": "Daniel", "text": "A manufactured chain of trust.", "emotion": "determined"},
 				{"speaker": "", "text": "Reyes notices something important."},
@@ -13353,7 +13353,7 @@
 					"choices": [
 						{"label": "Prioritize the BlueTech Security call because it appears to connect the bank, Santos Logistics, and BlueTech incidents.", "outcome": "CRITICAL", "consequence": "The most complete-sounding story is not necessarily the most trustworthy one — completeness can be manufactured.", "story_event": [{"type": "status", "title": "INCOMING CALLS", "text": "5 ACTIVE CONTACT ATTEMPTS"}, {"type": "dialogue", "speaker": "Daniel", "text": "They're trying to make us chase every phone!", "emotion": "frustrated"}]},
 						{"label": "Ignore inbound caller identities as proof, establish one trusted internal coordination channel, and independently contact each real organization.", "outcome": "SAFE", "consequence": "One coordinated, independently verified channel replaces five separate unverified conversations."},
-						{"label": "Split up so Daniel, Ana, Liza, and Mia each verify the caller speaking to them.", "outcome": "RISKY", "consequence": "Parallel checking sounds efficient, but each person stays inside a different attacker-controlled conversation."},
+						{"label": "Split up so Daniel, Ana, Stephanie, and Mia each verify the caller speaking to them.", "outcome": "RISKY", "consequence": "Parallel checking sounds efficient, but each person stays inside a different attacker-controlled conversation."},
 						{"label": "Compare what all callers are saying and continue with whichever stories match.", "outcome": "RISKY", "consequence": "Coordinated attackers can deliberately hand out matching information."}
 					],
 					"explanation": "Five urgent callers at once is pressure by design. The safe move is one trusted channel, not five separate races to verify.", "breach_gold": 46, "next": "mod03_stage08_incident02"
@@ -13366,15 +13366,15 @@
 						{"speaker": "Ana", "text": "A lot."},
 						{"speaker": "Daniel", "text": "That's supposed to make them look legitimate."},
 						{"speaker": "Security Assistant", "text": "Unless the overlap came from the attackers themselves."},
-						{"speaker": "", "text": "Ana reports someone claiming to be Daniel called her. Liza reports someone claiming to be BlueTech called her. Daniel took a bank call. BlueTech staff received a call claiming Santos Logistics needed help."},
+						{"speaker": "", "text": "Ana reports someone claiming to be Daniel called her. Stephanie reports someone claiming to be BlueTech called her. Daniel took a bank call. BlueTech staff received a call claiming Santos Logistics needed help."},
 						{"speaker": "", "text": "Every account points to the same claim: an emergency authorization problem between Santos Logistics and BlueTech."},
 						{"speaker": "Daniel", "text": "Everyone's telling the same story now.", "emotion": "worried"}
 					],
-					"situation": "Multiple people — Ana, Liza, Daniel, and BlueTech staff — each received a different call, and every account converges on the same claim: an emergency authorization problem between Santos Logistics and BlueTech. The agreement itself looks like confirmation.",
+					"situation": "Multiple people — Ana, Stephanie, Daniel, and BlueTech staff — each received a different call, and every account converges on the same claim: an emergency authorization problem between Santos Logistics and BlueTech. The agreement itself looks like confirmation.",
 					"evidence": ["Several unrelated people report matching call content", "None of the matching accounts were obtained through an independently initiated channel", "The convergence looks like corroboration but traces back to inbound callers only"],
 					"investigation": {"enabled": true, "title": "IS THIS INDEPENDENT CONFIRMATION?", "prompt": "Which evidence actually comes from a source outside the callers' shared story?", "items": [
 						{"id": "mod03_s8_i2_same_description", "label": "Several callers give the same incident description", "valid": false, "analysis": "Multiple people repeating information can still trace back to the same coordinated source."},
-						{"id": "mod03_s8_i2_ana_liza_match", "label": "Ana and Liza both heard matching information", "valid": false, "analysis": "Matching information from two different people is not the same as either of them verifying it independently."},
+						{"id": "mod03_s8_i2_ana_liza_match", "label": "Ana and Stephanie both heard matching information", "valid": false, "analysis": "Matching information from two different people is not the same as either of them verifying it independently."},
 						{"id": "mod03_s8_i2_bluetech_mentions_santos", "label": "BlueTech received a call that also mentions Santos Logistics", "valid": false, "analysis": "A caller referencing another company by name still doesn't confirm anything beyond what the caller chose to say."},
 						{"id": "mod03_s8_i2_trusted_channel", "label": "Information obtained through an independently initiated trusted channel", "valid": true, "analysis": "Only information the team went out and confirmed themselves, through a channel they chose, counts as independent."}
 					], "resolved_story_event": [
@@ -13395,7 +13395,7 @@
 					"id": "mod03_stage08_incident03", "module_id": "mod_03", "stage": 8, "title": "The Authorization Chain", "bkt_skill": "vishing", "affected_system": "BLUETECH / SANTOS AUTHORIZATION WORKFLOW",
 					"story": [
 						{"speaker": "", "text": "Reyes and Security map the timestamps."},
-						{"speaker": "", "text": "CALL TIMELINE: 14:02 — Daniel contacted. 14:03 — Ana contacted. 14:03 — Liza contacted. 14:04 — BlueTech employee contacted. 14:04 — Mia contacted."},
+						{"speaker": "", "text": "CALL TIMELINE: 14:02 — Daniel contacted. 14:03 — Ana contacted. 14:03 — Stephanie contacted. 14:04 — BlueTech employee contacted. 14:04 — Mia contacted."},
 						{"speaker": "Daniel", "text": "Two minutes...", "emotion": "shocked"},
 						{"speaker": "Mia", "text": "This wasn't random."},
 						{"speaker": "Reyes", "text": "No."},
@@ -13505,7 +13505,7 @@
 				{
 					"id": "mod03_stage09_incident01", "module_id": "mod_03", "stage": 9, "title": "Mia Is Calling", "bkt_skill": "vishing", "affected_system": "BLUETECH / SANTOS TRUST CHANNEL",
 					"story": [
-						{"speaker": "", "text": "The fake-Mia caller references Stage 8's events, the ₱18,600 incident, Daniel, Ana, Liza, the real Investigator Reyes, the synchronized-call investigation, and the frozen BlueTech workflow."},
+						{"speaker": "", "text": "The fake-Mia caller references Stage 8's events, the ₱18,600 incident, Daniel, Ana, Stephanie, the real Investigator Reyes, the synchronized-call investigation, and the frozen BlueTech workflow."},
 						{"speaker": "", "text": "At the same time, BlueTech receives another call. Displayed identity: INTERNAL SECURITY."},
 						{"speaker": "", "text": "Both callers claim the same thing: the frozen request was legitimate and must be restored immediately."},
 						{"speaker": "Daniel", "text": "They know what we just did...", "emotion": "worried"},

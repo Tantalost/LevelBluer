@@ -57,7 +57,7 @@ func finish_beat() -> void:
 	var beat: int = screen.state.beat
 	for index: int in 40:
 		screen._advance()
-		if screen.state.beat != beat or screen._revealing: return
+		if screen.state.beat != beat or screen._revealing or screen._time_waiting: return
 	check(false, "Story beat advances: %d" % beat)
 
 func _run() -> void:
@@ -90,7 +90,24 @@ func _run() -> void:
 	check(not player.story_unlocked("mod_01_ch_03"), "Chapter 3 remains unavailable")
 	player.owned_perks = Perks.ids(["recap","perspective","reference"])
 	player.perk_loadout = Perks.ids(["perspective","reference"],2)
+	var assets: Node = root.get_node("AssetManager")
+	assets._ensure_assets_dir()
+	for entry: Dictionary in assets._school_story_catalog():
+		if entry.asset_id not in ["chapter2_john_exhausted","chapter2_empty_clubroom"]: continue
+		check((await assets._sync_entry(entry)) in ["downloaded","cached","local"],"Hosted chapter artwork downloads " + str(entry.asset_id))
+		check(assets.get_texture(entry.asset_id) != null,"Hosted chapter artwork decodes in Godot " + str(entry.asset_id))
 	screen = load("res://src/ui/screens/deploy/survey_chapter_screen.tscn").instantiate()
+	var voice_stub: GDScript = GDScript.new()
+	voice_stub.source_code = """extends "res://src/gameplay/decision/story_voice_player.gd"
+var block_finish: bool = false
+func play_clip(_path: String) -> void:
+	pass
+func pending_or_playing() -> bool:
+	return block_finish
+"""
+	check(voice_stub.reload() == OK,"Voice timing fixture compiles")
+	screen._voice.free()
+	screen._voice = voice_stub.new()
 	root.add_child(screen)
 	screen.on_enter({"test":true,"chapter_id":Case.ID})
 	await settle()
@@ -103,6 +120,14 @@ func _run() -> void:
 		if beat.has("caption"):
 			check(not screen._phone.visible, "Phone stays hidden during anonymous caption")
 			screen._advance()
+		if beat_index == 0:
+			check(screen._cast.john.texture is AtlasTexture and screen._cast.john.texture.atlas == assets.get_texture("chapter2_john_exhausted"),"Opening uses exhausted John")
+			await settle()
+			await capture("exhausted")
+		if beat_index == 20:
+			check(screen._bg.texture == assets.get_texture("chapter2_empty_clubroom") and not screen._cast_stage.visible,"Empty clubroom art has no duplicate John")
+			await settle()
+			await capture("empty_clubroom")
 		if beat.get("mail", false):
 			await settle()
 			if beat_index == 1:
@@ -167,7 +192,22 @@ func _run() -> void:
 			check(screen._bg.texture == root.get_node("AssetManager").get_texture("story_bg_john_bed_night"), "Chapter 2 uses its bed background")
 			if "--render" in OS.get_cmdline_user_args(): check(screen._bg.texture != null, "Night artwork is cached for visual verification")
 			if beat_index == 24: await capture("bed_night")
+		if beat.has("transition_after"): screen._voice.block_finish = true
 		finish_beat()
+		if beat.has("transition_after"):
+			await create_timer(0.2).timeout
+			check(screen.state.beat == beat_index and screen._time_waiting and not screen._time_transition,"Time card waits for the final spoken line")
+			screen._voice.block_finish = false
+			await create_timer(0.5).timeout
+			check(screen._time_transition and screen._caption.text == "Later that night....","Night title appears between original beats")
+			screen._toggle_menu()
+			var paused_time: float = screen._motion.get_total_elapsed_time()
+			await create_timer(0.3).timeout
+			check(is_equal_approx(paused_time,screen._motion.get_total_elapsed_time()),"Time card pauses with menu")
+			screen._toggle_menu()
+			await capture("night_transition")
+			await create_timer(2.7).timeout
+			check(screen.state.beat == beat_index+1 and not screen._time_transition and not screen._sending,"Time card resumes exactly at night scene")
 		await settle()
 	check(screen._revealing, "Shared investigation reveal runs")
 	screen._finish_investigation_reveal()
@@ -263,6 +303,10 @@ func _run() -> void:
 	reply_target.pressed.emit()
 	phone._match_header("Subject", "Subject")
 	check(phone.phase_ready(), "All header fields matched")
+	phone.set_locked(true)
+	phone.set_locked(false)
+	for field: String in ["From","Reply_To","Subject"]:
+		check((phone._content.get_node("Header_" + field) as Button).disabled,"Matched header stays disabled after pause: " + field)
 	await settle()
 	await capture("headers_844")
 	screen._open_perks()

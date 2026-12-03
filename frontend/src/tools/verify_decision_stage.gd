@@ -4472,7 +4472,7 @@ func _test_module3_stage5() -> void:
 		"[Mod3 Stage 5] Incident 1 authors exactly the three canonical recovery-response memory values")
 	var stage_text_lower: String = JSON.stringify(stage).to_lower()
 	for word in ["foolish", "stupid", "careless", "idiot"]:
-		check(not stage_text_lower.contains(word), "[Mod3 Stage 5] Liza is never described as %s — she is competent, not foolish" % word)
+		check(not stage_text_lower.contains(word), "[Mod3 Stage 5] Stephanie is never described as %s — she is competent, not foolish" % word)
 	var ending_text: String = JSON.stringify(stage.get("ending", []))
 	check(ending_text.contains("Maybe") and not ending_text.to_lower().contains("full refund") and not ending_text.to_lower().contains("fully refunded"),
 		"[Mod3 Stage 5] Recovery outcome stays realistic and uncertain, never an instant full refund")
@@ -4492,14 +4492,14 @@ func _test_module3_stage5() -> void:
 	# The opening speaks the canonical amount naturally ("Eighteen thousand...
 	# Six hundred.") rather than as a numeral — the numeral itself is
 	# authored on Incident 1's own situation text (checked separately above).
-	check(_dialogue_contains(overlay, "Eighteen thousand") and _dialogue_contains(overlay, "Liza"), "[Mod3 Stage 5] Opening confirms the canonical payment and introduces Liza")
+	check(_dialogue_contains(overlay, "Eighteen thousand") and _dialogue_contains(overlay, "Stephanie"), "[Mod3 Stage 5] Opening confirms the canonical payment and introduces Stephanie")
 	await _skip_opening(overlay)
 	check(lm._decision.current_threat_for_display().get("choices", []).size() == 4, "[Mod3 Stage 5] Four randomized choices display")
 	var before: float = _player.get_mastery("vishing")
 	await _pick(lm, overlay, "SAFE")
 	check(lm._decision.resolved_threats == 1 and is_equal_approx(_player.get_mastery("vishing"), one_bkt_step(_player, before, true)), "[Mod3 Stage 5] SAFE resolves Incident 1 with one BKT step")
 	check(_player.get_story_memory("mod03_s5_recovery_response") == "verified_recovery", "[Mod3 Stage 5] SAFE commits the canonical recovery-response memory immediately")
-	check(_dialogue_contains(overlay, "I'm sorry") and _dialogue_contains(overlay, "You thought you did"), "[Mod3 Stage 5] Liza/Daniel post-incident scene plays before Incident 2's own threat")
+	check(_dialogue_contains(overlay, "I'm sorry") and _dialogue_contains(overlay, "You thought you did"), "[Mod3 Stage 5] Stephanie/Daniel post-incident scene plays before Incident 2's own threat")
 	before = _player.get_mastery("vishing")
 	overlay._choice_buttons[_button_for_outcome(lm, "RISKY")].pressed.emit()
 	await settle()
@@ -4563,7 +4563,7 @@ func _test_module3_stage5() -> void:
 	await _skip_opening(overlay)
 	for i in 3:
 		await _pick(lm, overlay, "SAFE")
-	check(overlay._mode == &"story" and _dialogue_contains(overlay, "I can live with maybe") and _dialogue_contains(overlay, "We were both being used"), "[Mod3 Stage 5] All-SAFE ending reaches the uncertain recovery and Liza/Daniel reconciliation")
+	check(overlay._mode == &"story" and _dialogue_contains(overlay, "I can live with maybe") and _dialogue_contains(overlay, "We were both being used"), "[Mod3 Stage 5] All-SAFE ending reaches the uncertain recovery and Stephanie/Daniel reconciliation")
 	check(_dialogue_contains(overlay, "CYBERCRIME INVESTIGATION UNIT") and _dialogue_contains(overlay, "We need your cooperation"), "[Mod3 Stage 5] Stage 6 cliffhanger plays")
 	check(not _player.has_cleared_stage("mod_03", 5), "[Mod3 Stage 5] Stage does not clear before the ending")
 	overlay._continue_button.pressed.emit()

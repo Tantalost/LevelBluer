@@ -13,6 +13,9 @@ var _cache: Dictionary[String, AudioStream] = {}
 var _suspended: bool = false
 var _ducking: bool = false
 var _start_position: float = 0.0
+var telephone: bool = false
+var memory_effect: bool = false
+var duck_music: bool = true
 
 func _ready() -> void:
 	bus = &"SFX"
@@ -21,6 +24,7 @@ func _ready() -> void:
 
 func play_clip(path: String) -> void:
 	clear_clip()
+	bus = AudioManager.telephone_bus() if telephone else &"SFX"
 	if path.is_empty() or not audible():
 		return
 	if not _cache.has(path):
@@ -122,6 +126,7 @@ static func store_download(path: String, body: PackedByteArray) -> AudioStream:
 
 func _play_stream(clip: AudioStream) -> void:
 	stream = clip
+	_route_memory()
 	play(minf(_start_position, maxf(0.0, clip.get_length() - .01)))
 	stream_paused = _suspended
 	_update_mix()
@@ -141,10 +146,19 @@ func suspend_clip(value: bool) -> void:
 	_suspended = value
 	if playing or stream_paused:
 		stream_paused = value
+	_route_memory()
 	_update_mix()
 
+func _route_memory() -> void:
+	if memory_effect and not _suspended and audible() and stream != null:
+		bus = AudioManager.memory_voice_bus(self,telephone)
+	else:
+		bus = AudioManager.telephone_bus() if telephone else &"SFX"
+		AudioManager.release_memory_voice(self)
+
 func _update_mix() -> void:
-	var lower_music: bool = playing and not _suspended and audible()
+	if memory_effect: _route_memory()
+	var lower_music: bool = duck_music and playing and not _suspended and audible()
 	if lower_music != _ducking:
 		_ducking = lower_music
 		AudioManager.set_story_duck(get_parent() as Control, 0.28 if _ducking else 1.0)
@@ -152,6 +166,9 @@ func _update_mix() -> void:
 ## Detaches from the shared download; it still completes and caches for the next request.
 func clear_clip() -> void:
 	stop()
+	bus = &"SFX"
+	AudioManager.release_memory_voice(self)
+	stream = null
 	_start_position = 0.0
 	stream_paused = false
 	_update_mix()

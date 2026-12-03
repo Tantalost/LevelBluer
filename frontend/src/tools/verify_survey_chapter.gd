@@ -457,6 +457,7 @@ func play_clip(path: String) -> void:
 		check(screen._journal.get_global_rect().end.y <= screen._phone.get_global_rect().position.y, "Task bar does not overlap the phone")
 		await capture("investigate_" + str(dimensions.x))
 		screen.state.phase = "notes"
+		screen.state.domains = [] # Layout fixture needs an unfinished email under MAIL_TASKS.
 		screen._render()
 		screen._phone._select("profile")
 		await settle()
@@ -471,6 +472,7 @@ func play_clip(path: String) -> void:
 		check(screen._phone._paste_button.get_global_rect().end.y <= (screen._phone._content.get_parent() as Control).get_global_rect().end.y, "Paste stays visible in the note viewport")
 		await capture("notepad_" + str(dimensions.x))
 		screen.state.phase = "capture"
+		screen.state.captures = []
 		screen._render()
 		screen._phone._select("profile")
 		await settle()
@@ -538,7 +540,7 @@ func play_clip(path: String) -> void:
 		await capture("pause_" + str(dimensions.x))
 		var modal: Rect2 = screen._menu.get_global_rect()
 		check(modal.end.y <= root.get_visible_rect().end.y and modal.position.y >= 0, "Pause panel stays entirely on screen")
-		check(absf(modal.size.x - modal.size.y) < 3, "Pause menu is square rather than stretched")
+		check(modal.size.y <= screen._menu.get_combined_minimum_size().y + 4, "Pause menu fits its controls without an empty square footer")
 		check(modal.get_center().distance_to(screen._area.get_global_rect().get_center()) < 3, "Pause menu is centered")
 		check(screen._menu_backdrop.visible and screen._menu_backdrop.mouse_filter == Control.MOUSE_FILTER_STOP, "Pause backdrop blocks clicks behind modal")
 		screen._toggle_menu()

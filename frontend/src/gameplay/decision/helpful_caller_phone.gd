@@ -61,7 +61,7 @@ func _render() -> void:
 			_activity_text("MY EXISTING WALLET APP / SUPPORT\nThis is where I can check the unexpected call. I reached it myself, outside the caller's conversation.")
 			_action("SAVE THIS VERIFICATION ROUTE",_save_route)
 		else:
-			_activity_text("Where should Liza verify the account-security claim?")
+			_activity_text("Where should Stephanie verify the account-security claim?")
 			_choices("ASK THE SAME CALLER TO CONFIRM",_wrong.bind("Repeating a claim does not independently verify it. Choose a route the caller did not supply."),"OPEN MY EXISTING WALLET APP",_open_service)
 	if not _feedback_text.is_empty(): _activity_text(_feedback_text)
 	_refresh()

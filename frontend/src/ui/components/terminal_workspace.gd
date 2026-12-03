@@ -4,6 +4,7 @@ extends PanelContainer
 ## show_app(id), populates body/actions and supplies the terminal findings and results.
 signal app_requested(app: String)
 signal back_requested
+signal communication_active_changed(active: bool)
 const UI: GDScript = preload("res://src/ui/screens/intel/study_ui.gd")
 const FONT: Font = preload("res://assets/fonts/VT323-Regular.ttf")
 const INK: Color = Color("#051009")
@@ -20,6 +21,8 @@ class DesktopApp:
 		icon = kind
 
 var session_title: String = "SYS://LOCAL"
+## Opt-in presentation; the activity still supplies all instructions and findings.
+var communication_mode: bool = false
 var checklist_title: String = "STATUS"
 var checklist: PackedStringArray = []
 var _apps: Dictionary[String, DesktopApp] = {}
@@ -53,6 +56,13 @@ var _alert_body: Label
 var _alert_title: Label
 var _alert_motion: Tween
 var _terminal_front: bool = false
+var _portrait: TextureRect
+var _portrait_fallback: IntelPixelIcon
+var _portrait_frame: PanelContainer
+var _log_toggle: Button
+var _show_history: bool = false
+var _current_message: String = ""
+var _communication_paused: bool = false
 ## Register in the order shortcuts should appear. The first app is the Home launch action.
 func add_app(id: String, caption: String, kind: IntelPixelIcon.Kind) -> void:
 	if is_instance_valid(_surface) or id.is_empty() or _apps.has(id):
@@ -116,6 +126,7 @@ func _ready() -> void:
 	_home_button = _button("FILES", hide_window.bind(false))
 	_surface.add_child(_home_button)
 	_rail = ScrollContainer.new()
+	_rail.visible = not communication_mode
 	_rail.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_surface.add_child(_rail)
 	var rail_items: VBoxContainer = UI.column(_rail, 4)
@@ -137,9 +148,10 @@ func _ready() -> void:
 		var shortcut: Button = _shortcut(id)
 		grid.add_child(shortcut)
 		shortcuts.append(shortcut)
-		var side: Button = _shortcut(id)
-		rail_items.add_child(side)
-		dock.append(side)
+		if not communication_mode:
+			var side: Button = _shortcut(id)
+			rail_items.add_child(side)
+			dock.append(side)
 	_running = _button("Open " + _apps[_first_app].title if not _apps.is_empty() else "", func() -> void:
 		_request(_first_app if active_app.is_empty() else active_app)
 	)
@@ -175,14 +187,46 @@ func _ready() -> void:
 	_surface.add_child(_opening_outline)
 	_term = PanelContainer.new()
 	_surface.add_child(_term)
-	var console: VBoxContainer = _window_body(_term, "TERMINAL")
+	var console: VBoxContainer = _window_body(_term, "HANDLER / COMMS" if communication_mode else "TERMINAL")
+	var log_parent: Container = console
+	if communication_mode:
+		var console_header: HBoxContainer = console.get_child(0) as HBoxContainer
+		var speaker_title: Label = console_header.get_child(0) as Label
+		speaker_title.autowrap_mode = TextServer.AUTOWRAP_OFF
+		speaker_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		_log_toggle = _button("LOG", _toggle_history)
+		_log_toggle.accessibility_name = "Read earlier findings"
+		console_header.add_child(_log_toggle)
+		var conversation: HBoxContainer = HBoxContainer.new()
+		conversation.name = "CommunicationRow"
+		conversation.size_flags_vertical = SIZE_EXPAND_FILL
+		conversation.add_theme_constant_override("separation", 12)
+		console.add_child(conversation)
+		_portrait_frame = PanelContainer.new()
+		_portrait_frame.name = "SpeakerPortrait"
+		_portrait_frame.add_theme_stylebox_override("panel", frame_style(Color("#0B2514"), EDGE, 4))
+		conversation.add_child(_portrait_frame)
+		_portrait = TextureRect.new()
+		_portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		_portrait.modulate = PAPER
+		_portrait.mouse_filter = MOUSE_FILTER_IGNORE
+		_portrait_frame.add_child(_portrait)
+		_portrait_fallback = IntelPixelIcon.new()
+		_portrait_fallback.kind = IntelPixelIcon.Kind.BADGE
+		_portrait_fallback.ink_override = GREEN
+		_portrait_fallback.mouse_filter = MOUSE_FILTER_IGNORE
+		_portrait_frame.add_child(_portrait_fallback)
+		log_parent = conversation
 	_log = RichTextLabel.new()
+	_log.name = "CommunicationText" if communication_mode else "TerminalLog"
+	_log.size_flags_horizontal = SIZE_EXPAND_FILL
 	_log.scroll_following = true
 	_log.size_flags_vertical = SIZE_EXPAND_FILL
 	_log.add_theme_font_override("normal_font", FONT)
 	_log.add_theme_font_size_override("normal_font_size", 28)
 	_log.add_theme_color_override("default_color", GREEN)
-	console.add_child(_log)
+	log_parent.add_child(_log)
 	_buffer = PanelContainer.new()
 	_surface.add_child(_buffer)
 	var registers: VBoxContainer = _window_body(_buffer, checklist_title)
@@ -263,7 +307,7 @@ func show_app(app: String) -> void:
 	window.show()
 	_layout()
 	if opening:
-		log_action("open " + _apps[app].title.to_lower())
+		log_action("open " + _apps[app].title.to_lower(), not communication_mode)
 		if _motion != null:
 			_motion.kill()
 		window.modulate.a = 1.0
@@ -299,7 +343,9 @@ func set_app_badge(id: String, hint: String, highlighted: bool) -> void:
 	var index: int = _apps.keys().find(id)
 	if index < 0 or index >= shortcuts.size():
 		return
-	for button: Button in [shortcuts[index], dock[index]]:
+	var targets: Array[Button] = [shortcuts[index]]
+	if index < dock.size(): targets.append(dock[index])
+	for button: Button in targets:
 		button.tooltip_text = hint if highlighted else _apps[id].title
 		var icon: IntelPixelIcon = button.get_child(0).get_child(0) as IntelPixelIcon
 		icon.ink_override = PAPER if highlighted else GREEN
@@ -314,19 +360,50 @@ func set_indicators(values: Array[bool]) -> void:
 func set_home_status(message: String) -> void:
 	_home_status.text = message
 
-func log_action(message: String) -> void:
+func log_action(message: String, current: bool = true) -> void:
 	_history.append("> " + message)
 	if _history.size() > 10:
 		_history.remove_at(0)
+	if current:
+		_current_message = message
+	_render_log(current)
+
+func _render_log(animate: bool) -> void:
 	if _typing != null:
 		_typing.kill()
-	_log.text = "\n\n".join(_history) + "\n_"
+	_typing = null
+	var conversation: bool = communication_mode and not _show_history
+	_log.text = _current_message if conversation else "\n\n".join(_history) + "\n_"
+	_log.scroll_following = not conversation
+	if conversation: _log.scroll_to_line(0)
 	_log.visible_characters = -1
-	if not SettingsService.reduced_motion:
+	communication_active_changed.emit(false)
+	if animate and not SettingsService.reduced_motion and not (communication_mode and _show_history):
 		var total: int = _log.get_total_character_count()
-		_log.visible_characters = maxi(0, total - message.length() - 2)
+		_log.visible_characters = 0 if conversation else maxi(0, total - _current_message.length() - 2)
+		communication_active_changed.emit(true)
 		_typing = _log.create_tween()
-		_typing.tween_property(_log, "visible_characters", total, minf(0.45, message.length() * 0.012))
+		_typing.tween_property(_log, "visible_characters", total, minf(2.5 if conversation else 0.45, _current_message.length() * 0.018))
+		_typing.tween_callback(func() -> void: communication_active_changed.emit(false))
+		if _communication_paused: _typing.pause()
+
+func _toggle_history() -> void:
+	_show_history = not _show_history
+	_log_toggle.text = "LIVE" if _show_history else "LOG"
+	_log_toggle.accessibility_name = "Return to current instruction" if _show_history else "Read earlier findings"
+	_render_log(false)
+
+func set_speaker_portrait(texture: Texture2D) -> void:
+	if not is_instance_valid(_portrait): return
+	_portrait.texture = texture
+	_portrait.visible = texture != null
+	_portrait_fallback.visible = texture == null
+
+func set_communication_paused(paused: bool) -> void:
+	_communication_paused = paused
+	if _typing != null and _typing.is_valid():
+		if paused: _typing.pause()
+		else: _typing.play()
 
 func show_result(caption: String, message: String, warning: bool) -> void:
 	log_action(message)
@@ -355,7 +432,7 @@ func _layout() -> void:
 	if not is_instance_valid(_term) or not is_inside_tree():
 		return
 	var s: Vector2 = _surface.size
-	var rail_w: float = clampf(s.x * 0.115, 105, 160)
+	var rail_w: float = 0.0 if communication_mode else clampf(s.x * 0.115, 105, 160)
 	var x: float = 30 + rail_w
 	var top_height: float = maxf(54, _term_button.get_combined_minimum_size().y)
 	var y: float = top_height + 19
@@ -369,8 +446,8 @@ func _layout() -> void:
 	_home_button.size = Vector2(102, top_height)
 	_rail.position = Vector2(22, y)
 	_rail.size = Vector2(rail_w, height)
-	var split: bool = width >= 850 and get_window().size.x >= 660
-	var console_w: float = floorf(width * 0.31) if split else 0.0
+	var split: bool = width >= (1100 if communication_mode else 850) and get_window().size.x >= (800 if communication_mode else 660)
+	var console_w: float = floorf(width * (0.48 if communication_mode else 0.31)) if split else 0.0
 	var gap: float = 12 if split else 0
 	for panel: PanelContainer in [window, home]:
 		panel.position = Vector2(x + console_w + gap, y)
@@ -381,7 +458,9 @@ func _layout() -> void:
 	_term.position = Vector2(x, y)
 	var buffer_height: float = clampf(height * 0.32, 156, 200)
 	_buffer.visible = not _buffer_rows.is_empty() and split and not _terminal_front and height >= 405
-	_term.size = Vector2(width if _terminal_front else console_w, height - buffer_height - 9 if _buffer.visible else height)
+	_term.size = Vector2(width if _terminal_front or not split else console_w, height - buffer_height - 9 if _buffer.visible else height)
+	if communication_mode:
+		_portrait_frame.custom_minimum_size.x = clampf(_term.size.x * 0.24, 100, 170)
 	_buffer.position = Vector2(x, y + height - buffer_height)
 	_buffer.size = Vector2(console_w, buffer_height)
 	_term_button.text = "RETURN" if _terminal_front else "TERMINAL"

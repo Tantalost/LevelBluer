@@ -54,7 +54,7 @@ func _render() -> void:
 	elif mode == "permission":
 		_activity_text("CALLER'S CLAIM\nYou're speaking with the right security team. Authorize us to access your wallet so we can protect the event funds.")
 		if phase_ready():
-			_activity_success("KNOWLEDGE IS NOT PERMISSION\nPublic details verify neither the caller's role nor their authority. Liza has not authorized account access.")
+			_activity_success("KNOWLEDGE IS NOT PERMISSION\nPublic details verify neither the caller's role nor their authority. Stephanie has not authorized account access.")
 		else:
 			_activity_text("What does the matching information establish?")
 			_choices("THE CALLER IS AUTHORIZED",_wrong.bind("A public name, role and date can be read by many people. They do not verify a security role or authorize account access."),"THEY KNOW PUBLIC DETAILS",_confirm_permission)
@@ -65,7 +65,7 @@ func _render() -> void:
 			_activity_success("SUPPORTED CONCLUSION\nThe post is a possible source. Its author is not identified as the caller.")
 			_action("SAVE POST + VOICEMAIL",_save_comparison)
 		else:
-			_activity_text("Which conclusion belongs in Liza's evidence record?")
+			_activity_text("Which conclusion belongs in Stephanie's evidence record?")
 			_choices("THE POST'S AUTHOR MUST BE THE CALLER",_wrong.bind("A public source can be read by many people. This comparison does not identify who called or prove they copied this exact post."),"THE DETAILS COULD BE COPIED",_confirm_limits)
 		_activity_text(Chapter.PUBLIC_POST)
 		_activity_text("VOICEMAIL / Account Security (unverified)\n“"+Chapter.CALLER_EXCERPT+"”")

@@ -284,8 +284,8 @@ func _show_beat(start_voice: bool = true) -> void:
 	var visual: String = str(beat["visual"])
 	_art.queue_redraw()
 	_counter.text = "THE LAST GIFT" if _module_index == 4 else "THE PERFECT CREDENTIAL" if _module_index == 3 else "STAY ON THE LINE" if _module_index == 2 else "THE MESSAGE THAT KNEW" if _module_index == 1 else "BEFORE THE PRIZE"
-	_speaker.text = "Mika / After the hearing" if _module_index == 4 else "Sir Rham / Before the request" if _module_index == 3 else "Liza  /  Before the code" if _module_index == 2 else "Amani  /  Before the message" if _module_index == 1 else "John  /  Before the prize"
-	_caption_advance.accessibility_name = "Continue Mika's thought" if _module_index == 4 else "Continue Sir Rham's thought" if _module_index == 3 else "Continue Liza's thought" if _module_index == 2 else "Continue Amani's thought" if _module_index == 1 else "Continue John's thought"
+	_speaker.text = "Mika / After the hearing" if _module_index == 4 else "Sir Rham / Before the request" if _module_index == 3 else "Stephanie  /  Before the code" if _module_index == 2 else "Amani  /  Before the message" if _module_index == 1 else "John  /  Before the prize"
+	_caption_advance.accessibility_name = "Continue Mika's thought" if _module_index == 4 else "Continue Sir Rham's thought" if _module_index == 3 else "Continue Stephanie's thought" if _module_index == 2 else "Continue Amani's thought" if _module_index == 1 else "Continue John's thought"
 	_load_art()
 	_dialogue_text.text = str(beat["line"])
 	_item.visible = visual in ["email","sms","call"]

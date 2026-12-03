@@ -60,12 +60,15 @@ var _workspace: PanelContainer
 var _start_button: Button
 var _page_back: Button
 var _reading_page := 0
+var _teaching_slide: int = 0
 var _read_passed := false
 var _in_lesson := false
 var _reading_progress: ProgressBar
 var _header_title: Label
 var _status_scroll: ScrollContainer
 var _reading_blocks: Array[RichTextLabel] = []
+var _context_popup: ColorRect
+var _context_card: PanelContainer
 var _reading_block: int = 0
 var _reading_cursor: float = 0.0
 var _reading_pause: float = 0.0
@@ -168,6 +171,7 @@ func _owner_valid() -> bool:
 
 func _session_changed(_signed_in: bool) -> void:
 	if _owner_valid(): return
+	_close_context_clue()
 	_session_expired = true
 	AudioManager.set_lesson_simulation(self,false)
 	if is_instance_valid(_simulation): _simulation.set_activity_paused(true)
@@ -264,6 +268,7 @@ func _start_lesson() -> void:
 	_picks.clear()
 	_read_passed = false
 	_reading_page = 0
+	_teaching_slide = 0
 	_data = Study.build(_module_id, _lesson_index)
 	_reset_mini_quiz()
 	_refresh_topic_info()
@@ -286,6 +291,7 @@ func _refresh_roadmap() -> void:
 	_fit_readability.call_deferred()
 
 func _show_roadmap() -> void:
+	_close_context_clue()
 	AudioManager.set_lesson_simulation(self,false)
 	_finish_reading_reveal()
 	_post_active = false
@@ -333,10 +339,14 @@ func _open_step(index: int, step: int) -> void:
 		return
 	if step == 0:
 		_reading_page = 0
+		_teaching_slide = 0
 	_set_phase([Phase.DEFINITION, Phase.QUIZ, Phase.SIMULATION][step])
 	_open_lesson()
 
 func can_go_back() -> bool:
+	if is_instance_valid(_context_popup):
+		_close_context_clue()
+		return false
 	if is_instance_valid(_post_quiz) and _post_quiz.practice: return true
 	if _remediation_stage > 0:
 		return true
@@ -350,8 +360,14 @@ func can_go_back() -> bool:
 	return true
 
 func _previous_page() -> void:
+	if _is_teaching_slides() and _teaching_slide > 0:
+		_teaching_slide -= 1
+		_set_phase(Phase.DEFINITION)
+		return
 	if _phase == Phase.DEFINITION and _reading_page > 0:
 		_reading_page -= 1
+		if _is_teaching_slides():
+			_teaching_slide = _teaching_slides().size() - 1
 		_set_phase(Phase.DEFINITION)
 
 func _fit_readability() -> void:
@@ -363,11 +379,14 @@ func _fit_readability() -> void:
 	var desktop_active: bool = _in_lesson and _phase == Phase.SIMULATION
 	var video_active: bool = _in_lesson and is_instance_valid(_walkthrough)
 	var fill_content: bool = desktop_active or video_active
-	_progress_label.visible = _in_lesson and not fill_content and _phase != Phase.QUIZ
+	var slides_active: bool = _is_teaching_slides()
+	var intro_active: bool = slides_active and _teaching_slide == 0
+	_progress_label.visible = _in_lesson and not fill_content and not slides_active and _phase != Phase.QUIZ
 	_phase_label.visible = not fill_content
 	_submit_button.visible = not desktop_active or _simulation_passed
-	_content.size_flags_vertical = SIZE_EXPAND_FILL if fill_content else SIZE_FILL
-	(_content.get_parent() as ScrollContainer).vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if fill_content else ScrollContainer.SCROLL_MODE_AUTO
+	_content.size_flags_vertical = SIZE_EXPAND_FILL if fill_content or intro_active else SIZE_FILL
+	_content.alignment = BoxContainer.ALIGNMENT_CENTER if intro_active else BoxContainer.ALIGNMENT_BEGIN
+	(_content.get_parent() as ScrollContainer).vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if fill_content or slides_active else ScrollContainer.SCROLL_MODE_AUTO
 	if desktop_active and is_instance_valid(_simulation):
 		_simulation.size_flags_vertical = SIZE_EXPAND_FILL
 	# Godot stretches the logical canvas on phones. Keep text and taps usable
@@ -390,10 +409,13 @@ func _fit_readability() -> void:
 			if not control.has_meta("lesson_minimum"):
 				control.set_meta("lesson_minimum", control.custom_minimum_size)
 			var minimum: Vector2 = control.get_meta("lesson_minimum")
-			control.custom_minimum_size = Vector2(minimum.x, maxf(minimum.y, ceilf(44.0 / physical_scale)))
+			control.custom_minimum_size = Vector2(minimum.x, maxf(minimum.y, ceilf(48.0 / physical_scale)))
 	# These short navigation labels should never split in the middle of a word.
 	for button in [_close_button, _page_back]:
 		button.custom_minimum_size.x = button.get_theme_font("font").get_string_size(button.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button.get_theme_font_size("font_size")).x + 28
+	if is_instance_valid(_context_card):
+		_context_card.size = Vector2(minf(760.0, size.x - 48.0), minf(300.0, size.y - 48.0))
+		_context_card.position = (size - _context_card.size) * 0.5
 
 func _select_topic(index: int) -> void:
 	if index < 0 or index >= _lessons.size() or _busy:
@@ -415,6 +437,7 @@ func _set_phase(phase: Phase) -> void:
 	if phase == Phase.COMPLETE and (not _quiz_passed or not _simulation_passed):
 		return
 	_phase = phase
+	_close_context_clue()
 	_sync_lesson_music()
 	_finish_reading_reveal()
 	_reading_blocks.clear()
@@ -433,7 +456,7 @@ func _set_phase(phase: Phase) -> void:
 	(_content.get_parent() as ScrollContainer).scroll_vertical = 0
 	_phase_label.text = ["LEARN / %d OF 3" % (_reading_page + 1), "CHECK YOUR UNDERSTANDING", "PUT IT INTO PRACTICE", "TOPIC COMPLETE"][_phase]
 	_phase_label.visible = _phase != Phase.SIMULATION
-	_page_back.visible = _phase == Phase.DEFINITION and _reading_page > 0
+	_page_back.visible = _phase == Phase.DEFINITION and (_reading_page > 0 or (_is_teaching_slides() and _teaching_slide > 0))
 	_reading_progress.visible = _phase in [Phase.DEFINITION, Phase.QUIZ]
 	_reading_progress.max_value = 3
 	_reading_progress.value = _reading_page + 1
@@ -442,6 +465,13 @@ func _set_phase(phase: Phase) -> void:
 		Phase.DEFINITION:
 			_build_reading_page()
 			_submit_button.text = ("RETURN TO QUIZ RESULT" if _reviewing_failed_quiz else "START MINI QUIZ  >") if _reading_page == 2 else "CONTINUE  >"
+			if _is_teaching_slides():
+				var slide_count: int = _teaching_slides().size()
+				_phase_label.text = "LEARN / 1 OF 3     ·     SLIDE %d OF %d" % [_teaching_slide + 1, slide_count]
+				_reading_progress.max_value = slide_count
+				_reading_progress.value = _teaching_slide + 1
+				_reading_progress.accessibility_name = "Teaching slide progress"
+				_submit_button.text = "NEXT" if _teaching_slide < slide_count - 1 else "SEE IT IN CONTEXT"
 		Phase.QUIZ:
 			_build_mini_quiz()
 		Phase.SIMULATION:
@@ -461,6 +491,7 @@ func _set_phase(phase: Phase) -> void:
 	if _phase == Phase.QUIZ and not _quiz_finished:
 		_content.add_child(UI.button("Review lesson", func() -> void:
 			_reading_page = 0
+			_teaching_slide = 0
 			_set_phase(Phase.DEFINITION)
 		))
 	_fit_readability.call_deferred()
@@ -474,14 +505,45 @@ func _review_failed_lesson() -> void:
 	if not _owner_valid() or _busy or _phase != Phase.QUIZ or not _quiz_finished or _quiz_passed: return
 	_reviewing_failed_quiz = true
 	_reading_page = 0
+	_teaching_slide = 0
 	_set_phase(Phase.DEFINITION)
 
+func _is_teaching_slides() -> bool:
+	return _remediation_stage == 0 and _module_id == "mod_01" and _phase == Phase.DEFINITION and _reading_page == 0
+
+func _teaching_slides() -> Array[Dictionary]:
+	var slides: Array[Dictionary] = [
+		{"title": "YOUR GOAL", "text": str(_data.get("objective", _data.term))},
+		{"title": str(_data.term), "text": str(_data.definition)},
+	]
+	for point: Array in _data.get("teaching_points", []):
+		slides.append({"title": str(point[0]), "text": str(point[1])})
+	slides.append({"title": "KEEP THIS IN MIND", "text": str(_data.rule)})
+	return slides
+
 func _build_reading_page() -> void:
+	if _is_teaching_slides():
+		var slides: Array[Dictionary] = _teaching_slides()
+		_teaching_slide = clampi(_teaching_slide, 0, slides.size() - 1)
+		var slide: Dictionary = slides[_teaching_slide]
+		var heading: Label = UI.label(str(slide.title), 30, UI.TEAL)
+		_content.add_child(heading)
+		if _teaching_slide == 0:
+			heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_reading_text(_content, "[center]" + _escape_reading(str(slide.text)) + "[/center]", 34, true)
+		else:
+			_reading_text(_content, str(slide.text), 30)
+		return
 	match _reading_page:
 		0:
 			_content.add_child(UI.label("Meet the idea", 26, UI.TEAL))
 			_content.add_child(UI.label(str(_data.term), 34))
+			if _data.has("objective"):
+				_reading_text(_content, "Learn to: " + str(_data.objective), 26)
 			_reading_text(_content, str(_data.definition), 30)
+			for point: Array in _data.get("teaching_points", []):
+				_content.add_child(UI.label(str(point[0]), 26, UI.TEAL))
+				_reading_text(_content, str(point[1]), 28)
 			var card := UI.panel(_content, Color("18333a"))
 			var body := UI.column(card, 12)
 			body.add_child(UI.label("KEEP THIS IN MIND", 16, UI.GOLD, true))
@@ -507,14 +569,12 @@ func _build_reading_page() -> void:
 			heading.add_child(app)
 			body.add_child(HSeparator.new())
 			var clues: Array[Dictionary] = Study.context_clues(_module_id, _lesson_index)
+			body.add_child(UI.label("Tap the underlined words to inspect a clue.", 24, UI.GOLD))
 			var marked: String = _escape_reading(str(_data.scenario))
 			for index: int in clues.size():
 				var quote: String = _escape_reading(str(clues[index].quote))
-				marked = marked.replace(quote, "[color=#8FF0E6][u]" + quote + "[/u] [lb]%d][/color]" % (index + 1))
+				marked = marked.replace(quote, "[url=clue:%d][bgcolor=#234947][color=#8FF0E6][u]%s[/u][/color][/bgcolor][/url]" % [index, quote])
 			_reading_text(body, marked, 28, true)
-			_content.add_child(UI.label("FOLLOW THE CLUES / Match each number to the highlighted words", 24, UI.GOLD))
-			for index: int in clues.size():
-				_reading_text(_content, "[%d] %s" % [index + 1, clues[index].note], 26)
 		2:
 			if _module_id == "mod_01" and _lesson_index == 0:
 				_build_walkthrough()
@@ -949,6 +1009,10 @@ func _on_continue() -> void:
 			if _revealing:
 				_finish_reading_reveal()
 				return
+			if _is_teaching_slides() and _teaching_slide < _teaching_slides().size() - 1:
+				_teaching_slide += 1
+				_set_phase(Phase.DEFINITION)
+				return
 			if _reading_page < 2:
 				_reading_page += 1
 				_set_phase(Phase.DEFINITION)
@@ -1152,6 +1216,7 @@ func _show_tutorial_lesson_done() -> void:
 		_tutorial_overlay.show_lesson_done()
 
 func on_exit() -> void:
+	_close_context_clue()
 	AudioManager.set_lesson_simulation(self,false)
 	if is_instance_valid(_simulation): _simulation.set_activity_paused(true)
 	_pause_walkthrough()
@@ -1181,6 +1246,48 @@ func _open_post_quiz() -> void:
 func _escape_reading(text: String) -> String:
 	return text.replace("[", "[lb]")
 
+func _open_context_clue(meta: Variant) -> void:
+	if not _owner_valid() or not _in_lesson or _phase != Phase.DEFINITION or _reading_page != 1:
+		return
+	var key: String = str(meta)
+	if not key.begins_with("clue:") or not key.trim_prefix("clue:").is_valid_int():
+		return
+	var clues: Array[Dictionary] = Study.context_clues(_module_id, _lesson_index)
+	var index: int = int(key.trim_prefix("clue:"))
+	if index < 0 or index >= clues.size(): return
+	_finish_reading_reveal()
+	_close_context_clue()
+	_context_popup = ColorRect.new()
+	_context_popup.name = "ContextCluePopup"
+	_context_popup.color = Color(0.02, 0.04, 0.09, 0.82)
+	_context_popup.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(_context_popup)
+	_context_popup.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_context_popup.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			_close_context_clue()
+	)
+	_context_card = UI.panel(_context_popup, UI.PANEL)
+	_context_card.mouse_filter = Control.MOUSE_FILTER_STOP
+	# Establish the wrapping width before labels calculate their minimum height.
+	_context_card.size.x = minf(760.0, size.x - 48.0)
+	var body: VBoxContainer = UI.column(_context_card, 14)
+	body.add_child(UI.label("WHY THIS MATTERS", 28, UI.TEAL))
+	var explanation: VBoxContainer = UI.scroll_column(body)
+	explanation.add_child(UI.label(str(clues[index].note), 28))
+	var close: Button = UI.button("GOT IT", _close_context_clue, true)
+	body.add_child(close)
+	_fit_readability()
+	_fit_readability.call_deferred()
+	close.grab_focus()
+
+func _close_context_clue() -> void:
+	if is_instance_valid(_context_popup):
+		remove_child(_context_popup)
+		_context_popup.queue_free()
+	_context_popup = null
+	_context_card = null
+
 func _reading_text(parent: Node, text: String, font_size: int, formatted: bool = false) -> void:
 	for paragraph: String in text.split("\n\n", false):
 		var block: RichTextLabel = RichTextLabel.new()
@@ -1194,6 +1301,8 @@ func _reading_text(parent: Node, text: String, font_size: int, formatted: bool =
 		block.add_theme_color_override("default_color", UI.TEXT)
 		block.mouse_filter = Control.MOUSE_FILTER_PASS
 		block.gui_input.connect(_reading_input)
+		if formatted:
+			block.meta_clicked.connect(_open_context_clue)
 		parent.add_child(block)
 		_reading_blocks.append(block)
 

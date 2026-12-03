@@ -2,6 +2,119 @@ extends RefCounted
 ## Shared app presentation only. Chapter controllers own content, read IDs and saves.
 const UI: GDScript = preload("res://src/ui/screens/intel/study_ui.gd")
 
+## Optional presentation layer; it never handles input or changes an activity's state.
+class PhoneHands extends Control:
+	var phone: Control
+	var shell: Control
+	var holding: Texture2D
+	var actions: Texture2D
+	var gesture: String = "hold"
+	var age: float = 0.0
+	var typing: bool = false
+	func _ready() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+		texture_filter = TEXTURE_FILTER_LINEAR
+	func pulse(action: String) -> void:
+		gesture = action
+		age = 0.0
+	func _process(delta: float) -> void:
+		if not visible or not is_instance_valid(phone) or phone._locked: return
+		age += delta
+		if age > 0.28: gesture = "hold"
+		queue_redraw()
+	func _draw() -> void:
+		if holding == null or not is_instance_valid(shell): return
+		var selected: Texture2D = holding
+		var source: Rect2 = Rect2(Vector2.ZERO, holding.get_size())
+		var moving: bool = not phone._reduced_motion()
+		var frame: int = -1
+		if moving and typing and int(age * 5.0) % 2 == 0: frame = 0
+		if moving and gesture in ["tap","send"]: frame = 1 if gesture == "tap" else 2
+		if frame >= 0 and actions != null:
+			selected = actions
+			var cell: Vector2 = Vector2(actions.get_width() / 3.0, actions.get_height())
+			source = Rect2(Vector2(cell.x * frame,0),cell)
+		var height: float = shell.size.y * 1.55
+		var width: float = height * 0.5
+		var y: float = shell.position.y + shell.size.y - height * 0.79
+		var lift: float = sin(age * PI / 0.28) * 3.0 if moving and age < 0.28 else 0.0
+		var left: Rect2 = Rect2(Vector2(shell.position.x - width * 0.62,y),Vector2(width,height))
+		var right: Rect2 = Rect2(Vector2(shell.position.x + shell.size.x - width * 0.38,y - lift),Vector2(width,height))
+		draw_texture_rect_region(selected,left,Rect2(source.position,source.size * Vector2(0.5,1)))
+		draw_texture_rect_region(selected,right,Rect2(source.position + Vector2(source.size.x * 0.5,0),source.size * Vector2(0.5,1)))
+
+## Landscape handset skin; drawn by the existing shell, with no input or state ownership.
+static func draw_handset(canvas: Control, unit: float, header_bottom: float) -> void:
+	var rect: Rect2 = Rect2(Vector2.ZERO, canvas.size)
+	var body: StyleBoxFlat = UI.box(Color("101623"), Color("647588"), 0)
+	body.set_corner_radius_all(ceili(28 * unit))
+	body.set_border_width_all(ceili(2 * unit))
+	body.shadow_color = Color(0, 0, 0, 0.55)
+	body.shadow_size = ceili(10 * unit)
+	body.shadow_offset = Vector2(0, 5 * unit)
+	canvas.draw_style_box(body, rect)
+	var screen: Rect2 = Rect2(Vector2(32, 10) * unit, rect.size - Vector2(64, 20) * unit)
+	var glass: StyleBoxFlat = UI.box(Color("F3ECD6"), Color("050B18"), 0)
+	glass.set_corner_radius_all(ceili(15 * unit))
+	glass.set_border_width_all(ceili(2 * unit))
+	canvas.draw_style_box(glass, screen)
+	var header: StyleBoxFlat = UI.box(Color("0A1730"), Color("0A1730"), 0)
+	header.corner_radius_top_left = ceili(14 * unit)
+	header.corner_radius_top_right = ceili(14 * unit)
+	canvas.draw_style_box(header, Rect2(screen.position + Vector2.ONE * 2 * unit, Vector2(screen.size.x - 4 * unit, maxf(20 * unit, header_bottom - screen.position.y))))
+	canvas.draw_circle(Vector2(16 * unit, rect.size.y * 0.37), 4 * unit, Color("173058"))
+	canvas.draw_circle(Vector2(16 * unit, rect.size.y * 0.37), 1.5 * unit, Color("8FF0E6"))
+	canvas.draw_line(Vector2(16 * unit, rect.size.y * 0.46), Vector2(16 * unit, rect.size.y * 0.62), Color("364657"), 4 * unit, true)
+	canvas.draw_line(Vector2(rect.size.x - 15 * unit, rect.size.y * 0.38), Vector2(rect.size.x - 15 * unit, rect.size.y * 0.62), Color("647588"), 3 * unit, true)
+
+## Reusable phone-call presentation. The calling activity owns the clock and callbacks.
+static func call_view(parent: Control, contact: String, portrait: Texture2D, incoming: bool, answer: Callable) -> Label:
+	var panel: PanelContainer = UI.panel(parent, Color("102040"))
+	panel.name = "PhoneCall"
+	var physical: float = maxf(0.25,parent.get_viewport().get_final_transform().get_scale().y)
+	panel.add_theme_stylebox_override("panel",UI.box(Color("102040"),Color("173058"),ceili(12 / physical)))
+	var row: HBoxContainer = HBoxContainer.new()
+	row.add_theme_constant_override("separation",ceili(12 / physical))
+	panel.add_child(row)
+	if portrait != null:
+		var face: TextureRect = TextureRect.new()
+		face.name = "CallPortrait"
+		face.texture = portrait
+		face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		face.custom_minimum_size = Vector2(52,56) / physical
+		face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(face)
+	var body: VBoxContainer = UI.column(row,8)
+	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	body.add_child(UI.label(contact,ceili(26 / physical),Color("F3ECD6")))
+	var status: Label = UI.label("INCOMING CALL" if incoming else "CONNECTED · 00:00",ceili(16 / physical),Color("8FF0E6"))
+	status.name = "CallStatus"
+	status.autowrap_mode = TextServer.AUTOWRAP_OFF
+	body.add_child(status)
+	if incoming:
+		var button: Button = UI.button("ANSWER",answer,true)
+		button.name = "AnswerCall"
+		button.autowrap_mode = TextServer.AUTOWRAP_OFF
+		button.custom_minimum_size = Vector2(100,48) / physical
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		button.add_theme_font_size_override("font_size",ceili(18 / physical))
+		row.add_child(button)
+	return status
+
+static func attachment(parent: Control, texture: Texture2D) -> TextureRect:
+	var picture: TextureRect = TextureRect.new()
+	picture.name = "MessageAttachment"
+	picture.texture = texture
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	picture.custom_minimum_size.y = 200 / maxf(0.25,parent.get_viewport().get_final_transform().get_scale().y)
+	picture.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(picture)
+	return picture
+
 static func ordered_mail(entries: Array, read_ids: Array) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	for read_group: bool in [false, true]:

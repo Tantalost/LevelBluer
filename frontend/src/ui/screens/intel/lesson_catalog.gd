@@ -548,8 +548,8 @@ static func _phishing_l2() -> Dictionary:
 		"From: IT Helpdesk <it.help@gmail.com>\nSubject: Re: Your ticket #4412\n\nWe continued your ticket. Reply with your campus password so we can reopen the printer queue before lab starts.",
 		true,
 		"Look at the address after the name, not the name itself.",
-		"That's right. A public mailbox plus a password ask is a trap.",
-		"You can still walk this back. The name is typed. The address is gmail. Nobody at school needs your password by reply.",
+		"The password request is unsafe. A public mailbox does not establish an official school role.",
+		"Check the claimed role independently. A public mailbox alone is not proof of a scam, but do not send a password by reply.",
 		"Safety net: never send a password by email. Open the real portal yourself if a ticket matters.",
 		"You can now judge a full message: trust it, or not."
 	)
@@ -606,13 +606,13 @@ static func _phishing_l5() -> Dictionary:
 static func _phishing_l6() -> Dictionary:
 	return _consequence(
 		"phishing",
-		"What a click costs",
+		"When a login is exposed",
 		"email",
 		"From: Campus Wifi <wifi@westfie1d.edu>\n\nYour wifi drops at noon. Re-enter your password here: westfie1d.edu/wifi-fix",
 		"ACCOUNT FLAG\n\nwestfie1d.edu/wifi-fix accepted your campus password.\nA copy was sent to a mailbox you do not control.\nSession opened on a lab PC you are not sitting at.\n\nThis is a drill. The password was not really taken.",
-		"That click would have handed a lookalike site your password. Next time, type the school address yourself.",
+		"Entering your password on the lookalike page can expose it; a click alone does not prove password theft. Use the real service to change an exposed password and contact trusted school IT.",
 		"You left it. Typing the real school address yourself is the move. The 1 in westfie1d was the tell.",
-		"You can now picture the aftermath before you tap."
+		"You can distinguish a risky visit from credential exposure and report what actually happened."
 	)
 
 

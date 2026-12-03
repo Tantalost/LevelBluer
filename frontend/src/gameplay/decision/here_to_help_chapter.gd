@@ -29,7 +29,7 @@ const CLAIMS: Array[Dictionary] = [
 const CHAT_MESSAGES: Array[Dictionary] = []
 const MESSAGES: Array[Dictionary] = [{"id":"appointment","sender":"Incident Response Coordinator (unverified)","address":"Incoming school-related message","subject":"School incident follow-up","body":"Good morning, Sir Rham. I am the incident-response coordinator assigned to your club's case. Your 10:30 consultation has been approved. Please acknowledge so I can prepare the protective follow-up.","phrase":"A plausible role still needs independent verification.","suspicious":true}]
 const STORY: Array[Dictionary] = [
- {"mood":"calm", "who":"Sir Rham","face":1,"bg":"mod4_faculty_workroom_v1","cast":["sir rham"],"caption":"The next school morning, after Liza's hearing. The faculty workroom.","line":"I finally made coffee. Naturally, the paperwork arrived first."},
+ {"mood":"calm", "who":"Sir Rham","face":1,"bg":"mod4_faculty_workroom_v1","cast":["sir rham"],"caption":"The next school morning, after Stephanie's hearing. The faculty workroom.","line":"I finally made coffee. Naturally, the paperwork arrived first."},
  {"who":"John","face":1,"bg":"mod4_faculty_workroom_v1","cast":["sir rham","john"],"line":"At least nobody promised to pay you for drinking it."},
  {"who":"Sir Rham","face":1,"bg":"mod4_faculty_workroom_v1","cast":["sir rham","john"],"line":"Progress. We're learning."},
  {"mood":"mystery", "who":"Sir Rham","face":4,"bg":"mod4_faculty_workroom_v1","cast":["sir rham"],"line":"An appointment notification. School incident follow-up?","mail":true},

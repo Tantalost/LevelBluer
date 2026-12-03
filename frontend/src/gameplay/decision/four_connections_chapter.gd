@@ -33,7 +33,7 @@ const DELIVERIES: Array[Dictionary] = [
 const EARLIER: Array[Dictionary] = [
  {"id":"survey","title":"John / Survey hearing","body":"John's hearing established Jobert's involvement in his case. That outcome remains intact. This new delivery report does not by itself establish who directed Jobert."},
  {"id":"code","title":"Amani / Device request","body":"Amani rejected the device-approval request and kept the code private. Similar pressure does not establish the same sender."},
- {"id":"call","title":"Liza / Independent support","body":"Liza independently contacted wallet support, which contradicted the supposed security caller. This outcome does not identify the caller's director."}
+ {"id":"call","title":"Stephanie / Independent support","body":"Stephanie independently contacted wallet support, which contradicted the supposed security caller. This outcome does not identify the caller's director."}
 ]
 const CHAT_MESSAGES: Array[Dictionary] = []
 const MESSAGES: Array[Dictionary] = [{"id":"connections","sender":"School Support","address":"Existing directory / School Office / support case","subject":"Delivery review available","body":REPORT,"phrase":"Two corroborated delivery links; directing account withheld.","suspicious":false}]
@@ -43,7 +43,7 @@ const STORY: Array[Dictionary] = [
  {"who":"Mika","face":2,"bg":NIGHT_BACKGROUND,"cast":["mika","sir rham"],"line":"Two references. The coordinator request, then the gift offer. They checked the deliveries?"},
  {"who":"Sir Rham","face":3,"bg":NIGHT_BACKGROUND,"cast":["mika","sir rham"],"line":"The report corroborates that connection. We still need to compare its excerpts with our originals."},
  {"mood":"suspense", "who":"Mika","face":2,"bg":NIGHT_BACKGROUND,"cast":["mika","sir rham"],"line":"And the directing account is withheld. So we have a link, but not the answer to who's directing it."},
- {"mood":"mystery", "who":"Sir Rham","face":0,"bg":NIGHT_BACKGROUND,"cast":["mika","sir rham"],"line":"Exactly. Keep John's, Amani's and Liza's findings separate. Similar tricks don't fill a missing account field."},
+ {"mood":"mystery", "who":"Sir Rham","face":0,"bg":NIGHT_BACKGROUND,"cast":["mika","sir rham"],"line":"Exactly. Keep John's, Amani's and Stephanie's findings separate. Similar tricks don't fill a missing account field."},
  {"who":"Mika","face":1,"bg":NIGHT_BACKGROUND,"cast":["mika","sir rham"],"line":"For once, an empty box is telling us something useful: don't guess."},
  {"mood":"resolve", "who":"Sir Rham","face":5,"bg":NIGHT_BACKGROUND,"cast":["mika","sir rham"],"line":"Save what we can support. We'll bring the unanswered question to the hearing."}
 ]

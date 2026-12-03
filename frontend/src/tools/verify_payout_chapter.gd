@@ -92,7 +92,18 @@ func _run() -> void:
 	check(not Case.clean({"sealed":true,"completed":true,"phase":"done"}).completed, "Malformed saves cannot fabricate completion")
 	player.owned_perks = Perks.ids(["recap","perspective"])
 	player.perk_loadout = Perks.ids(["recap","perspective"], 2)
+	var assets: Node = root.get_node("AssetManager")
+	assets._ensure_assets_dir()
+	for entry: Dictionary in assets._school_story_catalog():
+		if entry.asset_id not in ["phone_hands_hold","phone_hands_actions","chapter3_mika_eric"]: continue
+		check((await assets._sync_entry(entry)) in ["downloaded","cached","local"],"Hosted image available: " + str(entry.asset_id))
+		check(assets.get_texture(entry.asset_id) != null,"Hosted image decodes: " + str(entry.asset_id))
 	screen = load("res://src/ui/screens/deploy/survey_chapter_screen.tscn").instantiate()
+	var voice_stub: GDScript = GDScript.new()
+	voice_stub.source_code = "extends \"res://src/gameplay/decision/story_voice_player.gd\"\nvar last_clip: String = \"\"\nfunc play_clip(path: String) -> void:\n\tlast_clip = path\n\tbus = AudioManager.telephone_bus() if telephone else &\"SFX\"\nfunc pending_or_playing() -> bool:\n\treturn false\n"
+	check(voice_stub.reload() == OK,"Narration fixture compiles")
+	screen._voice.free()
+	screen._voice = voice_stub.new()
 	root.add_child(screen)
 	screen.on_enter({"test":true,"chapter_id":Case.ID})
 	await settle()
@@ -104,6 +115,12 @@ func _run() -> void:
 		if beat.has("caption"):
 			for step: int in 8:
 				if screen._is_caption_sentence(): screen._advance()
+		if beat_index == 5:
+			check(screen._bg.texture == assets.get_texture("chapter3_mika_eric") and not screen._cast_stage.visible,"Mika/Eric cutaway uses hosted art without duplicate actors")
+			await capture("mika_eric")
+		if beat.has("call") and beat_index != 24:
+			check(phone.mode == "call" and phone._call_connected,"Connected call remains visible during dialogue")
+			check(screen._voice.telephone == str(beat.who).begins_with("Jobert"),"Telephone effect applies only to Jobert call lines")
 		if beat.get("chat", false):
 			for step: int in 20:
 				if not screen._chat_started: screen._advance()
@@ -111,6 +128,19 @@ func _run() -> void:
 			await settle()
 			check(phone.chat_entries.size() == (beat.messages as Array).size(), "Authored private chat injected")
 			check(not phone._close.is_visible_in_tree(), "Continue is hidden until all chat messages finish")
+			if beat_index == 3:
+				phone._tick_chat(2.0)
+				phone._tick_chat(3.0)
+				for dimensions: Vector2i in [Vector2i(844,390),Vector2i(720,360)]:
+					root.size = dimensions
+					await settle()
+					check(phone._status.visible, "Shared upright phone keeps status bar")
+					check(not phone.first_person and not phone._hands.visible, "Chapter 3 uses Chapters 1-2 presentation without hand overlay")
+					check(phone._shell.get_global_rect().encloses(phone._chat_footer.get_global_rect()), "Composer stays inside handset")
+					check(phone._chat_send.size.y * root.get_final_transform().get_scale().y >= 47.5, "Send is a mobile touch target")
+					await capture("composer_%d" % dimensions.x)
+				root.size = Vector2i(1480,720)
+				await settle()
 			for step: int in 200:
 				if phone.phase_ready(): break
 				phone._tick_chat(3.0)
@@ -141,15 +171,57 @@ func _run() -> void:
 		elif beat.get("mail", false):
 			await settle()
 			if beat.get("event", "") == "interrupt":
+				await capture("typing")
 				phone.set_locked(true)
 				phone._process(3.0)
 				check(not phone._ringing, "Paused story cannot advance interrupted typing")
 				phone.set_locked(false)
 				phone._process(2.0)
 				check(phone._ringing and not phone.phase_ready(), "Incoming call stops typing and requires answer")
+				check(not phone.first_person and not phone._hands.visible,"Typing uses the shared upright phone")
 				check(phone._content.find_children("*", "LineEdit", true, false).is_empty(), "No real credential fields exist")
 				await capture("call")
-			phone._complete_event()
+				for dimensions: Vector2i in [Vector2i(844,390),Vector2i(720,360)]:
+					root.size = dimensions
+					await settle()
+					var answer: Button = phone._content.find_child("AnswerCall",true,false) as Button
+					check(answer.size.y * root.get_final_transform().get_scale().y >= 47,"Answer remains a mobile touch target")
+					check((phone._content.get_parent() as ScrollContainer).get_global_rect().encloses(answer.get_global_rect()),"Answer is visible without scrolling")
+					await capture("call_%d" % dimensions.x)
+				root.size = Vector2i(1480,720)
+				await settle()
+			if beat.get("event", "") == "screenshot":
+				check(not screen._line_voice.is_empty(),"Sent voice waits for sending")
+				for frame: int in 60:
+					if phone._previews.has("payout"): break
+					await process_frame
+				check(phone._attachment.texture != null,"Messenger contains actual captured login page")
+				await capture("attachment_ready")
+				root.size = Vector2i(720,360)
+				await settle()
+				await capture("attachment_ready_720")
+				phone._send_attachment()
+				phone.set_locked(true)
+				phone._process(1.0)
+				check(not phone.phase_ready(),"Pause freezes attachment sending")
+				phone.set_locked(false)
+				phone._process(1.0)
+				check(phone.phase_ready() and screen.state.captures.has("payout"),"Sending saves capture and unlocks Continue")
+				check(screen._line_voice.is_empty() and screen._voice.last_clip.ends_with("M01_CH03_25_John.mp3"),"Sent voice plays after successful send")
+				await capture("attachment_sent")
+				root.size = Vector2i(1480,720)
+				await settle()
+			else:
+				phone._complete_event()
+				if beat.get("event", "") == "interrupt": check(not phone._ringing and phone._call_connected,"Answer stops ringing and connects")
+		if beat_index == 17:
+			phone._process(2.0)
+			var elapsed: float = phone._call_elapsed
+			phone.set_locked(true)
+			phone._process(3.0)
+			check(is_equal_approx(elapsed,phone._call_elapsed),"Pausing freezes call duration")
+			phone.set_locked(false)
+			check(AudioServer.get_bus_send(AudioServer.get_bus_index("Telephone")) == &"SFX","Telephone filter respects the user's SFX bus")
 		for step: int in 50:
 			if screen.state.beat != beat_index or screen._revealing: break
 			screen._advance()

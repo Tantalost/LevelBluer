@@ -3,7 +3,7 @@ extends RefCounted
 const ID: String = "mod_03_ch_03"
 const NUMBER: int = 3
 const TITLE: String = "Don't Hang Up"
-const PROTAGONIST: String = "Liza"
+const PROTAGONIST: String = "Stephanie"
 const PHONE_PATH: String = "res://src/gameplay/decision/dont_hang_up_phone.gd"
 const BACKGROUND_ASSET: String = "story_bg_mod3_rain_courtyard_v1"
 const NIGHT_BACKGROUND: String = "mod3_rain_courtyard_v1"
@@ -27,13 +27,13 @@ const ALERT: String = "WALLET / SECURITY ALERT\nPassword reset requested.\nUse t
 const CHAT_MESSAGES: Array[Dictionary] = []
 const MESSAGES: Array[Dictionary] = [{"id":"call","sender":"Account Security (unverified)","address":"New incoming call / Wallet alert","subject":"Password reset versus payment claim","body":ALERT,"phrase":"A reset code does not cancel a payment.","suspicious":true}]
 const STORY: Array[Dictionary] = [
- {"mood":"mystery", "who":"Liza","voice":"v1794323741/levelblue/voice/mod_03/ch_03/liza_01.mp3","face":4,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"caption":"Back under the courtyard roof. The moment from the opening.","line":"The library is closing. Back under the courtyard roof, I reach for the wallet's Support page. Rain, receipts, and one very persistent phone.","art":"story_bg_mod3_rain_courtyard_v1"},
- {"mood":"suspense", "who":"Liza","voice":"v1794323756/levelblue/voice/mod_03/ch_03/liza_02.mp3","face":3,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"line":"Account Security is calling again. And my wallet has a password-reset alert. I didn't request that.","mail":true,"art":"story_bg_mod3_rain_courtyard_v1"},
- {"mood":"resolve", "who":"Liza","voice":"v1794323770/levelblue/voice/mod_03/ch_03/liza_03.mp3","face":4,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"line":"The call is over. My code stays private. Now I can read without someone setting the pace for me.","art":"story_bg_mod3_rain_courtyard_v1"},
- {"mood":"mystery", "who":"Liza","voice":"v1794323830/levelblue/voice/mod_03/ch_03/liza_04.mp3","face":2,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"line":"Password reset. That's what the alert says. A promise about stopping a payment would have to explain that difference.","art":"story_bg_mod3_rain_courtyard_v1"},
- {"who":"Liza","voice":"v1794323860/levelblue/voice/mod_03/ch_03/liza_05.mp3","face":5,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"line":"I don't need a caller's permission to check with the service. First, save what I actually received.","art":"story_bg_mod3_rain_courtyard_v1"}
+ {"mood":"mystery", "who":"Stephanie","voice":"v1794323741/levelblue/voice/mod_03/ch_03/liza_01.mp3","face":4,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"caption":"Back under the courtyard roof. The moment from the opening.","line":"The library is closing. Back under the courtyard roof, I reach for the wallet's Support page. Rain, receipts, and one very persistent phone.","art":"story_bg_mod3_rain_courtyard_v1"},
+ {"mood":"suspense", "who":"Stephanie","voice":"v1794323756/levelblue/voice/mod_03/ch_03/liza_02.mp3","face":3,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"line":"Account Security is calling again. And my wallet has a password-reset alert. I didn't request that.","mail":true,"art":"story_bg_mod3_rain_courtyard_v1"},
+ {"mood":"resolve", "who":"Stephanie","voice":"v1794323770/levelblue/voice/mod_03/ch_03/liza_03.mp3","face":4,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"line":"The call is over. My code stays private. Now I can read without someone setting the pace for me.","art":"story_bg_mod3_rain_courtyard_v1"},
+ {"mood":"mystery", "who":"Stephanie","voice":"v1794323830/levelblue/voice/mod_03/ch_03/liza_04.mp3","face":2,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"line":"Password reset. That's what the alert says. A promise about stopping a payment would have to explain that difference.","art":"story_bg_mod3_rain_courtyard_v1"},
+ {"who":"Stephanie","voice":"v1794323860/levelblue/voice/mod_03/ch_03/liza_05.mp3","face":5,"bg":"mod3_rain_courtyard_v1","cast":["liza"],"line":"I don't need a caller's permission to check with the service. First, save what I actually received.","art":"story_bg_mod3_rain_courtyard_v1"}
 ]
-const EVIDENCE: String = "01 / The wallet alert states that the code resets a password. It does not cancel a payment.\n02 / Compare the received call notes with the alert. Missed statements stay marked as review guidance, never call evidence.\n03 / Liza ends or declines the call and keeps the code private. A claimed deadline does not authenticate a request.\n\nThe caller remains unidentified. The service has not yet independently confirmed what happened to the reset request."
+const EVIDENCE: String = "01 / The wallet alert states that the code resets a password. It does not cancel a payment.\n02 / Compare the received call notes with the alert. Missed statements stay marked as review guidance, never call evidence.\n03 / Stephanie ends or declines the call and keeps the code private. A claimed deadline does not authenticate a request.\n\nThe caller remains unidentified. The service has not yet independently confirmed what happened to the reset request."
 const SEAL_LINE: String = "The alert tells me what the code does. A stranger doesn't get to rename it."
 const SLEEP_LINE: String = "The call is over. No code was entered or shared. I save the wallet alert and only the caller statements I received.\n\nNext, I need an answer from the service through a route I choose myself."
 const END_CAPTION: String = ""

@@ -53,7 +53,7 @@
 							"tell": "The domain uses the numeral 1 instead of the letter l — westfie1d.edu, not westfield.edu.",
 							"correct_feedback": "Exactly — that's a lookalike domain built to fool a quick glance.",
 							"incorrect_feedback": "Look closely at the domain spelling — one letter is swapped for a number.",
-							"explanation": "Real wifi accounts don't get disabled with a 2-hour countdown, and no legitimate IT team asks you to type your password into a link like this. The domain is also a lookalike.",
+							"explanation": "A real service can have a deadline. Here the lookalike domain and request to re-enter a password make the message suspicious; the countdown adds pressure. Check the known school portal independently.",
 							"bkt": {
 								"p_g": 0.2,
 								"p_s": 0.1,
@@ -127,7 +127,7 @@
 							"tell": "The display name says Registrar's Office, but the actual address is a free gmail.com account.",
 							"correct_feedback": "Exactly — a real office never emails from a personal gmail account.",
 							"incorrect_feedback": "Look past the display name — check the actual email address after the @.",
-							"explanation": "A legitimate registrar's office uses the official school domain, not a personal gmail address. Asking you to reply with your password by email is also a hard red flag.",
+							"explanation": "The public mailbox does not establish the claimed registrar role. The password-by-reply request is unsafe regardless of the address. Verify through the school's known contact.",
 							"bkt": {
 								"p_g": 0.2,
 								"p_s": 0.1,
@@ -525,7 +525,7 @@
 								"There is no red flag"
 							],
 							"answer_index": 1.0,
-							"explanation": "A real school IT office uses the school's own domain, not a free public email service like gmail.com.",
+							"explanation": "gmail.com does not match this exercise's known school domain, westfield.edu. It needs independent verification; a public mailbox alone does not prove fraud or establish an official role.",
 							"bkt": {
 								"p_g": 0.2,
 								"p_s": 0.1,
@@ -672,7 +672,7 @@
 								"The lack of a title after the name"
 							],
 							"answer_index": 0.0,
-							"explanation": "This sender line actually matches the legitimate school domain with no lookalike tricks — it's a safe example.",
+							"explanation": "There is no domain mismatch in this sender line. That answers this address check; it does not prove that every request from the address is safe or authorized.",
 							"bkt": {
 								"p_g": 0.2,
 								"p_s": 0.1,
@@ -714,7 +714,7 @@
 								"The lack of a phone number"
 							],
 							"answer_index": 0.0,
-							"explanation": "This address matches the legitimate school domain exactly, with no lookalike substitution.",
+							"explanation": "This address matches the known school domain with no lookalike substitution. Still assess the request and verify unusual actions independently; an address match alone is not proof of authorization.",
 							"bkt": {
 								"p_g": 0.2,
 								"p_s": 0.1,
@@ -1421,7 +1421,7 @@
 								"Type the real school address yourself or ask IT through a known channel"
 							],
 							"answer_index": 2.0,
-							"click_debrief": "That click would hand a lookalike site your password.",
+							"click_debrief": "Entering the password on the lookalike page can expose it. A click alone does not prove password theft. If you entered it, change it through the real service and contact trusted school IT.",
 							"ignore_debrief": "Ignoring avoids the trap, but verifying through official channels is better.",
 							"debrief_for_option": {"0": "click_debrief", "1": "ignore_debrief"},
 							"bkt": {
@@ -1490,7 +1490,7 @@
 								"Report it and, if concerned, contact the credit union directly using the number on your card"
 							],
 							"answer_index": 2.0,
-							"click_debrief": "Entering your PIN on that page would give an attacker direct access to your account.",
+							"click_debrief": "Entering your PIN on an unverified page exposes a secret and puts your account at risk. Contact the real provider through its known app or support channel immediately.",
 							"ignore_debrief": "Warning friends is good, but reporting through proper channels helps stop the campaign.",
 							"debrief_for_option": {"0": "click_debrief", "1": "ignore_debrief"},
 							"bkt": {
@@ -1605,7 +1605,7 @@
 								"Report it and call the clinic directly using the number on your student ID to check for any real hold"
 							],
 							"answer_index": 2.0,
-							"click_debrief": "Uploading your ID and password there gives an attacker both your identity documents and account access.",
+							"click_debrief": "Uploading your ID and password exposes identity documents and credentials. Stop, secure the account through the real service and report what you shared to trusted support.",
 							"ignore_debrief": "If there's ever doubt about a real hold, a direct phone call confirms it safely — ignoring alone doesn't resolve that.",
 							"debrief_for_option": {"0": "click_debrief", "1": "ignore_debrief"},
 							"bkt": {
@@ -1628,7 +1628,7 @@
 								"Report it and confirm any real scholarship award through the school's official financial aid office"
 							],
 							"answer_index": 2.0,
-							"click_debrief": "Sending your bank account number to an unverified domain risks direct financial theft.",
+							"click_debrief": "Sending account details to an unverified recipient exposes financial information that could be misused. It does not prove money was stolen. Contact your bank through its known channel and report exactly what you shared.",
 							"ignore_debrief": "If a real scholarship is involved, the financial aid office can confirm it — silently doing nothing leaves that unresolved.",
 							"debrief_for_option": {"0": "click_debrief", "1": "ignore_debrief"},
 							"bkt": {
