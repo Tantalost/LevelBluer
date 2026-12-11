@@ -11,7 +11,9 @@ Generated with the built-in image-generation tool on 30 October 2026; integrated
 | [library_research_corner_v1.png](library_research_corner_v1.png) | `story_bg_library_research_corner` | Available environment for a future approved library scene | [Cloudinary](https://res.cloudinary.com/nfd5bhkz/image/upload/v1793411024/levelblue_mod2_art_20261031_library_research_corner_v1.png) |
 | [faculty_consultation_room_v1.png](faculty_consultation_room_v1.png) | `story_bg_faculty_consultation` | Available environment for a future approved consultation scene | [Cloudinary](https://res.cloudinary.com/nfd5bhkz/image/upload/v1793411033/levelblue_mod2_art_20261031_faculty_consultation_room_v1.png) |
 
-The original `amani_poses_v1.png` remains the character sprite sheet. `event_room_day_v1.png` is the superseded room reference and is not the production room URL. Module 1's hallway artwork is unchanged. These new environments do not by themselves change the approved script locations or implement Chapters 2–5.
+The original `amani_poses_v1.png` was superseded on 8 December 2026 by `amani_poses_emotional_v2.png`: six more expressive portraits in the existing 3-by-2 layout (conversational, wry amusement, worried disbelief, startled fear, investigation and determination). The existing `story_amani_poses` asset ID now uses [the new Cloudinary image](https://res.cloudinary.com/nfd5bhkz/image/upload/v1796715374/amani_poses_emotional_v2.png). Godot downloaded and decoded the 1536×1024 sheet, confirmed pixel equality with the generated original and preserved alpha, and rendered it in the intro at 1280×720 and 720×360. Dialogue, pose indices and progress are unchanged. The built-in generation prompt and verification artifacts remain local under `frontend/.godot/`; PNG working copies remain ignored here. Physical-device acceptance is still pending.
+
+`event_room_day_v1.png` is the superseded room reference and is not the production room URL. Module 1's hallway artwork is unchanged. These new environments do not by themselves change the approved script locations or implement Chapters 2–5.
 
 ## Final prompt set
 

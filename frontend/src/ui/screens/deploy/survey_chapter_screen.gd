@@ -580,7 +580,17 @@ func _render() -> void:
 		var hint: Button = _button("Hint", _hint)
 		hint.autowrap_mode = TextServer.AUTOWRAP_OFF
 		progress_row.add_child(hint)
+		if Chapter.get("SIDE_PHONE") == true:
+			var steps: HBoxContainer = HBoxContainer.new()
+			steps.name = "DeliverySteps"
+			_journal_body.add_child(steps)
+			for task: String in Chapter.TASKS:
+				var label: Label = UI.label(str(Chapter.TASKS[task].title).get_slice(" / ",0) + " " + {"reveal":"Inspect","expand":"Expand","verify":"Compare"}.get(task,task),20)
+				label.size_flags_horizontal = SIZE_EXPAND_FILL
+				label.set_meta("delivery_step",str(Chapter.TASKS[task].field))
+				steps.add_child(label)
 		_phone.configure_chapter(phase, state)
+		_update_delivery_steps()
 		_update_live_star()
 		_set_line(str(Chapter.TASKS[phase].line), str(Chapter.TASKS[phase].get("voice", "")))
 	elif phase == "seal":
@@ -1056,8 +1066,19 @@ func _evidence_changed(snapshot: Dictionary) -> void:
 	var summary: Label = _journal_body.find_child("EvidenceSummary", true, false) as Label
 	if summary != null: summary.text = _evidence_summary()
 	_update_live_star()
+	_update_delivery_steps()
 	_save()
 	_update_advance()
+
+func _update_delivery_steps() -> void:
+	if Chapter.get("SIDE_PHONE") != true: return
+	for node: Node in _journal_body.find_children("*","Label",true,false):
+		if not node.has_meta("delivery_step"): continue
+		var complete: bool = not (state.get(str(node.get_meta("delivery_step")),[]) as Array).is_empty()
+		(node as Label).add_theme_color_override("font_color",Color("33D17A") if complete else Color("8FF0E6"))
+		var base: String = (node as Label).text.trim_prefix("✓ ")
+		(node as Label).text = ("✓ " if complete else "") + base
+		(node as Label).accessibility_name = base + (", completed" if complete else ", not completed")
 
 func _thought(text: String) -> void:
 	if not _can_act(): return
@@ -1367,6 +1388,9 @@ func _load_art() -> void:
 	if _is_chat_beat(): present = [_protagonist()]
 	# John is already seated in the night artwork; never overlay a second John.
 	_cast_stage.visible = approach == null and scene_art == null and not _is_caption_sentence() and location not in ["john_desk_night", "john_bed_night", "intro_morning"] and phase in ["day", "seal", "sleep"]
+	if Chapter.get("SIDE_PHONE") == true and Chapter.TASKS.has(phase):
+		_cast_stage.show()
+		_poses[_protagonist()] = 4
 	if _first_person_phone(): _cast_stage.hide()
 	_bg.modulate = Color(0.45,0.45,0.5) if _first_person_phone() else Color.WHITE
 	if _first_person_phone() and location in ["john_desk_night","john_bed_night"] and _bg.texture != null:
@@ -1595,6 +1619,20 @@ func _layout() -> void:
 		_journal.position = Vector2(w * 0.02, top)
 		_journal.size = Vector2(w * 0.96, task_height)
 		_dialogue.hide()
+	if Chapter.get("SIDE_PHONE") == true and has_phone:
+		# A readable upright close-up: short landscape screens crop the lower
+		# handset rather than shrinking its touch controls into a miniature phone.
+		var delivery_width: float = minf(w * .48,maxf(300 / physical,minf(380 / physical,(h - top) * .60)))
+		_phone.position = Vector2(w * .52 + (w * .48 - delivery_width) * .5,top)
+		_phone.size = Vector2(delivery_width,h - top)
+		_phone._metrics()
+		if investigation:
+			_journal.position = Vector2(0,top)
+			_journal.size = Vector2(w * .49,112 / physical)
+			var lead_height: float = maxf(80 / physical,h - top - 122 / physical)
+			var lead_width: float = minf(w * .48,lead_height * 1.1)
+			_cast[_protagonist()].position = Vector2(w * .245 - lead_width * .5,h - lead_height)
+			_cast[_protagonist()].size = Vector2(lead_width,lead_height)
 	if phase in ["seal", "done"]:
 		_journal.position = Vector2(w * 0.12,top)
 		_journal.size = Vector2(w * 0.76,h - top - (dialogue_height + 16 if phase == "seal" else 6))
@@ -1624,6 +1662,8 @@ func _layout() -> void:
 			(node as Label).add_theme_font_size_override("font_size", ceili((18.0 if node.has_meta("task_title") else 14.0) / physical))
 		if node.has_meta("compact_instruction"):
 			(node as Label).visible = h * physical >= 500
+		if node.has_meta("delivery_step"):
+			(node as Label).add_theme_font_size_override("font_size",ceili(14 / physical))
 	_line.add_theme_font_size_override("normal_font_size", maxi(32,int((24.0 if has_phone else 28.0) / physical)))
 	if _first_person_phone(): _line.add_theme_font_size_override("normal_font_size",ceili(20 / physical))
 	_speaker.add_theme_font_size_override("font_size", maxi(24,int(18 / physical)))

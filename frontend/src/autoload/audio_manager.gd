@@ -254,6 +254,7 @@ func _on_dashboard_mode(mode: StringName) -> void:
 
 func _select_music() -> void:
 	if _screen_id in [&"lessons", &"lesson_player"]: _load_learning_tracks()
+	if _screen_id == &"codex": _load_learning_tracks(true)
 	if _screen_id in [&"module_intro", &"survey_chapter", &"confrontation"]:
 		_load_learning_tracks(true)
 		# Reuse the hosted rhythmic instrumental for a hurried school arrival.
@@ -276,7 +277,8 @@ func _select_music() -> void:
 		&"lessons", &"lesson_player":
 			var simulation: bool = _screen_id == &"lesson_player" and _lesson_simulation_owner != null and is_instance_valid(_lesson_simulation_owner.get_ref())
 			play_bgm(_tracks.get("lesson_simulation" if simulation else "lesson_focus", _tracks.get("hearing_decision" if simulation else "study")), 1.5)
-		&"school_content", &"pretest", &"codex", &"module_intro", &"survey_chapter": play_bgm(_tracks.get("study"))
+		&"codex": play_bgm(_tracks.get("story_mystery", _tracks.get("hearing_decision")), 1.5)
+		&"school_content", &"pretest", &"module_intro", &"survey_chapter": play_bgm(_tracks.get("study"))
 		&"confrontation": play_bgm(_tracks.get("hearing_debate" if _hearing_debate else "hearing_decision" if _hearing_decision else "pvp"))
 		&"login", &"password_change": play_bgm(hub_track)
 		_: play_bgm(_tracks.get("pvp" if _dashboard_mode == &"PVP" else "hub"))
@@ -335,7 +337,7 @@ func _learning_track_ready(result: int, status: int, _headers: PackedStringArray
 	if clip is AudioStreamMP3:
 		clip.loop = true
 		_tracks[key] = clip
-		if _screen_id in [&"lessons", &"lesson_player", &"module_intro", &"survey_chapter", &"confrontation"]: _select_music()
+		if _screen_id in [&"lessons", &"lesson_player", &"codex", &"module_intro", &"survey_chapter", &"confrontation"]: _select_music()
 
 func set_hearing_decision(source: Control, active: bool, debating: bool = false) -> void:
 	if not is_instance_valid(source) or not source.is_visible_in_tree(): return
@@ -369,7 +371,7 @@ func play_bgm(stream: AudioStream, crossfade_time: float = 0.65) -> void:
 	_bgm_tween.finished.connect(func() -> void: _bgm_tween = null)
 	_bgm_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	for deck: AudioStreamPlayer in _decks:
-		var gain: float = 0.38 if stream != null and (stream == _tracks.get("lesson_focus") or stream == _tracks.get("lesson_simulation")) else 0.50 if _screen_id in [&"module_intro", &"survey_chapter", &"confrontation"] else MUSIC_GAIN
+		var gain: float = 0.38 if stream != null and (stream == _tracks.get("lesson_focus") or stream == _tracks.get("lesson_simulation")) else 0.50 if _screen_id in [&"codex", &"module_intro", &"survey_chapter", &"confrontation"] else MUSIC_GAIN
 		_bgm_tween.tween_property(deck, "volume_linear", gain if deck == target else 0.0, duration)
 		if deck != target:
 			_bgm_tween.tween_callback(deck.stop).set_delay(duration)

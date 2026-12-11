@@ -501,7 +501,7 @@ func _school_story_catalog() -> Array[Dictionary]:
 	catalog.append(_catalog_entry("story_bg_mod3_rain_courtyard_v1", "Module 3 / Rainy courtyard", "image", "%s/v1793518538/levelblue_mod3_bg_rain_courtyard_v1_20261101.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod3_quiet_study_room_v1", "Module 3 / Quiet study room", "image", "%s/v1793518541/levelblue_mod3_bg_quiet_study_room_v1_20261101.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_dan_poses", "School cast / Dan expression sheet", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795921642/levelblue/dan/dan_poses_v2_20261129.png"))
-	catalog.append(_catalog_entry("story_amani_poses", "Module 2 / Amani expression sheet", "image", "%s/v1793339789/levelblue_mod2_amani_poses_v1.png" % CLOUD_ROOT))
+	catalog.append(_catalog_entry("story_amani_poses", "Module 2 / Amani expressive portraits", "image", "%s/v1796715374/amani_poses_emotional_v2.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_event_room_day", "Module 2 / Club event preparation room", "image", "%s/v1793410992/levelblue_mod2_art_20261031_event_workroom_day_v2.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("module2_mystery_title_v1", "Module 2 / The Message That Knew", "image", "%s/v1793410815/levelblue_mod2_art_20261031_mystery_title_v1.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_club_corridor_afternoon", "Module 2 / Club corridor", "image", "%s/v1793411000/levelblue_mod2_art_20261031_club_corridor_afternoon_v1.png" % CLOUD_ROOT))
@@ -559,6 +559,10 @@ func _ui_catalog() -> Array[Dictionary]:
 		_catalog_entry("opening_john_got_you_v1", "Opening / john got you", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1792317115/john_got_you_v1.png"),
 		_catalog_entry("opening_john_reaching_phone_v1", "Opening / john reaching phone", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1792317115/john_reaching_phone_v1.png"),
 		_catalog_entry("module1_masked_laughter_v1", "Module 1 / masked laughter ending", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1794718793/levelblue/story/module1/chapter5/masked_laughter_v1.png"),
+		_catalog_entry("masked_cap_speaker_v1", "Masked meeting / cap figure", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/f_webp,q_85,w_1280/v1796059707/levelblue/story/module1/chapter5/masked_cap_speaker_v1.png"),
+		_catalog_entry("masked_analytical_speaker_v1", "Masked voice I / analytical", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/f_webp,q_85,w_1280/v1796059720/levelblue/story/module1/chapter5/masked_analytical_speaker_v1.png"),
+		_catalog_entry("masked_mocking_speaker_v1", "Masked voice II / dryly mocking", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/f_webp,q_85,w_1280/v1796059732/levelblue/story/module1/chapter5/masked_mocking_speaker_v1.png"),
+		_catalog_entry("masked_competitive_speaker_v1", "Masked voice III / competitive", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/f_webp,q_85,w_1280/v1796059743/levelblue/story/module1/chapter5/masked_competitive_speaker_v1.png"),
 		_catalog_entry("opening_collector_meeting_v2", "Opening / four lights meeting", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1792338328/collector_meeting_v2.png"),
 		_catalog_entry("opening_john_room_wake_v1", "Opening / john room wake", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1792317115/john_room_wake_v1.png"),
 		_catalog_entry("opening_john_claim_prize_v1", "Opening / john claim prize", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1792317115/john_claim_prize_v1.png"),

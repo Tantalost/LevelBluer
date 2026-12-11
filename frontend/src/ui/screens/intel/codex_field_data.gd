@@ -1,5 +1,5 @@
 extends RefCounted
-## Editorial field notes plus live combat rules. No duplicate damage tables.
+## Story-discovery projection and ungraded social-engineering reference content.
 const Survey: GDScript = preload("res://src/gameplay/decision/survey_chapter.gd")
 const Advisor: GDScript = preload("res://src/gameplay/decision/advisor_chapter.gd")
 const Payout: GDScript = preload("res://src/gameplay/decision/payout_chapter.gd")
@@ -374,75 +374,74 @@ static func character(id: String, snapshot: Dictionary) -> Dictionary:
 		if observation.discovered and id in observation.people: data.interactions.append(observation)
 	return data
 
-const NOTES := {
-	"base": ["Precision defender", "Direct fire rewards careful placement against durable targets. Pair it with crowd control to keep enemies in range.", "Network defense", "Basic Node is a fictional defender inspired by network protection. A real firewall controls traffic using security rules; it does not shoot malware or guarantee protection against every attack.", "NIST / Firewall", "https://csrc.nist.gov/glossary/term/firewall"],
-	"scanner": ["Rapid-fire defender", "A fast-firing specialist with a damage advantage against swarm threats. Heavy targets resist its damage.", "Vulnerability scanning", "Security scanning helps identify systems and potential weaknesses. Finding a problem is different from fixing it. The Scanner's rapid-fire attack is a game mechanic, not how real scanning removes threats.", "NIST / Vulnerability scanning", "https://csrc.nist.gov/glossary/term/vulnerability_scanning"],
-	"sandbox": ["Control specialist", "Deals no direct damage. Its field buys firing time for nearby defenders, with the strongest slowdown against stealth threats.", "Sandboxing", "A sandbox runs software in a controlled environment with limited permissions and access to resources. The tower's slowing field represents containment; real software is not physically slowed like an enemy on a path.", "NIST / Sandbox", "https://csrc.nist.gov/glossary/term/Sandbox"],
-	"basic": ["Stealth intruder", "A steady-moving intruder. Direct damage has no special type modifier against it, but Sandbox applies its strongest slow.", "Unauthorized access", "This enemy represents an intruder, not everyone who uses the word hacker. Protect accounts with unique passwords and multifactor authentication, and report suspicious messages instead of following their instructions.", "CISA / Staying safe online", "https://www.cisa.gov/sites/default/files/2024-09/Secure-Our-World-4-Easy-Ways-Stay-Safe-Online-Tip-Sheet.pdf"],
-	"fast": ["Swarm runner", "Low health and high speed make this threat dangerous in groups. Scanner has a damage advantage; Basic Node is less effective.", "Phishing", "Phishing messages impersonate a trusted source to obtain information or make you open harmful links or files. Pause when a message pressures you to act. Report it using a trusted channel instead of engaging with the sender.", "CISA / Recognize and report phishing", "https://www.cisa.gov/sites/default/files/2024-09/Secure-Our-World-4-Easy-Ways-Stay-Safe-Online-Tip-Sheet.pdf"],
-	"heavy": ["Heavy intruder", "A slow, durable threat. Focus Basic Node fire on it; Scanner's damage is reduced against this profile.", "Ransomware", "Ransomware can deny access to systems or data, and attackers may also steal information for extortion. Backups and incident planning help organizations recover. Report a suspected incident to your IT team promptly.", "CISA / StopRansomware guide", "https://www.cisa.gov/resources-tools/resources/stopransomware-guide"],
-	"boss": ["Heavy / boss variant", "The heavy profile with a much larger health pool. It shares the same matchups as the regular heavy intruder.", "Ransomware incidents", "The boss is a game variant, not a separate real-world malware category. Ransomware incidents can disrupt whole organizations. Recovery requires coordinated response; a single tool is not a complete defense.", "CISA / StopRansomware guide", "https://www.cisa.gov/resources-tools/resources/stopransomware-guide"]
+## Highlights explain how to read a finding; they never infer a culprit or score it.
+static func inspection_cues(copy: String) -> Array[Array]:
+	var authored: Array[Array] = [
+		["knows the client personally", "Knowing someone is the speaker's claim here. It does not independently verify the client's identity or the offer."],
+		["ten-minute deadline", "A short deadline can pressure someone to act before checking. Compare it with the requested action and an independently verified source."],
+		["password", "Check where the request leads and what it asks you to disclose. An account password should not be sent to a person or an unverified page."],
+		["one-time code", "Read what the code authorizes. Possessing a code does not make a caller or message trustworthy."],
+		["independent", "An independent check uses a source you reached yourself, not one supplied by the suspicious requester."],
+		["unverified", "The claim is recorded, but that is different from confirming it. Keep the source and any uncertainty together."],
+		["domain", "Compare the exact domain with a known official address. A display name or familiar-looking spelling is not enough."],
+		["contact number", "Ask why this information is needed, who is collecting it and whether that purpose has been verified."],
+		["installation", "Check the file type, source and requested permissions before allowing an installation."],
+		["survey job", "A job offer establishes what was proposed. It does not, by itself, establish the sender's identity or payment terms."],
+		["offers help", "Offering help is observable behavior. It is not proof that the person is trustworthy or responsible for other events."],
+		["client's name", "An unanswered identity question remains unresolved. Do not replace missing evidence with an assumption."],
+		["side gig", "This records John's motivation. Wanting extra income does not explain who sent the later messages."]
+	]
+	var matches: Array[Array] = []
+	for cue: Array in authored:
+		var position: int = copy.to_lower().find(str(cue[0]))
+		if position >= 0:
+			matches.append([copy.substr(position, str(cue[0]).length()), str(cue[1])])
+		if matches.size() == 2: break
+	return matches
+
+## Practical reference entries. Reading and exploring cues never awards BKT credit.
+const GUIDE: Dictionary = {
+	"phishing": {
+		"title":"Phishing", "channel":"01 / Email", "summary":"A trusted-looking email asks you to do something risky.",
+		"example":"School Account Desk: Your mailbox closes tonight. Confirm your password at school-support.example/verify.",
+		"cues":[["School Account Desk", "A display name is a claim about identity. Inspect the full address and verify through the school's known contact."], ["closes tonight", "Urgency discourages checking. A deadline alone is not proof of fraud; verify the request independently."], ["Confirm your password", "Do not submit a password through an unsolicited email link. Open the service through your saved app or known address."]],
+		"verify":"Open the school's known portal yourself. If the request still seems unclear, contact support using a saved school directory—not the email's link or reply address.",
+		"respond":"Report the suspicious email through the school's trusted channel. If you entered a password, change it through the real service and contact support promptly.",
+		"remember":"A familiar name, logo or padlock does not prove who sent the request."
+	},
+	"smishing": {
+		"title":"Smishing", "channel":"02 / Text message", "summary":"A text message turns an everyday task into a trap.",
+		"example":"Delivery notice: Pay a small redelivery fee now. Open parcel-update.example/pay and enter the wallet code we just sent.",
+		"cues":[["redelivery fee", "Check whether you actually have an order and whether its official status mentions a fee. A plausible delivery story is not independent confirmation."], ["parcel-update.example", "A link in a message is not the courier's verified destination. Use your saved order or courier app to check."], ["enter the wallet code", "A one-time code may authorize a login or payment. Do not give it to a person or unverified page."]],
+		"verify":"Check the order in the retailer or courier app you already use. Read what any one-time-code message says it authorizes; do not rely on the text sender's explanation.",
+		"respond":"Do not pay or share a code through the text. Report or block the message. If a code was shared, contact the wallet provider using its official app and secure the account.",
+		"remember":"Signal loss or a short link alone does not prove an account takeover. Verify the actual activity."
+	},
+	"vishing": {
+		"title":"Vishing", "channel":"03 / Phone call", "summary":"A caller borrows authority to rush your decision.",
+		"example":"This is wallet security. Stay on the line. Read out your one-time code so I can cancel the suspicious transfer.",
+		"cues":[["wallet security", "A caller can claim an official role. Caller ID and a confident voice are not identity checks."], ["Stay on the line", "Keeping you in the conversation can prevent an independent check. You can end the call and contact the service yourself."], ["Read out your one-time code", "The code may approve the very action the caller claims to stop. Never disclose it to the caller."]],
+		"verify":"End the call. Open the wallet app or use an official number obtained independently. Check the account's actual alerts and transaction history.",
+		"respond":"Do not share codes or install remote-access software at the caller's request. Report the call to the provider. If an action was authorized, ask its support team for immediate help.",
+		"remember":"Verify through a separate trusted channel, even if the caller knows personal details."
+	},
+	"pretexting": {
+		"title":"Pretexting", "channel":"04 / False role or story", "summary":"An invented situation makes an unusual request sound necessary.",
+		"example":"I am the substitute school coordinator. Send the class contact list to my personal account before the meeting. No need to check with the office.",
+		"cues":[["substitute school coordinator", "A role is asserted, not established. Verify the person's assignment through the known school office."], ["class contact list", "Consider whether this person needs the information and whether the requested channel is approved."], ["No need to check", "Discouraging verification is a warning sign. The sender should not control how you confirm their identity."]],
+		"verify":"Use the school's saved directory to confirm the coordinator, the purpose of the request and the approved channel. Share only information that is necessary and authorized.",
+		"respond":"Pause the transfer until verified. Preserve the request and report suspected impersonation through the school's established contact.",
+		"remember":"Pretexting can happen through email, text, a call or in person. It describes the false story, not a single channel."
+	},
+	"baiting": {
+		"title":"Baiting", "channel":"05 / Tempting offer", "summary":"A useful-looking reward or file hides an unsafe next step.",
+		"example":"Free event poster pack! Open the attached installer and disable protection if the download is blocked.",
+		"cues":[["Free event poster pack", "A relevant offer can lower your guard. Confirm who supplied it and whether you expected the file."], ["attached installer", "A poster pack unexpectedly asking to install software deserves checking. Inspect the actual file type and use a trusted source."], ["disable protection", "An instruction to turn off safeguards increases risk. Do not bypass a warning just because the sender says the file is safe."]],
+		"verify":"Ask the event organizer through an established contact for the approved files. Check the file type and source before opening it. A familiar filename is not proof of safety.",
+		"respond":"Avoid the installer and keep protection enabled. Report the offer. If you ran it, stop interacting with it and contact the school's IT support for recovery guidance.",
+		"remember":"These tactics can overlap: an emailed bait offer can also be phishing. Focus on the requested action."
+	}
 }
-
-static func ids(tab: StringName) -> Array[String]:
-	var available := ContentDB.get_all_tower_ids() if tab == &"units" else ContentDB.get_all_enemy_ids()
-	var preferred := ["base", "scanner", "sandbox"] if tab == &"units" else ["basic", "fast", "heavy", "boss"]
-	var ordered: Array[String] = []
-	for id in preferred:
-		if id in available:
-			ordered.append(id)
-	for id in available:
-		if id not in ordered:
-			ordered.append(id)
-	return ordered
-
-static func display_name(tab: StringName, id: String) -> String:
-	if tab == &"units":
-		return str(ContentDB.get_tower(id).get("name", id.capitalize()))
-	return str({"basic": "Hacker", "fast": "Phisherman", "heavy": "Ransomware", "boss": "Ransomware Prime"}.get(id, id.capitalize()))
-
-static func profile(id: String) -> String:
-	return EnemyBase.profile_for_character(EnemyBase.character_for_wave(id))
-
-static func entry(tab: StringName, id: String) -> Dictionary:
-	var notes: Array = NOTES.get(id, ["Field entry", "Inspect the authored stats and matchup rules below.", "Field notes pending", "No real-world notes have been authored for this entry yet.", "", ""])
-	var stats: Dictionary = ContentDB.get_tower(id) if tab == &"units" else ContentDB.get_enemy(id)
-	return {"name": display_name(tab, id), "type": str(stats.get("role", "DEFENDER")) if tab == &"units" else profile(id).to_upper(), "subtitle": notes[0], "tactics": notes[1], "real_title": notes[2], "real_body": notes[3], "source": notes[4], "url": notes[5], "stats": stats}
-
-static func matchup(tower_id: String, enemy_id: String) -> Dictionary:
-	# No tree membership, assets, initialization or gameplay side effects.
-	var probe := EnemyBase.new()
-	probe.threat_profile = profile(enemy_id)
-	var result: Dictionary
-	if tower_id == "sandbox":
-		var factor := probe.sandbox_slow_factor()
-		result = {"value": factor, "kind": "slow", "tier": str(EnemyBase.matchup_tier(factor, 0.4, 0.8)), "effect": "%d%% slow" % roundi((1.0 - factor) * 100.0)}
-	else:
-		var multiplier := probe.damage_multiplier_vs(tower_id)
-		result = {"value": multiplier, "kind": "damage", "tier": str(EnemyBase.matchup_tier(multiplier, 1.5, 0.5)), "effect": "%.1fx damage" % multiplier}
-	probe.free()
-	return result
-
-static func matchups(tab: StringName, id: String) -> Array[Dictionary]:
-	var rows: Array[Dictionary] = []
-	if tab == &"units":
-		var seen: Array[String] = []
-		for enemy_id in ids(&"enemies"):
-			var type := profile(enemy_id)
-			if type in seen:
-				continue
-			seen.append(type)
-			var row := matchup(id, enemy_id)
-			row["name"] = type.capitalize()
-			row["id"] = enemy_id
-			rows.append(row)
-	else:
-		for tower_id in ids(&"units"):
-			var row := matchup(tower_id, id)
-			row["name"] = display_name(&"units", tower_id)
-			row["id"] = tower_id
-			rows.append(row)
-	return rows
 
 static func chapter_label(number: int) -> String:
 	var chapter: GDScript = chapter_definition(number)

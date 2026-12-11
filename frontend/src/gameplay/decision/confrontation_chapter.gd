@@ -79,6 +79,8 @@ const ENDING: Array[Dictionary] = [
 	{"speaker": "MASKED VOICE III", "text": "Then let's see which of you lasts longer.", "voice": "v1794718747/levelblue/voiceovers/module1/chapter5/M01_CH05_END_09_Masked3.mp3", "duration": 4.676}
 ]
 const ENDING_LAUGH: String = "v1793978786/VillainLaugh_group.wav"
+## The cap-wearing figure has already left. Only the three remaining voices speak.
+const ENDING_ART: Dictionary = {"MASKED VOICE I":"masked_analytical_speaker_v1", "MASKED VOICE II":"masked_mocking_speaker_v1", "MASKED VOICE III":"masked_competitive_speaker_v1"}
 ## Caption page starts measured against the supplied recordings.
 const VOICE_TIMINGS: Dictionary = {
 	"M01_CH05_01_Eric.mp3": [0.0, 2.48],

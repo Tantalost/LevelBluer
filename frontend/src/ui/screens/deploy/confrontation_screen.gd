@@ -1436,19 +1436,28 @@ func _cutaway() -> void:
 		_cue_voice("ending:laughter",str(Case.get("ENDING_LAUGH")))
 	elif step <= lines.size():
 		var line: Dictionary = lines[step-1]
+		var portraits: Variant = Case.get("ENDING_ART")
+		var shot_id: String = str(portraits.get(str(line.speaker),"")) if portraits is Dictionary else ""
+		if not shot_id.is_empty():
+			_cinematic_art = W.art(shot_id,32*_u)
+			_cinematic_art.name = "MaskedSpeakerShot"
+			_cinematic_art.set_meta("asset_id",shot_id)
+			_cinematic_art.size_flags_vertical = SIZE_EXPAND_FILL
+			_cinematic_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			column.add_child(_cinematic_art)
 		var center: CenterContainer = CenterContainer.new()
-		center.size_flags_vertical = SIZE_EXPAND_FILL
+		center.size_flags_vertical = SIZE_EXPAND_FILL if shot_id.is_empty() else SIZE_SHRINK_CENTER
 		column.add_child(center)
 		var margin: MarginContainer = MarginContainer.new()
 		margin.size_flags_horizontal = SIZE_EXPAND_FILL
 		center.add_child(margin)
-		var words: VBoxContainer = UI.column(margin,ceili(20*_u))
+		var words: VBoxContainer = UI.column(margin,ceili((20 if shot_id.is_empty() else 6)*_u))
 		var tint: Color = [W.CYAN,W.ORANGE,W.CREAM][(step-1)%3]
 		var speaker: Label = W.copy(str(line.speaker),_u,tint,17)
 		speaker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		words.add_child(speaker)
-		_ending_caption = W.copy(str(line.text),_u,W.CREAM,27)
-		_ending_caption.custom_minimum_size.x = maxf(240*_u,size.x*.72)
+		_ending_caption = W.copy(str(line.text),_u,W.CREAM,27 if shot_id.is_empty() else 21)
+		_ending_caption.custom_minimum_size.x = maxf(240*_u,size.x*(.72 if shot_id.is_empty() else .90))
 		_ending_caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		words.add_child(_ending_caption)
 		_cue_voice("ending:%d" % step,str(line.voice))
@@ -1539,16 +1548,25 @@ func _results() -> void:
 		scroll.add_child(summary)
 		for objective: String in Case.STAR_IDS:
 			var row: HBoxContainer = HBoxContainer.new()
+			row.name = "ResultObjective_" + objective
+			row.custom_minimum_size.y = 48 * _u
+			row.add_theme_constant_override("separation", ceili(12 * _u))
 			scroll.add_child(row)
 			var star: UI.ObjectiveStar = UI.ObjectiveStar.new()
 			star.earned = objective in PlayerManager.story_stars(Case.ID)
 			star.custom_minimum_size = Vector2(32, 32) * _u
+			star.size_flags_vertical = SIZE_SHRINK_CENTER
 			row.add_child(star)
-			row.add_child(W.copy(str(Case.STAR_GOALS[objective]).get_slice(" / ", 0), _u))
+			var objective_label: Label = W.copy(str(Case.STAR_GOALS[objective]).get_slice(" / ", 0), _u)
+			objective_label.name = "ObjectiveLabel"
+			objective_label.size_flags_horizontal = SIZE_EXPAND_FILL
+			objective_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			row.add_child(objective_label)
 	else:
 		scroll.add_child(W.copy("Replay / original rewards retained" if _replay else "100 completion + %d clean-work bonus" % maxi(0,int(state.reward)-100),_u))
 	scroll.add_child(W.copy("%s clear / Final exhibit saved" % Perks.status(state.perk_run,state.hint_used).capitalize(),_u,W.CYAN))
 	var actions: HBoxContainer = HBoxContainer.new()
+	actions.name = "ResultActions"
 	actions.add_theme_constant_override("separation",ceili(10*_u))
 	column.add_child(actions)
 	var chapters: Button = W.button("CHAPTER SELECT",_leave,_u,true)

@@ -358,6 +358,12 @@ func _run() -> void:
 	root.size = Vector2i(844,390)
 	verify_command_states()
 	var assets: Node = root.get_node("AssetManager")
+	if "--sync-masked-assets" in OS.get_cmdline_user_args():
+		for entry: Dictionary in assets._ui_catalog():
+			if str(entry.asset_id).begins_with("masked_") and str(entry.asset_id).ends_with("_speaker_v1"):
+				check((await assets._sync_entry(entry)) not in ["missing","deferred","failed"],"Hosted masked portrait downloads: "+str(entry.asset_id))
+				assets._textures.erase(str(entry.asset_id))
+				check(assets.get_texture(str(entry.asset_id)) != null,"Hosted masked portrait decodes in Godot: "+str(entry.asset_id))
 	var hearing_ids: PackedStringArray = ["hearing_debate_v1","hearing_mystery_v1","john_counter_lettered_v1"]
 	if "--sync-hearing-assets" in OS.get_cmdline_user_args():
 		for entry: Dictionary in assets._gameplay_catalog():
@@ -851,6 +857,18 @@ func _run() -> void:
 	screen._process(3.1)
 	check(screen.state.ending_step == 1,"Lights continue into masked dialogue")
 	for line: int in Case.ENDING.size():
+		check(screen._cinematic_art.get_meta("asset_id","") == Case.ENDING_ART[Case.ENDING[line].speaker],"Masked shot matches the speaking personality")
+		check(screen._cinematic_art.texture != null,"Masked speaker's hosted shot is visible")
+		check(screen._cinematic_art.get_meta("asset_id","") != "masked_cap_speaker_v1","Departed figure never returns during the three-voice conversation")
+		if line < 3:
+			screen.set_process(false)
+			for dimensions: Vector2i in [Vector2i(1280,720),Vector2i(844,390),Vector2i(720,360)]:
+				root.size = dimensions
+				await settle()
+				check(root.get_visible_rect().encloses(screen._ending_caption.get_global_rect()),"Masked captions fit mobile screen")
+				check(root.get_visible_rect().encloses(screen.find_child("ContinueCutaway",true,false).get_global_rect()),"Masked Continue remains reachable")
+				await capture("masked_%d_%d" % [line+1,dimensions.x])
+			screen.set_process(true)
 		screen._process(float(Case.ENDING[line].duration)+1.0)
 	check(screen.state.ending_step == 10,"All nine masked lines precede sealing")
 	screen._process(3.1)
@@ -862,6 +880,18 @@ func _run() -> void:
 	check(player.perk_attempts.back().assist_status == "assisted","Attempt ledger records assisted status")
 	await settle()
 	await capture("results_844")
+	for dimensions: Vector2i in [Vector2i(1280,720),Vector2i(844,390),Vector2i(720,360)]:
+		root.size = dimensions
+		await settle()
+		for objective: String in Case.STAR_IDS:
+			var result_row: HBoxContainer = screen.find_child("ResultObjective_"+objective,true,false) as HBoxContainer
+			var objective_label: Label = result_row.get_node("ObjectiveLabel") as Label
+			check(objective_label.size.x > result_row.size.x * .8,"Result objective uses the available row width")
+			check(objective_label.get_line_count() <= 2,"Result objective wraps as words, not a vertical column of letters")
+			check(result_row.size.y <= 64 * screen._u,"Result objective remains a compact star row")
+		var result_actions: HBoxContainer = screen.find_child("ResultActions",true,false) as HBoxContainer
+		check(root.get_visible_rect().encloses(result_actions.get_global_rect()),"Result navigation stays visible below the scrolling summary")
+		await capture("results_fixed_%d" % dimensions.x)
 	screen._menu()
 	check(screen._result_audio.stream_paused,"Results menu pauses celebration music")
 	screen._close_overlay()

@@ -17,16 +17,16 @@ const BEATS: Array[Dictionary] = [
 ]
 # John's decision opens an investigation, not a resolution. Carry the same
 # mystery track through his final line, the time caption and the title reveal.
-const INTRO_MOODS: Array[Dictionary] = [{0:"sadness",3:"mystery"},{0:"suspense",2:"mystery"},{0:"suspense",2:"sadness",3:"mystery"},{0:"sadness",2:"mystery"},{0:"calm",2:"mystery",4:"calm"}]
+const INTRO_MOODS: Array[Dictionary] = [{0:"sadness",3:"mystery"},{0:"suspense",2:"mystery",3:"calm",4:"mystery"},{0:"suspense",2:"sadness",3:"mystery"},{0:"sadness",2:"mystery"},{0:"calm",2:"mystery",4:"calm"}]
 
 const AMANI_BEATS: Array[Dictionary] = [
-	{"visual":"sms", "line":"My name. My photo. But I didn't send those messages."},
-	{"visual":"sms", "line":"My phone had no signal. Everyone else was hearing from someone who looked like me."},
-	{"visual":"resolve", "line":"Before that, I was just waiting for a parcel."},
+	{"visual":"sms", "face":2, "line":"My name. My photo. But I didn't send those messages."},
+	{"visual":"sms", "face":3, "line":"My phone had no signal. Everyone else was hearing from someone who looked like me."},
+	{"visual":"resolve", "face":4, "line":"Before that, I was just waiting for a parcel."},
 	{"visual":"caption", "line":"Earlier that day…"},
 	{"visual":"caption", "line":"One delivery update."},
 	{"visual":"caption", "line":"One small fee."},
-	{"visual":"resolve", "line":"I thought the only thing missing was the tape."},
+	{"visual":"resolve", "face":0, "line":"I thought the only thing missing was the tape."},
 ]
 
 const LIZA_BEATS: Array[Dictionary] = [
@@ -57,6 +57,8 @@ const MIKA_BEATS: Array[Dictionary] = [
 ]
 
 class IntroArtwork extends Control:
+	var text_message_style: bool = false
+	var memory_caption: bool = false
 	var gift_style: bool = false
 	var credential_style: bool = false
 	var room: Texture2D
@@ -78,6 +80,8 @@ class IntroArtwork extends Control:
 		draw_rect(Rect2(Vector2.ZERO, size), Color("050B18"))
 		if not ending:
 			_cover(room, Rect2(Vector2.ZERO, size), Color.WHITE)
+			if text_message_style:
+				draw_rect(Rect2(Vector2.ZERO,size),Color("050B18",.62 if memory_caption else .16))
 		else:
 			_cover(title_art if title_art != null else room, Rect2(Vector2.ZERO, size), Color(1, 1, 1, reveal))
 			if gift_style:
@@ -289,6 +293,7 @@ func _show_beat(start_voice: bool = true) -> void:
 	_load_art()
 	_dialogue_text.text = str(beat["line"])
 	_item.visible = visual in ["email","sms","call"]
+	_item.scale = Vector2.ONE
 	if visual == "caption":
 		_show_caption(beat)
 		return
@@ -311,6 +316,9 @@ func _show_beat(start_voice: bool = true) -> void:
 		_item.modulate.a = 0.0
 		_motion = create_tween()
 		_motion.tween_property(_item, "modulate:a", 1.0, 0.3)
+		if _module_index == 1 and visual == "sms":
+			_item.scale = Vector2(.97,.97)
+			_motion.parallel().tween_property(_item,"scale",Vector2.ONE,.3).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	else:
 		_item.modulate.a = 1.0
 	_layout_page()
@@ -349,6 +357,10 @@ func _process(_delta: float) -> void:
 
 func _build_item() -> void:
 	UI.clear(_item_copy)
+	var default_style: StyleBoxFlat = UI.box(Color("F3ECD6F5"),Color("173058"),22)
+	default_style.set_corner_radius_all(16)
+	_item.add_theme_stylebox_override("panel",default_style)
+	_item_copy.add_theme_constant_override("separation",16)
 	if _module_index == 4:
 		_item_label("UNREAD OFFER",Color("153B37"))
 		_item_label("Event Recovery Desk",Color("101623"),true)
@@ -365,9 +377,20 @@ func _build_item() -> void:
 		_item_label("Keep the reset code private.\nCaller: 'Stay on the line.'", Color("101623"))
 		return
 	if _module_index == 1:
-		_item_label("LATER / NO CELLULAR SIGNAL", Color("153B37"))
-		_item_label("Forwarded to Amani", Color("101623"), true)
-		_item_label("“It's Amani. New number for today. Club parcel is stuck.”", Color("101623"))
+		var handset: StyleBoxFlat = UI.box(Color("0A1730F5"),Color("4FE0D4"),12)
+		handset.set_corner_radius_all(18)
+		_item.add_theme_stylebox_override("panel",handset)
+		_item_copy.add_theme_constant_override("separation",8)
+		_item_label("LATER  /  NO SERVICE", Color("FFB648"))
+		_item_label("Forwarded message", Color("F3ECD6"), true)
+		var bubble: PanelContainer = UI.panel(_item_copy)
+		bubble.name = "ImpersonatingMessage"
+		var paper: StyleBoxFlat = UI.box(Color("F3ECD6"),Color("F3ECD6"),12)
+		paper.set_corner_radius_all(12)
+		paper.corner_radius_top_left = 2
+		bubble.add_theme_stylebox_override("panel",paper)
+		var message: Label = UI.label("It's Amani. New number for today. Club parcel is stuck.",24,Color("101623"))
+		bubble.add_child(message)
 		return
 	_item_label("MAIL / PRIZE DESK", Color("153B37"))
 	_item_label("You won ₱1,000,000", Color("101623"), true)
@@ -482,6 +505,8 @@ func _can_interact() -> bool:
 
 func _load_art() -> void:
 	_art.portrait = null
+	_art.text_message_style = _module_index == 1
+	_art.memory_caption = not _ending and str(_beats()[_index].visual) == "caption"
 	_art.gift_style = _module_index == 4
 	_art.credential_style = _module_index == 3
 	if _module_index in [1,2,3,4]:
@@ -536,6 +561,12 @@ func _layout_page() -> void:
 		var label: Label = node as Label
 		label.add_theme_font_size_override("font_size", ceili((22.0 if bool(label.get_meta("item_heading", false)) else 17.0) / physical))
 	_item.size = Vector2(w * 0.40, 0)
+	if _module_index == 1:
+		_item.position = Vector2(inset + w * .02,inset + touch + 12 / physical)
+		_item.size = Vector2(w * .45,0)
+		_item_copy.add_theme_constant_override("separation",ceili(6 / physical))
+		for node: Node in _item_copy.find_children("*","Label",true,false):
+			(node as Label).add_theme_font_size_override("font_size",ceili((18.0 if node.get_meta("item_heading",false) else 16.0) / physical))
 	_caption.position = Vector2(w * 0.08, h * 0.30)
 	_caption.size = Vector2(w * 0.84, h * 0.30)
 	_caption.add_theme_font_size_override("font_size", ceili(clampf(w * physical * 0.044, 28, 54) / physical))
@@ -577,6 +608,7 @@ func _settings_changed() -> void:
 		if _motion != null and _motion.is_valid():
 			_motion.kill()
 		_item.modulate.a = 1.0
+		_item.scale = Vector2.ONE
 		_art.reveal = 1.0
 		if _ending:
 			_start_button.disabled = false
