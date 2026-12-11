@@ -344,7 +344,7 @@ static func portrait_asset(person: String) -> String:
 	return "story_" + person.to_lower() + "_poses" if person in ["Amani","Stephanie","Mika","Dan"] else "chapter1_" + person.to_lower()
 
 static func draw_person(canvas: Control, person: String, rect: Rect2, pose: int = 0, tint: Color = Color.WHITE, close_up: bool = false, grounded: bool = false) -> void:
-	var sheet: Texture2D = AssetManager.get_texture(portrait_asset(person))
+	var sheet: Texture2D = AssetManager.get_rham_portrait(pose) if person == "Sir Rham" else AssetManager.get_texture(portrait_asset(person))
 	if sheet == null:
 		# Camera-off participants remain part of the remote hearing.
 		canvas.draw_circle(rect.position+rect.size*Vector2(.5,.28),rect.size.y*.14,Color("173058"))
@@ -361,6 +361,17 @@ static func draw_person(canvas: Control, person: String, rect: Rect2, pose: int 
 		source.position.x += 100 if close_up else 38
 	if person not in ["Amani","Stephanie","Sir Rham","Mika","Dan"]: source.size.x -= 200 if close_up else 76
 	source.size.y *= 1.0 if grounded else .51 if close_up else .7
+	if person == "Sir Rham":
+		# Individual transparent portraits are not six-cell sheets.
+		source = Rect2(Vector2.ZERO, sheet.get_size())
+		if close_up:
+			source.position.x = sheet.get_width() * .22
+			source.size.x = sheet.get_width() * .56
+			source.size.y *= .51 if not grounded else 1.0
+		elif not grounded:
+			# Keep the torso extending below the dialogue, instead of a floating bust.
+			source.position.x = sheet.get_width() * .14
+			source.size.x = sheet.get_width() * .72
 	var ratio: float = minf(rect.size.x/source.size.x,rect.size.y/source.size.y)
 	var image_size: Vector2 = source.size*ratio
 	canvas.draw_texture_rect_region(sheet,Rect2(rect.position+Vector2((rect.size.x-image_size.x)*.5,rect.size.y-image_size.y if grounded else 0.0),image_size),source,tint)
@@ -634,7 +645,7 @@ class CastPanel extends Control:
 		draw_colored_polygon(PackedVector2Array([Vector2(size.x*.13,0),Vector2(size.x*.78,0),Vector2(size.x*.66,size.y),Vector2(size.x*.03,size.y)]),Color(.05,.16,.15,.28))
 		var offset: float = 0 if gentle else (1-smoothstep(0,.4,transition))*40*u
 		var pose: int = [1,5,2,3][round_index] if speaker == "Jobert" else 4 if speaker == protagonist else 0
-		if pose_override >= 0: pose = clampi(pose_override,0,5)
+		if pose_override >= 0: pose = clampi(pose_override,0,7 if speaker == "Sir Rham" else 5)
 		if not reflecting: ConfrontationWidgets.draw_person(self,speaker,Rect2(size.x*.2+offset,-18*u,size.x*.49,size.y*1.15),pose)
 		# A close-up sits in an angled broadcast frame, not a shared physical room.
 		var inset: Rect2 = Rect2(size.x*.77,0,size.x*.23,size.y*.79)
@@ -840,7 +851,7 @@ class DebateStage extends Control:
 		load_button.text = "> "+str(case_data.exhibit(armed).get("title","LOAD EVIDENCE"))+ ("  _" if armed.is_empty() else " / READY")
 		hold_button.text = "RESUME" if held else "HOLD"
 		portraits.speaker = speaker
-		portraits.pose_override = face
+		portraits.pose_override = (5 if face < 0 else face) if speaker == "Sir Rham" else face
 		portraits.reflecting = reflecting
 		thought_backdrop.visible = reflecting
 		thought_portrait.visible = reflecting

@@ -161,7 +161,7 @@ func _run() -> void:
 		check(badge != null and badge.text == "COMPLETED", "Completed chapter has an explicit right-side badge")
 		if badge != null:
 			check(chapters._rows[0].get_global_rect().encloses(badge.get_global_rect()), "Completion badge fits inside card")
-			var copy: Control = badge.get_parent().get_child(1) as Control
+			var copy: Control = badge.get_parent().get_parent().get_child(1) as Control
 			check(copy.get_global_rect().end.x <= badge.get_global_rect().position.x, "Completion badge does not overlap chapter copy")
 		check(chapters._rows[0].accessibility_name.contains("Completed"), "Completion is announced without relying on color")
 		var complete_style: StyleBoxFlat = chapters._rows[0].get_theme_stylebox("normal") as StyleBoxFlat

@@ -42,10 +42,10 @@ const LIZA_BEATS: Array[Dictionary] = [
 const RHAM_BEATS: Array[Dictionary] = [
  {"visual":"email","line":"They said the list would keep my students safe."},
  {"visual":"email","line":"The logo was familiar. The appointment looked official."},
- {"visual":"resolve","line":"But who had actually approved this?"},
+ {"visual":"resolve","face":3,"line":"But who had actually approved this?"},
  {"visual":"caption","line":"Earlier that morning…"},
  {"visual":"caption","line":"One appointment. One helpful stranger."},
- {"visual":"resolve","line":"I was ready to help. I still needed to know who I was helping."},
+ {"visual":"resolve","face":5,"line":"I was ready to help. I still needed to know who I was helping."},
 ]
 
 const MIKA_BEATS: Array[Dictionary] = [
@@ -525,6 +525,8 @@ func _load_art() -> void:
 			var face: int = int(_beats()[_index].get("face",2))
 			portrait.region = Rect2(Vector2(face%3,int(face/3)) * cell, cell)
 			_art.portrait = portrait
+		if _module_index == 3 and not _ending and str(_beats()[_index].visual) != "caption":
+			_art.portrait = AssetManager.get_rham_portrait(int(_beats()[_index].get("face", 2)))
 	else:
 		_art.room = AssetManager.get_texture("opening_john_room_wake_v1")
 		_art.title_art = AssetManager.get_texture("module1_email_tricks_title_v1")

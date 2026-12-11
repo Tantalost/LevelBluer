@@ -1504,6 +1504,8 @@ func _set_thought_amount(value: float) -> void:
 		_cast[person].material = _cast_focus if value > 0.001 and person != "john" else null
 
 func _actor_texture(person: String, face: int) -> Texture2D:
+	if person == "sir rham":
+		return AssetManager.get_rham_portrait(face)
 	if person == "john" and face == 6:
 		var laugh: Texture2D = AssetManager.get_texture("story_john_laugh")
 		if laugh != null:

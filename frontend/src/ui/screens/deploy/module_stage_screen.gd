@@ -44,7 +44,6 @@ const MODULE_FIVE_TITLES: PackedStringArray = ["A Gift for the Club","Just Open 
 const MODULE_FOUR_TITLES: PackedStringArray = ["Here to Help", "A Consistent Story", "The Exception", "Ask the Real Office", "The Mask Holds"]
 var _chapter_preview: ChapterPreview
 var _intro_button: Button
-var _legacy_button: Button
 var _practice_button: Button
 
 class ChapterPreview extends Control:
@@ -163,8 +162,6 @@ func _ready() -> void:
 	chapter_actions.add_child(_intro_button)
 	_practice_button = UI.button("PRACTICE",func() -> void: Router.push(&"lesson_player",{"practice":true}))
 	chapter_actions.add_child(_practice_button)
-	_legacy_button = UI.button("LEGACY MISSIONS", func() -> void: Router.push(&"module_stages", {"module_index":_module_index,"chapters":false}))
-	chapter_actions.add_child(_legacy_button)
 	var missions := UI.column(_body, 12)
 	missions.size_flags_horizontal = SIZE_EXPAND_FILL
 	missions.size_flags_stretch_ratio = 0.45
@@ -189,7 +186,9 @@ func _ready() -> void:
 func on_enter(args: Dictionary) -> void:
 	_modules = LessonCatalog.modules()
 	_module_index = clampi(int(args.get("module_index", 0)), 0, maxi(0, _modules.size() - 1))
-	_chapters = _module_index in [0,1,2,3,4] and bool(args.get("chapters", false))
+	# Old navigation arguments also return to the current school-story chapters.
+	# Legacy stage records remain in saves; they are not erased or reinterpreted.
+	_chapters = _module_index in [0,1,2,3,4]
 	_selected = _first_playable()
 	if _chapters: _selected = 0
 	current_selected_stage = maxi(0, _launch_index(_selected))
@@ -264,7 +263,6 @@ func _refresh_all() -> void:
 	_title.text = "CHAPTER\nSELECT" if _chapters else "MISSION\nSELECT"
 	_intro_button.visible = _chapters
 	_intro_button.disabled = _module_index == 4 and not PlayerManager.story_unlocked("mod_05_ch_01")
-	_legacy_button.visible = _chapters and _module_index in [1,2,3,4]
 	_practice_button.visible = _chapters and not LessonCatalog.practice_recommendation(PlayerManager).is_empty()
 	if _chapters:
 		_profile.size_flags_horizontal = SIZE_SHRINK_END
@@ -273,7 +271,7 @@ func _refresh_all() -> void:
 		_profile_rank.add_theme_font_size_override("font_size", ceili(16 / scale_y))
 		_wallet.text = "%d CREDITS" % maxi(0, PlayerManager.credits)
 		_wallet.add_theme_color_override("font_color", UI.TEXT)
-		for button: Button in [_back, _settings, _intro_button, _practice_button, _legacy_button]: UI.style_button(button)
+		for button: Button in [_back, _settings, _intro_button, _practice_button]: UI.style_button(button)
 		UI.style_button(_breach_button, true)
 		_intro_button.custom_minimum_size.y = _touch
 		_practice_button.custom_minimum_size.y = _touch
@@ -282,9 +280,6 @@ func _refresh_all() -> void:
 		_intro_button.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_intro_button.add_theme_font_size_override("font_size", ceili(16 / scale_y))
 		_intro_button.size_flags_horizontal = SIZE_SHRINK_CENTER
-		_legacy_button.custom_minimum_size.y = _touch
-		_legacy_button.add_theme_font_size_override("font_size", ceili(16 / scale_y))
-		_legacy_button.autowrap_mode = TextServer.AUTOWRAP_OFF
 		_body.add_theme_constant_override("separation", ceili(24 / scale_y))
 		_build_chapters()
 		return
@@ -570,7 +565,10 @@ func _selected_chapter_art() -> Texture2D:
 	if _module_index == 2:
 		var artwork: PackedStringArray = ["story_bg_mod3_briefing_classroom_v1", "story_bg_mod3_library_research_v1", "story_bg_mod3_rain_courtyard_v1", "story_bg_mod3_quiet_study_room_v1", "module3_mystery_title_v1"]
 		return AssetManager.get_texture(artwork[clampi(_selected, 0, artwork.size() - 1)])
-	if _module_index == 1: return AssetManager.get_texture("story_bg_club_corridor_afternoon" if _selected == 2 else "story_bg_event_room_day")
+	if _module_index == 1:
+		var cover: Texture2D = AssetManager.get_texture("module2_chapter_%02d_cover_v1" % (_selected + 1))
+		if cover != null: return cover
+		return AssetManager.get_texture("story_bg_club_corridor_afternoon" if _selected == 2 else "story_bg_event_room_day")
 	var covers: PackedStringArray = ["story_bg_john_desk_night", "story_chapter2_cover", "story_chapter3_cover", "story_chapter4_cover", "opening_collector_meeting_v2"]
 	return AssetManager.get_texture(covers[clampi(_selected, 0, covers.size()-1)])
 

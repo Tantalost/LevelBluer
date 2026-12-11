@@ -161,6 +161,16 @@ func _render() -> void:
 
 func _contact_display(person: Dictionary) -> Dictionary:
 	var display: Dictionary = person.duplicate(true)
+	if str(person.get("id", "")) == "sir_rham":
+		var portrait: Texture2D = AssetManager.get_rham_portrait(0)
+		if portrait != null:
+			var head: AtlasTexture = AtlasTexture.new()
+			head.atlas = portrait
+			head.region = Rect2(portrait.get_size() * Vector2(.22, 0), portrait.get_size() * Vector2(.56, .51))
+			head.filter_clip = true
+			display.portrait = head
+		else: display.erase("portrait")
+		return display
 	var texture: Texture2D = AssetManager.get_texture(str(person.portrait))
 	if texture != null:
 		var face: AtlasTexture = AtlasTexture.new()

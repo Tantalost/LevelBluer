@@ -36,7 +36,7 @@ const STORY: Array[Dictionary] = [
  {"who":"Sir Rham","face":0,"bg":"mod4_admin_reception_v1","cast":["sir rham","john"],"line":"Three matching documents. That looks reassuring."},
  {"who":"John","face":4,"bg":"mod4_admin_reception_v1","cast":["sir rham","john"],"line":"Three documents—or one person telling the same story three times?"},
  {"who":"Sir Rham","face":3,"bg":"mod4_admin_reception_v1","cast":["sir rham","john"],"line":"Consistency is useful. Independence is the missing part."},
- {"mood":"suspense", "who":"Sir Rham","face":2,"bg":"mod4_admin_reception_v1","cast":["sir rham"],"line":"Now they want student names, sections and contact numbers. That is more than confirming a meeting."},
+ {"mood":"suspense", "who":"Sir Rham","face":7,"bg":"mod4_admin_reception_v1","cast":["sir rham"],"line":"Now they want student names, sections and contact numbers. That is more than confirming a meeting."},
  {"mood":"mystery", "who":"Sir Rham","face":4,"bg":"mod4_admin_reception_v1","cast":["sir rham","john"],"line":"The usual school noticeboard has an update: our internal event meeting moved to eleven. That explains a schedule correction. It says nothing about this coordinator."},
  {"who":"John","face":0,"bg":"mod4_admin_reception_v1","cast":["sir rham","john"],"line":"So the staff member correcting the schedule isn't evidence of a scam."},
  {"who":"Sir Rham","face":5,"bg":"mod4_admin_reception_v1","cast":["sir rham"],"line":"Right. I'll keep the request and its sources together. The list stays private while I verify the role and permission."}

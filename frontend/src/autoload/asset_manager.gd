@@ -222,6 +222,26 @@ func get_handler_texture(expression: String, appearance: String = "original") ->
 	return get_texture(expression if index >= 0 else "npc_calm")
 
 
+## Preserve authored legacy poses: 4 means inspecting, not surprise.
+## New explicit poses: 6 firm, 7 surprised. Old art remains an offline fallback.
+func get_rham_portrait(pose: int = 0) -> Texture2D:
+	var expressions: PackedStringArray = ["calm", "calm", "concerned", "thinking", "thinking", "speaking", "firm", "surprised"]
+	var index: int = clampi(pose, 0, expressions.size() - 1)
+	var portrait: Texture2D = get_texture("story_rham_" + expressions[index] + "_v2")
+	if portrait != null:
+		return portrait
+	var sheet: Texture2D = get_texture("story_rham_poses")
+	if sheet == null:
+		return null
+	var legacy_pose: int = 5 if index == 6 else 2 if index == 7 else index
+	var cell: Vector2 = sheet.get_size() / Vector2(3, 2)
+	var fallback: AtlasTexture = AtlasTexture.new()
+	fallback.atlas = sheet
+	fallback.region = Rect2(Vector2(legacy_pose % 3, int(legacy_pose / 3)) * cell, cell)
+	fallback.filter_clip = true
+	return fallback
+
+
 func get_texture(asset_id: String) -> Texture2D:
 	if asset_id.is_empty():
 		return null
@@ -485,6 +505,9 @@ func _school_story_catalog() -> Array[Dictionary]:
 	catalog.append(_catalog_entry("story_bg_mod5_production_booth_v1","Module 5 / Event production booth","image","%s/v1793924632/levelblue_mod5_production_booth_v1_20261106.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("module5_mika_counter_paper_v1","Module 5 / Mika counter","image","https://res.cloudinary.com/nfd5bhkz/image/upload/v1795922925/levelblue/mika/mika_counter_v2_20261129.png"))
 	catalog.append(_catalog_entry("story_rham_poses", "Module 4 / Sir Rham expression sheet", "image", "%s/v1793694622/levelblue_mod4_sir_rham_poses_v1_20261103.png" % CLOUD_ROOT))
+	for expression: String in ["calm", "speaking", "concerned", "thinking", "surprised", "firm"]:
+		var version: String = "1796987253" if expression == "calm" else "1796987252"
+		catalog.append(_catalog_entry("story_rham_%s_v2" % expression, "Sir Rham / " + expression, "image", "%s/v%s/sir_rham_%s_v2.png" % [CLOUD_ROOT, version, expression]))
 	catalog.append(_catalog_entry("story_bg_mod4_faculty_workroom_v1", "Module 4 / Faculty workroom", "image", "%s/v1793694625/levelblue_mod4_faculty_workroom_v1_20261103.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod4_admin_reception_v1", "Module 4 / Administration reception", "image", "%s/v1793734229/levelblue_mod4_admin_reception_v1_20261104.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_mod4_records_office_v1", "Module 4 / Records office", "image", "%s/v1793735846/levelblue_mod4_records_office_v1_20261104.png" % CLOUD_ROOT))
@@ -504,6 +527,11 @@ func _school_story_catalog() -> Array[Dictionary]:
 	catalog.append(_catalog_entry("story_amani_poses", "Module 2 / Amani expressive portraits", "image", "%s/v1796715374/amani_poses_emotional_v2.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_event_room_day", "Module 2 / Club event preparation room", "image", "%s/v1793410992/levelblue_mod2_art_20261031_event_workroom_day_v2.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("module2_mystery_title_v1", "Module 2 / The Message That Knew", "image", "%s/v1793410815/levelblue_mod2_art_20261031_mystery_title_v1.png" % CLOUD_ROOT))
+	catalog.append(_catalog_entry("module2_chapter_01_cover_v1", "Module 2 / The Missing Delivery", "image", "%s/v1797029241/module2_chapter_01_cover_v1.png" % CLOUD_ROOT))
+	catalog.append(_catalog_entry("module2_chapter_02_cover_v1", "Module 2 / A Code I Didn't Request", "image", "%s/v1797029241/module2_chapter_02_cover_v1.png" % CLOUD_ROOT))
+	catalog.append(_catalog_entry("module2_chapter_03_cover_v1", "Module 2 / The Familiar Name", "image", "%s/v1797029245/module2_chapter_03_cover_v1.png" % CLOUD_ROOT))
+	catalog.append(_catalog_entry("module2_chapter_04_cover_v1", "Module 2 / Last Chance", "image", "%s/v1797029248/module2_chapter_04_cover_v1.png" % CLOUD_ROOT))
+	catalog.append(_catalog_entry("module2_chapter_05_cover_v1", "Module 2 / Keep the Code", "image", "%s/v1797029246/module2_chapter_05_cover_v1.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_club_corridor_afternoon", "Module 2 / Club corridor", "image", "%s/v1793411000/levelblue_mod2_art_20261031_club_corridor_afternoon_v1.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_covered_courtyard_rain", "School / Covered courtyard in rain", "image", "%s/v1793411013/levelblue_mod2_art_20261031_covered_courtyard_rain_v1.png" % CLOUD_ROOT))
 	catalog.append(_catalog_entry("story_bg_library_research_corner", "School / Library research corner", "image", "%s/v1793411024/levelblue_mod2_art_20261031_library_research_corner_v1.png" % CLOUD_ROOT))

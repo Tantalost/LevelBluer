@@ -761,6 +761,11 @@ func _character_portrait(id: String) -> Control:
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	image.mouse_filter = MOUSE_FILTER_IGNORE
 	frame.add_child(image)
+	if id == "rham":
+		var rham: Texture2D = AssetManager.get_rham_portrait(0)
+		if rham != null:
+			image.texture = rham
+			return frame
 	var sheet: Texture2D = AssetManager.get_texture("story_" + id + "_poses" if id in ["amani","liza","mika","dan"] else "chapter1_" + id) if id in Field.CHARACTER_IDS or id in ["amani","liza","mika","dan"] else null
 	if sheet != null:
 		var portrait: AtlasTexture = AtlasTexture.new()

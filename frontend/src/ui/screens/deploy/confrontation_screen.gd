@@ -1079,11 +1079,11 @@ func _fit_response_dialogue() -> void:
 
 func _draw_rebuttal_portrait(portrait: Control) -> void:
 	if _is_closing_hearing():
-		var face: int = 4 if _response_speaker == "John" else 0
+		var face: int = 4 if _response_speaker == "John" else 5 if _response_speaker == "Sir Rham" else 0
 		W.draw_person(portrait,_response_speaker,Rect2(portrait.size*Vector2(.25,.03),portrait.size*Vector2(.5,.97)),face,Color.WHITE,false,true)
 		return
 	if _is_admission_hearing():
-		var face: int = 4 if _response_speaker == "John" else 2 if _response_speaker == "Jobert" else 0
+		var face: int = 4 if _response_speaker == "John" else 2 if _response_speaker == "Jobert" else 5 if _response_speaker == "Sir Rham" else 0
 		W.draw_person(portrait,_response_speaker,Rect2(portrait.size*Vector2(.02,.04),portrait.size*Vector2(.96,.96)),face,Color.WHITE,false,true)
 		return
 	if not _memory_data.is_empty():
@@ -1098,7 +1098,7 @@ func _draw_rebuttal_portrait(portrait: Control) -> void:
 			W.draw_person(portrait,person,Rect2(Vector2(width*(index+.2),portrait.size.y*.04),Vector2(width,portrait.size.y*.96)),face,Color.WHITE,false,true)
 		return
 	var bounds: Rect2 = Rect2(portrait.size * Vector2(0.25, 0.03), portrait.size * Vector2(0.5, 0.97))
-	var pose: int = 5 if _response_speaker == "John" else 4 if _response_speaker == "Eric" else 2 if _response_speaker == "Mika" else 0
+	var pose: int = 5 if _response_speaker == "John" else 4 if _response_speaker == "Eric" else 2 if _response_speaker == "Mika" else 6 if _response_speaker == "Sir Rham" else 0
 	W.draw_person(portrait, _response_speaker, bounds, pose)
 
 func _round_memory() -> Dictionary:

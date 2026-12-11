@@ -1,5 +1,23 @@
 # Module 2 artwork
 
+## Chapter-select covers — 12 December 2026
+
+Five new illustrations were generated with the built-in image-generation tool using the approved expressive Amani sheet and event-workroom background as references. The user uploaded all five to Cloudinary; the supplied delivery URLs are registered in AssetManager. The PNG working copies remain ignored by Git and outside the mobile project. Production downloads the hosted covers and retains existing background fallbacks when a cover is unavailable.
+
+| File / asset ID | Chapter | Hosted image |
+| --- | --- | --- |
+| [module2_chapter_01_cover_v1.png](module2_chapter_01_cover_v1.png) | The Missing Delivery | [Cloudinary](https://res.cloudinary.com/nfd5bhkz/image/upload/v1797029241/module2_chapter_01_cover_v1.png) |
+| [module2_chapter_02_cover_v1.png](module2_chapter_02_cover_v1.png) | A Code I Didn't Request | [Cloudinary](https://res.cloudinary.com/nfd5bhkz/image/upload/v1797029241/module2_chapter_02_cover_v1.png) |
+| [module2_chapter_03_cover_v1.png](module2_chapter_03_cover_v1.png) | The Familiar Name | [Cloudinary](https://res.cloudinary.com/nfd5bhkz/image/upload/v1797029245/module2_chapter_03_cover_v1.png) |
+| [module2_chapter_04_cover_v1.png](module2_chapter_04_cover_v1.png) | Last Chance | [Cloudinary](https://res.cloudinary.com/nfd5bhkz/image/upload/v1797029248/module2_chapter_04_cover_v1.png) |
+| [module2_chapter_05_cover_v1.png](module2_chapter_05_cover_v1.png) | Keep the Code | [Cloudinary](https://res.cloudinary.com/nfd5bhkz/image/upload/v1797029246/module2_chapter_05_cover_v1.png) |
+
+Hosted verification: Godot downloaded all five URLs through the existing asset manager, reloaded the verified disk cache, confirmed decoded pixel equality with the generated originals, and rendered every chapter preview at 1280×720 and 844×390. Hosted selection, late refresh, fallback and progress-preservation checks passed with zero failures. Physical-device acceptance remains pending.
+
+The existing chapter preview resolves each numbered asset independently and refreshes after asset synchronization. Local, in-memory Godot checks decoded and rendered all five originals at 1280×720 and 844×390, including late artwork refresh and unavailable-art fallback. Module selection checks passed. Legacy Missions navigation and obsolete stage descriptions were removed; old navigation arguments now resolve to current chapters without changing legacy saved stage records, lesson progress, chapter progress or wallet balances. These illustrated covers are not additional environment backgrounds and do not close the module's broader visual/device acceptance requirements.
+
+Generation direction: five separate opaque landscape illustrations in the established painted anime style, consistent Amani likeness and school uniform, expressive upper-center faces, chapter-specific phone symbols, and a dark lower area for live titles. Scenes follow the lunchtime workroom delivery request, unexpected wallet-code alert, late-afternoon corridor impersonation discovery, after-class recovery pressure, and evening evidence hearing. No culprit identity, code digits, baked titles or unsupported loss was requested. Original files were retained without post-generation editing.
+
 Generated with the built-in image-generation tool on 30 October 2026; integrated and uploaded on 31 October. Six new images, each 1672×941. PNGs in this folder are ignored by Git. Production uses the Cloudinary URLs below through the existing AssetManager catalog.
 
 | Local file | Asset ID | Use | Hosted image |

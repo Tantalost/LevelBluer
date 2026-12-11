@@ -217,21 +217,13 @@ func _build_detail() -> void:
 	bar.add_theme_stylebox_override("background", UI.box(UI.BG, UI.BG, 0))
 	bar.add_theme_stylebox_override("fill", UI.box(accent, accent, 0))
 	content.add_child(bar)
-	var clears: int = 0
-	for stage_id: int in range(1, 11):
-		if PlayerManager.has_cleared_stage(module_id, stage_id):
-			clears += 1
-	if _selected in [0,1,2]:
+	if _selected in [0,1,2,3,4]:
 		var completed: int = 0
 		for chapter_number: int in range(1, 6):
 			if PlayerManager.story_checkpoint("mod_%02d_ch_%02d" % [_selected + 1, chapter_number], false).get("completed", false): completed += 1
 		content.add_child(_label("5 CHAPTERS / %d COMPLETED" % completed, UI.TEXT, -1))
-		content.add_child(_label("Follow Stephanie's story. Intro and Chapters 1–4 are available after Module 2 and the first Phone Tricks lesson. Complete each chapter to unlock the next; Chapter 5 is in development. Legacy missions remain accessible." if _selected == 2 else "Follow Amani's story. All five chapters are available after Module 1 and your first Text Tricks lesson; complete each chapter to unlock the next. Legacy missions remain accessible." if _selected == 1 else "Follow John's story, investigate the messages, then challenge the claims in the hearing. Complete each chapter to unlock the next.", UI.MUTED, -2))
-	else:
-		content.add_child(_label("10 STAGES  /  %d CLEARED" % clears, UI.TEXT, -1))
-		content.add_child(_label("L1: S1–2 / L2: S3–4 / L3: S5–6 / L4: S7–8 / L5: S9 / L6 + POST-TEST: S10", UI.MUTED, -2))
-	if available and _selected > 2:
-		content.add_child(_label("Complete this module's lessons and clear stages in order.", UI.MUTED, -1))
+		var protagonists: PackedStringArray = ["John", "Amani", "Stephanie", "Sir Rham", "Mika"]
+		content.add_child(_label("Follow %s's story, investigate the clues, then test the claims in the hearing. Chapter access follows your learning progress and the preceding story chapter." % protagonists[_selected], UI.MUTED, -2))
 	_breach_button = _button("OPEN MODULE  >", _on_breach_pressed, true)
 	_breach_button.disabled = not available
 	if not available:
