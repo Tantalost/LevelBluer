@@ -20,13 +20,13 @@ const BEATS: Array[Dictionary] = [
 const INTRO_MOODS: Array[Dictionary] = [{0:"sadness",3:"mystery"},{0:"suspense",2:"mystery",3:"calm",4:"mystery"},{0:"suspense",2:"sadness",3:"mystery"},{0:"sadness",2:"mystery"},{0:"calm",2:"mystery",4:"calm"}]
 
 const AMANI_BEATS: Array[Dictionary] = [
-	{"visual":"sms", "face":2, "line":"My name. My photo. But I didn't send those messages."},
-	{"visual":"sms", "face":3, "line":"My phone had no signal. Everyone else was hearing from someone who looked like me."},
-	{"visual":"resolve", "face":4, "line":"Before that, I was just waiting for a parcel."},
-	{"visual":"caption", "line":"Earlier that day…"},
-	{"visual":"caption", "line":"One delivery update."},
-	{"visual":"caption", "line":"One small fee."},
-	{"visual":"resolve", "face":0, "line":"I thought the only thing missing was the tape."},
+	{"visual":"sms", "face":2, "voice":"v1797855982/M02_INTRO_01_Amani.mp3", "line":"My name. My photo. But I didn't send those messages."},
+	{"visual":"sms", "face":3, "voice":"v1797855982/M02_INTRO_02_Amani.mp3", "line":"My phone had no signal. Everyone else was hearing from someone who looked like me."},
+	{"visual":"resolve", "face":4, "voice":"v1797855982/M02_INTRO_03_Amani.mp3", "line":"Before that, I was just waiting for a parcel."},
+	{"visual":"caption", "voice":"v1797855982/M02_INTRO_04_Amani.mp3", "line":"Earlier that day…"},
+	{"visual":"caption", "voice":"v1797855983/M02_INTRO_05_Amani.mp3", "line":"One delivery update."},
+	{"visual":"caption", "voice":"v1797855983/M02_INTRO_06_Amani.mp3", "line":"One small fee."},
+	{"visual":"resolve", "face":0, "voice":"v1797855983/M02_INTRO_07_Amani.mp3", "line":"I thought the only thing missing was the tape."},
 ]
 
 const LIZA_BEATS: Array[Dictionary] = [
