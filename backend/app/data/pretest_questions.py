@@ -16,6 +16,16 @@ MODULE_TOPICS = {
 
 MODULE_1_ID = "mod_01"
 
+# Zero-based lesson objectives keyed by stable diagnostic item IDs 1..15.
+# Must match frontend/src/data/pretest_bank.gd's LESSON_MAP verbatim.
+LESSON_MAP: dict[str, tuple[tuple[int, ...], ...]] = {
+    "mod_01": ((0, 4), (0,), (1,), (5,), (2,), (1,), (2, 5), (3,), (1, 3), (1, 4), (1, 5), (2,), (5,), (0, 1), (3, 4)),
+    "mod_02": ((0,), (2,), (1, 3), (0,), (1,), (1,), (3,), (2,), (4,), (3,), (0,), (1,), (1,), (5,), (4, 5)),
+    "mod_03": ((0,), (0, 3), (1,), (2,), (1,), (2,), (3,), (0, 3), (2,), (5,), (4,), (1, 3), (2,), (2, 5), (4, 5)),
+    "mod_04": ((0,), (0, 4), (4,), (2,), (1,), (2,), (1,), (4,), (3,), (1,), (3,), (2, 3), (1, 4), (5,), (3, 5)),
+    "mod_05": ((0,), (0, 2), (1, 5), (1,), (4,), (4,), (1, 3), (2, 5), (4,), (4,), (0, 5), (2,), (1,), (2, 4), (3, 5)),
+}
+
 PHISHING = "Phishing"
 SMISHING = "Smishing"
 VISHING = "Vishing"
@@ -1195,6 +1205,10 @@ def questions_for_module(module_id: str) -> list[dict] | None:
 
 def topic_for_module(module_id: str) -> str | None:
     return MODULE_TOPICS.get(str(module_id or "").strip())
+
+
+def lesson_map_for_module(module_id: str) -> tuple[tuple[int, ...], ...] | None:
+    return LESSON_MAP.get(str(module_id or "").strip())
 
 
 def parse_module_pretests(raw) -> dict[str, bool]:

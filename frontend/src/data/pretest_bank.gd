@@ -129,18 +129,19 @@ static func grade(module_id: String, answers: Array, current_pl: float) -> Dicti
 		if not submitted.has(qid):
 			return {"ok": false}
 	var topic := str((bank[0] as Dictionary).get("topic", "Phishing"))
-	var p_l: float = _initial_pl(current_pl)
 	var correct_count: int = 0
 	var missed_ids: Array[int] = []
+	var results: Dictionary = {}
 	for i in bank.size():
 		var question: Dictionary = bank[i]
 		var qid: int = int(question.get("id", 0))
 		var is_correct: bool = _is_correct(question, submitted.get(qid))
+		results[qid] = is_correct
 		if is_correct:
 			correct_count += 1
 		else:
 			missed_ids.append(qid)
-		p_l = snappedf(_update_pl_diagnostic(p_l, is_correct), 0.0001)
+	var p_l: float = diagnostic_module_pl(module_id, results, current_pl)
 	var total: int = bank.size()
 	var pre_score: int = int(round((float(correct_count) / float(total)) * 100.0)) if total > 0 else 0
 	return {
@@ -149,7 +150,7 @@ static func grade(module_id: String, answers: Array, current_pl: float) -> Dicti
 		"correct_count": correct_count,
 		"total": total,
 		"pre_score": pre_score,
-		"p_l": snappedf(p_l, 0.0001),
+		"p_l": p_l,
 		"missed_ids": missed_ids,
 	}
 
@@ -224,6 +225,54 @@ static func _initial_pl(stored: float) -> float:
 	if stored <= 0.0:
 		return P_L0
 	return clampf(stored, 0.01, 0.99)
+
+
+static func _unclamped_evidence_posterior(p_l: float, is_correct: bool) -> float:
+	# Raw Bayesian evidence update without intermediate [0.01, 0.99] clamping.
+	var numer: float
+	var denom: float
+	if is_correct:
+		numer = p_l * (1.0 - P_S)
+		denom = numer + (1.0 - p_l) * P_G
+	else:
+		numer = p_l * P_S
+		denom = numer + (1.0 - p_l) * (1.0 - P_G)
+	return numer / denom if denom > 0.0 else p_l
+
+
+static func diagnostic_module_pl(module_id: String, question_results: Dictionary, current_pl: float) -> float:
+	var start_pl: float = _initial_pl(current_pl)
+	var mapping: Array = LESSON_MAP.get(module_id, [])
+	if not mapping.is_empty() and has_route_coverage(module_id):
+		var lesson_buckets: Array[Array] = [[], [], [], [], [], []]
+		for i: int in mapping.size():
+			var qid: int = i + 1
+			if not question_results.has(qid):
+				continue
+			var lessons: Array = mapping[i]
+			for lesson_variant: Variant in lessons:
+				var lesson_idx: int = int(lesson_variant)
+				if lesson_idx >= 0 and lesson_idx < 6:
+					lesson_buckets[lesson_idx].append(qid)
+		var total_pl: float = 0.0
+		var lesson_count: int = 0
+		for lesson_idx: int in 6:
+			var bucket: Array = lesson_buckets[lesson_idx]
+			if bucket.is_empty():
+				continue
+			var p: float = start_pl
+			for qid_variant: Variant in bucket:
+				p = _unclamped_evidence_posterior(p, bool(question_results[int(qid_variant)]))
+			total_pl += p
+			lesson_count += 1
+		if lesson_count > 0:
+			return snappedf(clampf(total_pl / float(lesson_count), 0.01, 0.99), 0.0001)
+	var keys: Array = question_results.keys()
+	keys.sort()
+	var fallback_p: float = start_pl
+	for key_variant: Variant in keys:
+		fallback_p = _unclamped_evidence_posterior(fallback_p, bool(question_results[key_variant]))
+	return snappedf(clampf(fallback_p, 0.01, 0.99), 0.0001)
 
 
 static func _update_pl_diagnostic(p_l: float, is_correct: bool) -> float:

@@ -942,14 +942,15 @@ class _ColumnPretestCases:
         return fake
 
     def _expected_mod_01(self, prior: float = 0) -> float:
-        from app.data.pretest_questions import questions_for_module
-        from app.services.bkt_service import initial_pl, update_pl_diagnostic
+        from app.data.pretest_questions import lesson_map_for_module, questions_for_module
+        from app.services.bkt_service import diagnostic_module_pl, initial_pl
 
-        expected = initial_pl(prior)
-        for i, question in enumerate(questions_for_module("mod_01")):
-            if question["topic"] == "Phishing":
-                expected = round(update_pl_diagnostic(expected, bool(i % 3)), 4)
-        return expected
+        results = {
+            int(question["id"]): bool(i % 3)
+            for i, question in enumerate(questions_for_module("mod_01"))
+            if question["topic"] == "Phishing"
+        }
+        return round(diagnostic_module_pl(initial_pl(prior), results, lesson_map_for_module("mod_01")), 4)
 
     def test_failed_save_read_aborts_before_any_write(self):
         fake = self._fake(fail={"player_saves"})
@@ -1142,9 +1143,9 @@ class AssessedTopicPretestStatusTest(unittest.TestCase):
     """Evidenced posteriors still classify At Risk and On Track. That label is not stored."""
 
     def _submit(self, row: dict, *, correct: bool = True, pattern: list[bool] | None = None, save_payload: dict | None = None):
-        from app.data.pretest_questions import questions_for_module
+        from app.data.pretest_questions import lesson_map_for_module, questions_for_module
         from app.schemas.pretest import PretestAnswerPayload
-        from app.services.bkt_service import MASTERY_COLUMNS, average_pl, initial_pl, update_pl_diagnostic
+        from app.services.bkt_service import MASTERY_COLUMNS, average_pl, diagnostic_module_pl, initial_pl
         from app.services.pretest_service import submit_pretest
 
         fake = ColumnSchemaSupabase()
@@ -1155,15 +1156,23 @@ class AssessedTopicPretestStatusTest(unittest.TestCase):
         if pattern is not None:
             self.assertEqual(len(pattern), len(bank))
         answers: list[PretestAnswerPayload] = []
-        expected = initial_pl(float(fake.student_row.get("mastery_phishing") or 0))
+        results: dict[int, bool] = {}
         correct_count = 0
         for index, question in enumerate(bank):
             is_correct = pattern[index] if pattern is not None else correct
             answer = question["answer"] if is_correct else (int(question["answer"]) + 1) % len(question["options"])
             answers.append(PretestAnswerPayload(id=question["id"], answer=answer))
+            results[int(question["id"])] = is_correct
             if is_correct:
                 correct_count += 1
-            expected = round(update_pl_diagnostic(expected, is_correct), 4)
+        expected = round(
+            diagnostic_module_pl(
+                initial_pl(float(fake.student_row.get("mastery_phishing") or 0)),
+                results,
+                lesson_map_for_module("mod_01"),
+            ),
+            4,
+        )
         before = dict(fake.student_row)
         with (
             patch("app.services.pretest_service.supabase", fake),
@@ -1250,8 +1259,8 @@ class AssessedTopicPretestStatusTest(unittest.TestCase):
             assessed_topic_status({"mastery_phishing": 0.10}, "Smishing", 0.90, evidenced),
             "On Track",
         )
-        # This answer pattern lands between 0.40 and 0.70, so one evidenced 0.10 changes the label.
-        pattern = [bool((5823 >> index) & 1) for index in range(15)]
+        # This answer pattern lands between 0.40 and 0.70 (0.5150), so one evidenced 0.10 changes the label.
+        pattern = [index < 12 for index in range(15)]
         save = {"learning_evidence": {"topics": {"smishing": 1}, "responses": 1, "sessions": 1, "first_at": 1, "last_at": 1}}
         fake, _result, expected, _correct_count, _total, prior_average = self._submit(
             {
@@ -1362,7 +1371,7 @@ class AssessedTopicPretestStatusTest(unittest.TestCase):
             patch("app.services.pretest_service.supabase", fake),
             patch("app.services.pretest_service._fetch_student",
                   side_effect=lambda _sid, snapshot=before: dict(snapshot)),
-            patch("app.services.pretest_service.update_pl_diagnostic", return_value=posterior),
+            patch("app.services.pretest_service.diagnostic_module_pl", return_value=posterior),
         ):
             return submit_pretest("stu-1", "mod_01", self._answers())
 
@@ -2722,14 +2731,15 @@ class AtomicMasteryOrderingTest(unittest.TestCase):
             return sync_student_progress("stu-1", ProgressSyncRequest(mastery_matrix={"phishing": posterior}))
 
     def _diagnostic(self, prior: float) -> float:
-        from app.data.pretest_questions import questions_for_module
-        from app.services.bkt_service import initial_pl, update_pl_diagnostic
+        from app.data.pretest_questions import lesson_map_for_module, questions_for_module
+        from app.services.bkt_service import diagnostic_module_pl, initial_pl
 
-        value = initial_pl(prior)
-        for question in questions_for_module("mod_01"):
-            if question["topic"] == "Phishing":
-                value = round(update_pl_diagnostic(value, True), 4)
-        return value
+        results = {
+            int(question["id"]): True
+            for question in questions_for_module("mod_01")
+            if question["topic"] == "Phishing"
+        }
+        return round(diagnostic_module_pl(initial_pl(prior), results, lesson_map_for_module("mod_01")), 4)
 
     def _assert_tables_agree(self, fake: ConcurrencySupabase, value: float) -> None:
         self.assertEqual(fake.student_row["mastery_phishing"], value)
