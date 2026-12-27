@@ -3,6 +3,7 @@ import logging
 from app.data.pretest_questions import (
     MODULE_1_ID,
     completed_module_ids,
+    lesson_map_for_module,
     parse_module_pretests,
     public_question,
     questions_for_module,
@@ -19,9 +20,9 @@ from app.services.auth_service import _supabase_error, ensure_student_access
 from app.services.bkt_service import (
     MASTERY_COLUMNS,
     average_pl,
+    diagnostic_module_pl,
     gameplay_skill,
     initial_pl,
-    update_pl_diagnostic,
 )
 from app.services.database_diagnostics import is_lock_timeout, log_operational_event, safe_database_error
 from app.supabase_client import supabase
@@ -221,7 +222,7 @@ def submit_pretest(
     # then reports prior_changed, and the same answers are graded once more from
     # the committed prior. The diagnostic itself is unchanged.
     for attempt in range(2):
-        mastery = _grade_diagnostic(student, topic, answers, by_id)
+        mastery = _grade_diagnostic(student, module_id, topic, answers, by_id)
         outcome = _record_pretest_result(
             student_id,
             module_id,
@@ -268,15 +269,17 @@ def submit_pretest(
 
 
 
-def _grade_diagnostic(student: dict, topic: str, answers: list[PretestAnswerPayload], by_id: dict) -> dict[str, float]:
+def _grade_diagnostic(student: dict, module_id: str, topic: str, answers: list[PretestAnswerPayload], by_id: dict) -> dict[str, float]:
     mastery = {
         name: initial_pl(float(student.get(column) or 0))
         for name, column in MASTERY_COLUMNS.items()
     }
-    for item in answers:
-        question = by_id[item.id]
-        if question["topic"] == topic:
-            mastery[topic] = round(update_pl_diagnostic(mastery[topic], _is_correct(question, item.answer)), 4)
+    results = {
+        int(item.id): _is_correct(by_id[item.id], item.answer)
+        for item in answers
+        if by_id[item.id]["topic"] == topic
+    }
+    mastery[topic] = round(diagnostic_module_pl(mastery[topic], results, lesson_map_for_module(module_id)), 4)
     return mastery
 
 

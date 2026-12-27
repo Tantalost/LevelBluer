@@ -260,6 +260,28 @@ func _run() -> void:
 	var diagnostic: float = Pretest._update_pl_diagnostic(0.80, false)
 	check(is_equal_approx(snappedf(diagnostic, 0.0001), 0.3333), "[G] Pre-test diagnostic update is uncapped and has no P(T) (0.80 -> 0.3333)")
 	check(is_equal_approx(snappedf(Pretest._update_pl_diagnostic(0.10, true), 0.0001), 0.3333), "[G] Pre-test diagnostic correct-answer update is unchanged")
+	var mod1_bank: Array = Pretest._bank_for("mod_01")
+	var ans_first_ten: Array = []
+	var ans_last_five: Array = []
+	var ans_first_twelve: Array = []
+	for q_variant: Variant in mod1_bank:
+		var q: Dictionary = q_variant as Dictionary
+		var qid: int = int(q.get("id", 0))
+		var right_ans: Variant = q.get("answer")
+		var wrong_ans: int = (int(right_ans) + 1) % (q.get("options", []) as Array).size()
+		ans_first_ten.append({"id": qid, "answer": right_ans if qid <= 10 else wrong_ans})
+		ans_last_five.append({"id": qid, "answer": right_ans if qid >= 11 else wrong_ans})
+		ans_first_twelve.append({"id": qid, "answer": right_ans if qid <= 12 else wrong_ans})
+	var res_10: Dictionary = Pretest.grade("mod_01", ans_first_ten, 0.0)
+	var res_5: Dictionary = Pretest.grade("mod_01", ans_last_five, 0.0)
+	var res_12: Dictionary = Pretest.grade("mod_01", ans_first_twelve, 0.0)
+	var ans_first_twelve_rev: Array = ans_first_twelve.duplicate()
+	ans_first_twelve_rev.reverse()
+	var res_12_rev: Dictionary = Pretest.grade("mod_01", ans_first_twelve_rev, 0.0)
+	check(is_equal_approx(float(res_10.get("p_l", -1.0)), 0.2213), "[G] Option A: mod_01 10/15 (Q1-Q10 right) yields 0.2213, not 0.01")
+	check(is_equal_approx(float(res_5.get("p_l", -1.0)), 0.0109), "[G] Option A: mod_01 5/15 (Q11-Q15 right) yields 0.0109, not 0.9491")
+	check(is_equal_approx(float(res_12.get("p_l", -1.0)), 0.5150), "[G] Option A: mod_01 12/15 (Q1-Q12 right) yields 0.5150 (Medium), not 0.1619")
+	check(is_equal_approx(float(res_12_rev.get("p_l", -1.0)), float(res_12.get("p_l", -2.0))), "[G] Option A: pre-test diagnostic is order-independent")
 
 	print("== H. Delayed pretest acknowledgement keeps the server grade and later answers ==")
 	fresh()

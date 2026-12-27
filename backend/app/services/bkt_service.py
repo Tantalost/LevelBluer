@@ -68,6 +68,22 @@ def update_pl(
     return learned
 
 
+def _unclamped_evidence_posterior(
+    p_l: float,
+    is_correct: bool,
+    p_g: float = P_G,
+    p_s: float = P_S,
+) -> float:
+    """Raw Bayesian evidence update with no intermediate [0.01, 0.99] clamping."""
+    if is_correct:
+        numer = p_l * (1.0 - p_s)
+        denom = numer + (1.0 - p_l) * p_g
+    else:
+        numer = p_l * p_s
+        denom = numer + (1.0 - p_l) * (1.0 - p_g)
+    return numer / denom if denom > 0 else p_l
+
+
 def update_pl_diagnostic(
     p_l: float,
     is_correct: bool,
@@ -76,6 +92,40 @@ def update_pl_diagnostic(
 ) -> float:
     """Pre-test only: Bayesian evidence update with no learning transition (P(T)=0)."""
     return clamp_pl(_evidence_posterior(p_l, is_correct, p_g=p_g, p_s=p_s))
+
+
+def diagnostic_module_pl(
+    prior_pl: float,
+    question_results: dict[int, bool],
+    lesson_map: tuple[tuple[int, ...], ...] | list[list[int]] | None = None,
+    p_g: float = P_G,
+    p_s: float = P_S,
+) -> float:
+    """Order-independent pre-test diagnostic BKT across lesson objectives.
+
+    Folds unclamped Bayesian updates (P(T)=0) separately for each lesson in
+    ``lesson_map``, averages the lesson posteriors, and clamps once at the end.
+    """
+    start_pl = clamp_pl(prior_pl)
+    if lesson_map:
+        lesson_qs: dict[int, list[int]] = {}
+        for qid, lessons in enumerate(lesson_map, start=1):
+            if qid not in question_results:
+                continue
+            for lesson_idx in lessons:
+                lesson_qs.setdefault(lesson_idx, []).append(qid)
+        lesson_posteriors: list[float] = []
+        for lesson_idx in sorted(lesson_qs):
+            p = start_pl
+            for qid in sorted(lesson_qs[lesson_idx]):
+                p = _unclamped_evidence_posterior(p, question_results[qid], p_g=p_g, p_s=p_s)
+            lesson_posteriors.append(p)
+        if lesson_posteriors:
+            return clamp_pl(sum(lesson_posteriors) / len(lesson_posteriors))
+    p = start_pl
+    for qid in sorted(question_results):
+        p = _unclamped_evidence_posterior(p, question_results[qid], p_g=p_g, p_s=p_s)
+    return clamp_pl(p)
 
 
 def average_pl(mastery: dict[str, float]) -> float:
