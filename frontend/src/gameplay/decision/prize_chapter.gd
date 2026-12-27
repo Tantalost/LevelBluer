@@ -85,6 +85,41 @@ const STORY: Array[Dictionary] = [
 	{"thought":true, "who":"John","face":4,"bg":"intro_morning","caption":"Before the tap.\nPause the memory. Follow the records.","voice":"v1794711277/levelblue/voice/mod_01/ch_04/M01_CH04_09_John.mp3", "line":"The morning hasn't moved on.\nWe're reconstructing the evidence."}
 ]
 
+const ReportRules: GDScript = preload("res://src/gameplay/decision/investigation_report_rules.gd")
+
+static func report_definition(_state: Dictionary) -> Dictionary:
+	var records: Dictionary = {}
+	for entry: Dictionary in TIMELINE:
+		records[entry.id] = [entry.label.split(" · ")[0],entry.time+"  /  "+entry.label]
+	for pin: Dictionary in PINS:
+		if pin.id in ["group","earlier","amount"]:
+			records[pin.id] = [str(pin.text).get_slice("\n",0),pin.text]
+	var sections: Array[Dictionary] = [
+		{"id":"interval","title":"The two-minute gap","statement":"What arrived exactly two minutes before the prize email?",
+		"anchor":"08:14:00  /  Prize email","prompt":"Find the earlier event in the timeline.","options":["eric","survey","jobert"],"answer":"survey",
+		"choices":["The survey reply came two minutes earlier.","Jobert's status proves he sent the prize.","Eric was the only person online."],"supported":0,
+		"explanation":"The survey reply arrived at 08:12. The prize came at 08:14. Last-seen times show activity, not who sent an email."},
+		{"id":"audience","title":"The coffee detail","statement":"Who could have known I missed my coffee?",
+		"anchor":"“Still missing your coffee, John?”","prompt":"Find where I mentioned coffee earlier.","options":["amount","earlier","group"],"answer":"group",
+		"choices":["Only Eric heard about it.","Only the survey client had that detail.","Anyone in the group could have read it."],"supported":2,
+		"explanation":"The coffee comment was in the group chat. The prize message echoes it, but that detail was visible to more than one person."},
+		{"id":"pattern","title":"A familiar mistake","statement":"How much can I infer from the spelling in the prize email?",
+		"anchor":"“To recieve your prize…”","prompt":"Find the same wording in an earlier email.","options":["earlier","amount","eric"],"answer":"earlier",
+		"choices":["The typo identifies one writer.","The emails share a clue worth reporting.","The matching spelling confirms the prize."],"supported":1,
+		"explanation":"Both emails spell receive as ‘recieve’. Report the repeated wording alongside the timing. Neither identifies the author."}
+	]
+	var drafts: Array = [
+		["The survey reply came at 08:12.","Jobert's status proves he sent the prize.","The prize arrived at 08:14."],
+		["Only Eric could have known.","I mentioned coffee in the club chat.","The prize email mentioned coffee too."],
+		["The survey email says ‘recieve’.","The prize repeats the spelling.","That proves the same person wrote both."]
+	]
+	for i: int in sections.size():
+		var part: Dictionary = sections[i]
+		var cut: String = part.id + "_cut"
+		part.merge({"game":"redact","lines":drafts[i],"inputs":{cut:["0","1","2"],part.id:part.options},
+			"solution":{cut:["1","0","2"][i],part.id:part.answer}})
+	return ReportRules.dossier(TITLE,records,sections)
+
 static func fresh() -> Dictionary:
 	return {"performance_version":1,"star_tracking":true,"star_blocked":[],"hotspot_order":[],"version":1,"beat":0,"phase":"day","read":[],"sorted":[],"flags":[],"domains":[],"captures":[],"timeline_order":["","","",""],"timeline_checked":[],"connections":[],"wrong_pairs":[],"notes":[],"minutes_draft":"","event_draft":"","mistakes":0,"hint_used":false,"sealed":false,"claimed":false,"completed":false,"next_chapter_unlocked":false,"reward":0,"perk_run":{}}
 
@@ -146,6 +181,8 @@ static func clean(raw: Dictionary) -> Dictionary:
 		state.reward = BASE_REWARD + (CLEAN_BONUS if Perks.status(state.perk_run, state.hint_used) != "assisted" and state.mistakes == 0 else 0)
 	elif state.phase in ["sleep","closing","done"] and not state.sealed: state.phase = "seal"
 	elif state.phase in ["closing","done"] and not state.claimed: state.phase = "sleep"
+	if raw.get("report") is Dictionary:
+		state.report = ReportRules.clean(report_definition(state),raw.report)
 	Rewards.track(state, raw, ID)
 	if state.completed and state.performance_version == 1:
 		state.reward = Rewards.base(ID, state)

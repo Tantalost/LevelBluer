@@ -126,6 +126,41 @@ const CHAT_MESSAGES: Array[Dictionary] = [
 	{"who":"Eric","face":1,"text":"The chair investigation remains open."}
 ]
 
+const ReportRules: GDScript = preload("res://src/gameplay/decision/investigation_report_rules.gd")
+
+static func report_definition(_state: Dictionary) -> Dictionary:
+	var real: Dictionary = message("real")
+	var fake: Dictionary = message("fake")
+	var records: Dictionary = {
+		"original":["Earlier From",real.address], "new":["New From",fake.address],
+		"subject":["Subject",fake.subject], "route":["Reply-To",fake.reply],
+		"signature":["Sign-off",fake.signature], "request":["Membership warning",fake.body],
+		"meeting":["Meeting reminder",real.body], "joke":["Dan in chat","Same format every time. I could write one in my sleep."]
+	}
+	var sections: Array[Dictionary] = [
+		{"id":"identity","title":"Sender check","statement":"Did this come from the same address as Sir Rham's earlier email?",
+		"anchor":real.address,"prompt":"Find the new sender address.","options":["subject","new","signature"],"answer":"new",
+		"choices":["The same name confirms the sender.","Sir Rham's mailbox was taken over.","The new address uses a digit in place of a letter."],"supported":2,
+		"explanation":"In schoo1.example, the last character before the dot is 1. The earlier domain ends with L. A copied name can hide that change."},
+		{"id":"reply","title":"Reply route","statement":"If I hit Reply, who gets my personal details?",
+		"anchor":fake.address,"prompt":"Find the field that routes my reply.","options":["original","route","subject"],"answer":"route",
+		"choices":["Replies go to a separate, unverified mailbox.","Replies always go to the From address.","The club subject sends it to all members."],"supported":0,
+		"explanation":"Reply-To points to member-support.example. Verify with Sir Rham through his saved contact before sending anything."},
+		{"id":"pressure","title":"The request","statement":"What made me feel I had to send my details right away?",
+		"anchor":fake.subject,"prompt":"Which record puts my membership at risk?","options":["meeting","joke","request"],"answer":"request",
+		"choices":["Dan's joke proves he sent it.","The deadline and threat of removal put pressure on me.","An official subject makes the request safe."],"supported":1,
+		"explanation":"The email gives 24 hours and threatens removal. Anyone could copy the club subject. Dan's joke cannot identify the sender."}
+	]
+	var positions: Array[String] = []
+	var domain: String = str(fake.address).get_slice("@",1)
+	for i: int in domain.length(): positions.append(str(i))
+	sections[0].merge({"game":"scanner","inputs":{"cursor":positions},"solution":{"cursor":str(domain.find("1"))}})
+	sections[1].merge({"game":"mail","inputs":{"recipient":["new","original","route"]},"solution":{"recipient":"route"}})
+	sections[2].merge({"game":"exposure","inputs":{"Full name":["flag"],"Password":["flag"],"Section":["flag"],"Mobile number":["flag"],"Home address":["flag"],"Birth date":["flag"]},
+		"solution":{"Full name":"flag","Section":"flag","Mobile number":"flag","Home address":"flag"}})
+	sections[2].choices[1] = "The removal threat pushed me to share my name, section, mobile number and home address."
+	return ReportRules.dossier(TITLE,records,sections)
+
 static func fresh() -> Dictionary:
 	return {"performance_version":1,"star_tracking":true,"star_blocked":[],"hotspot_order":[],"version":1,"beat":0,"phase":"day","read":[],"sorted":[],"flags":[],"domains":[],"captures":[],"headers":[],"report_draft":"","comparison_seen":[],"mistakes":0,"hint_used":false,"sealed":false,"completed":false,"next_chapter_unlocked":false,"reward":0,"perk_run":{}}
 
@@ -167,6 +202,8 @@ static func clean(raw: Dictionary) -> Dictionary:
 		state.next_chapter_unlocked = true
 		state.reward = BASE_REWARD + (CLEAN_BONUS if Perks.status(state.perk_run, state.hint_used) != "assisted" and state.mistakes == 0 else 0)
 	elif state.phase in ["sleep","closing","done"] and not state.sealed: state.phase = "seal"
+	if raw.get("report") is Dictionary:
+		state.report = ReportRules.clean(report_definition(state),raw.report)
 	Rewards.track(state, raw, ID)
 	if state.completed and state.performance_version == 1:
 		state.reward = Rewards.base(ID, state)

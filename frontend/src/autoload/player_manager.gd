@@ -2427,6 +2427,7 @@ func _merge_unconfirmed_progress(cloud: Dictionary, local: Dictionary, basis_kno
 		# Preserve the original completed exhibit; active attempts merge errors.
 		merged.chapter_progress[SurveyChapter.ID] = SurveyChapter.clean(cloud_survey) if cloud_survey.get("completed", false) else SurveyChapter.merge_attempt(cloud_survey, local_survey)
 	merged["chapter_replay_progress"] = SurveyChapter.merge_attempt(cloud.get("chapter_replay_progress", {}), local.get("chapter_replay_progress", {}))
+	_merge_investigation_reports(merged,local)
 	merged["learning_events"] = _union_events(cloud.get("learning_events", []), local.get("learning_events", []))
 	var merged_evidence: Dictionary = _merge_evidence(cloud.get("learning_evidence", {}), local.get("learning_evidence", {}), evidence_basis_known, evidence_basis_responses, evidence_basis_sessions, evidence_basis_topics)
 	merged["learning_evidence"] = merged_evidence
@@ -2671,6 +2672,35 @@ func _union_dict_keys(cloud_raw: Variant, local_raw: Variant) -> Dictionary:
 			merged[str(key)] = true
 	return merged
 
+
+## Reconcile a saved case file only within the same investigation attempt.
+func _merge_investigation_reports(merged: Dictionary, local: Dictionary) -> void:
+	for field: String in ["chapter_progress","chapter_replays"]:
+		if not local.get(field) is Dictionary: continue
+		if not merged.get(field) is Dictionary: merged[field] = {}
+		for chapter: GDScript in [AdvisorChapter,PayoutChapter,PrizeChapter]:
+			var id: String = chapter.ID
+			if not local[field].get(id) is Dictionary: continue
+			var incoming: Dictionary = local[field][id]
+			if not incoming.get("report") is Dictionary: continue
+			if not merged[field].get(id,{}) is Dictionary: continue
+			var remote: Dictionary = merged[field].get(id,{})
+			if remote.is_empty():
+				merged[field][id] = chapter.clean(incoming)
+				continue
+			var saved: Dictionary = chapter.clean(remote)
+			var draft: Dictionary = chapter.clean(incoming)
+			var run: String = str(saved.perk_run.get("id",""))
+			if saved.sealed or run.is_empty() or draft.perk_run.get("id") != run: continue
+			if draft.phase != "seal" and not draft.sealed: continue
+			if saved.phase != "seal" or draft.sealed:
+				draft.mistakes = maxi(saved.mistakes,draft.mistakes)
+				draft.hint_used = saved.hint_used or draft.hint_used
+				for blocked: String in saved.star_blocked:
+					if not draft.star_blocked.has(blocked): draft.star_blocked.append(blocked)
+				merged[field][id] = draft
+			else:
+				remote.report = chapter.ReportRules.merge(chapter.report_definition(saved),saved.get("report",{}),draft.report)
 
 func _union_missing_keys(cloud_raw: Variant, local_raw: Variant) -> Dictionary:
 	var merged: Dictionary = {}

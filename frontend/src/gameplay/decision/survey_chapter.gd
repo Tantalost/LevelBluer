@@ -180,9 +180,14 @@ static func report_definition(state: Dictionary) -> Dictionary:
 	var sections: Array[Dictionary] = []
 	var titles: Array[String] = ["Unclear payment offer", "Pressure against verification", "Unnecessary personal details"]
 	var statements: Array[String] = [
-		"This offer promises a reward without stating how much John will be paid.",
-		"This request rushes John to reply and discourages him from checking with the school.",
-		"This request asks for John's birth date and home address without explaining why they are needed.",
+		"What was I promised before I started the work?",
+		"Which deadline kept me from checking with the school?",
+		"What did they want to know about me, and why?",
+	]
+	var choices: Array = [
+		["The client agreed to a fixed fee.","The offer left the payment amount open.","The mailbox proves the job was fake."],
+		["The school set the deadline.","The time limit confirmed my slot.","The message pushed me to skip verification."],
+		["They never justified collecting my birth date and address.","The typo tells me who wrote the email.","The reward required proof of my address."]
 	]
 	var explanations: Array[String] = ["The payment amount and client are unclear. A free mailbox alone does not prove fraud.", "The deadline and instruction not to ask the school discourage independent verification.", "A full birth date and home address are requested without a justified purpose. A typo alone does not prove fraud."]
 	for index: int in suspicious_ids().size():
@@ -197,11 +202,25 @@ static func report_definition(state: Dictionary) -> Dictionary:
 			if type == "capture": text = str(source.address) + "\n" + str(source.subject) + "\n\n" + str(source.body) + "\n" + str(source.phrase)
 			items[key] = {"title":str(source.subject), "source":str(source.sender), "type":type, "text":text, "available":id in state.get(prerequisite, []), "capture_id":id if type == "capture" else ""}
 			slots.append({"id":key, "label":{"capture":"Message capture", "sender":"Sender note", "excerpt":"Warning-sign excerpt"}[type], "answer":key, "prompt":{"capture":"The message showing this", "sender":"Who sent that message", "excerpt":"The wording that supports it"}[type]})
-		sections.append({"title":titles[index], "statement":statements[index], "explanation":explanations[index], "slots":slots})
+		sections.append({"id":id,"title":titles[index],"statement":statements[index],"choices":choices[index],"supported":[1,2,0][index],"explanation":explanations[index],"slots":slots})
 	for id: String in ["club", "library", "receipt"]:
 		var source: Dictionary = message(id)
 		items[id + "_context"] = {"title":str(source.subject), "source":str(source.sender), "type":"excerpt", "text":str(source.body), "available":id in state.get("read", [])}
-	return {"id":"survey_report_v1", "title":"The Survey / Investigation Report", "items":items, "sections":sections}
+	for section: Dictionary in sections:
+		for slot: Dictionary in section.slots:
+			var kind: String = items[slot.answer].type
+			var options: Array[String] = []
+			for item: String in items:
+				if items[item].type == kind and items[item].available: options.append(item)
+			if kind == "excerpt":
+				options = ["survey_excerpt","urgent_excerpt","profile_excerpt"]
+				var context: String = {"survey":"receipt","urgent":"library","profile":"club"}[section.id] + "_context"
+				if items[context].available: options[options.find({"survey":"urgent","urgent":"profile","profile":"survey"}[section.id]+"_excerpt")] = context
+			if kind == "sender" and options.size() > 1: options.push_back(options.pop_front())
+			if kind == "capture": options.reverse()
+			slot.options = options
+			slot.prompt = {"capture":"Which email belongs here?", "sender":"Which address sent it?", "excerpt":"Which words back this up?"}[kind]
+	return {"id":"survey_report_v1", "title":"The Survey", "items":items, "sections":sections}
 const MESSAGES: Array[Dictionary] = [
 	{"id":"club", "sender":"Jobert", "address":"jobert@club.school.example", "subject":"Tomorrow's club meeting", "body":"Meeting at 3 PM in our usual clubroom. The same details are on the club noticeboard. Bring your project notes.", "suspicious":false},
 	{"id":"survey", "sender":"Survey Rewards Team", "address":"survey.rewards@gmail.com", "subject":"Your first survey job", "body":"Thanks for joining!", "suspicious":true, "flag":"pay", "phrase":"Earn big rewards. We will tell you the payment amount after you finish.", "voice":"v1794044482/M01_CH01_22A_John.mp3", "thought":"They want my time, but won't tell me what the job pays. Who is actually hiring me?"},

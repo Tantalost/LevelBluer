@@ -387,6 +387,8 @@ class CommandAnimation extends Control:
 	var age: float = 0.0
 	var running: bool = true
 	var firing: bool = false
+	var missed: bool = false
+	var record_id: String = ""
 	var gentle: bool = false
 	var durations: PackedFloat32Array = [.25,.40,.80,.45,.70]
 	var curves: PackedFloat32Array = [.25,.22,1.0,.3,.25]
@@ -486,6 +488,8 @@ class CommandAnimation extends Control:
 		var curve: float = fire_curve if firing else curves[mini(int(step),4)]
 		var eased: float = ease(progress,curve)
 		command.text = "> refute \""+evidence_title+"\"" if firing else "> evidence.load \""+evidence_title+"\""
+		if effect_style == "hearing":
+			command.hide()
 		if effect_style == "voice_signal" and not firing: command.text = "> voice.verify \""+evidence_title+"\""
 		if effect_style == "document_verify" and not firing: command.text = "> source.compare \""+evidence_title+"\""
 		if effect_style == "paper_reveal" and not firing: command.text = "> reveal.action \""+evidence_title+"\""
@@ -527,6 +531,38 @@ class CommandAnimation extends Control:
 		queue_redraw()
 
 	func _draw() -> void:
+		if effect_style == "hearing" and step == State.EXECUTE:
+			var t: float = age/duration()
+			var hit: Vector2 = size*target_fraction
+			var start: Vector2 = size*source_fraction
+			var flight: float = 1.0 if gentle else ease(minf(t/.56 if missed else t,1.0),1.4)
+			var bounce: float = smoothstep(.56,1.0,t) if missed and not gentle else 0.0
+			var tip: Vector2 = start.lerp(hit,flight)
+			if missed and (t >= .56 or gentle):
+				var red: Color = Color("ff5c5c")
+				draw_rect(Rect2(Vector2.ZERO,size),Color(red,.22))
+				var jolt: float = 0 if gentle else sin((t-.56)*26)*8*u
+				var cut: PackedVector2Array = [Vector2.ZERO,size*Vector2(.41,0),size*Vector2(.28,1),Vector2(0,size.y)]
+				draw_colored_polygon(cut,Color("3d101e"))
+				ConfrontationWidgets.draw_person(self,protagonist,Rect2(jolt,0,size.x*.33,size.y),3,Color("ffb7b7"),false,true)
+				draw_line(cut[1],cut[2],red,5*u)
+				for sign_y: float in [-1.0,1.0]:
+					var v: Vector2 = Vector2(34,34*sign_y)*u
+					draw_line(hit-v,hit+v,BG,15*u)
+					draw_line(hit-v,hit+v,red,8*u)
+				if gentle: return
+				tip += Vector2(-size.x*.22*bounce,size.y*.29*bounce-sin(PI*bounce)*size.y*.15)
+			elif not gentle:
+				var normal: Vector2 = (hit-start).normalized().orthogonal()*u
+				for side: int in [-1,1]:
+					draw_line(start+normal*side*21,tip,Color(CYAN,.6),3*u)
+				draw_line(start,tip,CYAN,7*u)
+				draw_line(start,tip,CREAM,3*u)
+			var edge: float = clampf(size.x*.09,54*u,108*u)
+			var tilt: float = 0 if gentle else .3*sin(PI*flight)-1.45*bounce
+			draw_set_transform(tip,tilt,Vector2.ONE*(1+.24*sin(PI*flight)))
+			RecordCard.paint(self,Vector2(edge,edge*1.08),record_id,1.0-bounce)
+			return
 		if step == State.ANTICIPATION:
 			var p: float = clampf(age/duration(),0,1)
 			if effect_style == "voice_signal":
@@ -561,6 +597,7 @@ class CommandAnimation extends Control:
 			draw_rect(Rect2(x,command_bounds.position.y-6*u,10*u,3*u),CYAN)
 
 class RebuttalImpact extends Control:
+	var hit_fraction: Vector2 = Vector2(.47,.48)
 	var effect_style: String = ""
 	var protagonist: String = "John"
 	var counter_art_id: String = "john_counter_lettered_v1"
@@ -572,7 +609,7 @@ class RebuttalImpact extends Control:
 		var u: float = ConfrontationWidgets.unit(self)
 		draw_rect(Rect2(Vector2.ZERO,size),BG)
 		if elapsed < .55:
-			var hit: Vector2 = size*Vector2(.47,.48)
+			var hit: Vector2 = size*hit_fraction
 			if effect_style == "voice_signal":
 				var strength: float = 1.0 if gentle else 1.0-smoothstep(.22,.55,elapsed)
 				ConfrontationWidgets.draw_voice_signal(self,Rect2(size * Vector2(.08,.60),size * Vector2(.84,.25)),elapsed,gentle,Color(CYAN,.75),strength)
@@ -586,6 +623,13 @@ class RebuttalImpact extends Control:
 				draw_string(UI.FONT,Vector2(20*u,command_point.y-28*u),"> refute \""+evidence+"\"",HORIZONTAL_ALIGNMENT_CENTER,size.x-40*u,ceili(23*u),CYAN)
 				return
 			var spread: float = 0 if gentle else clampf((elapsed-.22)/.33,0,1)
+			if effect_style == "hearing" and not gentle:
+				for i: int in 26:
+					var ray: Vector2 = Vector2.from_angle(i*2.4)
+					var tip: Vector2 = hit+ray*size.y*(.1+spread*(.4+i%5*.19))
+					var length: float = (1.0-spread)*(20+i%6*16)*u
+					var shard: PackedVector2Array = [tip,tip-ray*length,tip+ray.orthogonal()*length*.13]
+					if length > u: draw_colored_polygon(shard,Color(ORANGE if i%3 else CYAN,1.0-spread))
 			for index: int in 18:
 				var direction: Vector2 = Vector2((index%6-2.5)*.4,(-1 if index%2 else 1)*.6)
 				var pixel: Vector2 = hit+direction*(20+spread*size.x*.5)
@@ -594,7 +638,8 @@ class RebuttalImpact extends Control:
 				draw_string(UI.FONT,Vector2(20*u,hit.y),phrase,HORIZONTAL_ALIGNMENT_CENTER,size.x-40*u,ceili(24*u),ORANGE)
 				return
 			var words: PackedStringArray = phrase.split(" ")
-			var word_x: float = (size.x-UI.FONT.get_string_size(phrase,HORIZONTAL_ALIGNMENT_LEFT,-1,ceili(24*u)).x)*.5
+			var center_x: float = hit.x if effect_style == "hearing" else size.x*.5
+			var word_x: float = center_x-UI.FONT.get_string_size(phrase,HORIZONTAL_ALIGNMENT_LEFT,-1,ceili(24*u)).x*.5
 			for index: int in words.size():
 				var origin: Vector2 = Vector2(word_x,hit.y)
 				word_x += UI.FONT.get_string_size(words[index]+" ",HORIZONTAL_ALIGNMENT_LEFT,-1,ceili(24*u)).x
@@ -625,6 +670,7 @@ class RebuttalImpact extends Control:
 		draw_string(UI.FONT,Vector2(size.x*.04,footer_y),"CLAIM REFUTED   /   +15",HORIZONTAL_ALIGNMENT_LEFT,-1,ceili(20*u),CYAN)
 
 class CastPanel extends Control:
+	const OPENING_SECONDS: float = 2.4
 	var backdrop: String = "hearing_debate_v1"
 	var participants: PackedStringArray = ["John","Eric","Jobert"]
 	var protagonist: String = "John"
@@ -635,10 +681,145 @@ class CastPanel extends Control:
 	var gentle: bool = false
 	var reflecting: bool = false
 	var pose_override: int = -1
+	var arena: bool = false
+	var entrance: float = 0.0
+	var previous_angle: float = 0.0
+	var speaker_angle: float = 0.0
+
+	func focus_on(person: String, first: bool) -> void:
+		var angle: float = TAU * participants.find(person) / participants.size()
+		previous_angle = angle if first else _camera_angle()
+		speaker_angle = previous_angle + wrapf(angle-previous_angle,-PI,PI)
+
+	func _camera_angle() -> float:
+		return speaker_angle if gentle else lerpf(previous_angle,speaker_angle,smoothstep(0,.48,transition))
+
+	func _arena() -> void:
+		# Project the seats and the desk from the same orbit, then push in on the floor speaker.
+		var age: float = OPENING_SECONDS if gentle else OPENING_SECONDS-entrance
+		var zoom: float = (1.0 if entrance <= 0 else 0.0) if gentle else 1.0-smoothstep(0,.68,entrance)
+		var angle: float = _camera_angle() - (PI/6 if gentle else .45+.16*entrance/OPENING_SECONDS)*(1-zoom)
+		var origin: Vector2 = size*Vector2(lerpf(.5,.245,zoom),lerpf(.63,1.23,zoom))
+		var radii: Vector2 = size*Vector2(lerpf(.385,.235,zoom),lerpf(.205,.29,zoom))
+		draw_rect(Rect2(Vector2.ZERO,size),Color(BG,lerpf(.96,.35,smoothstep(0,1.3,age))))
+		var light: Vector2 = Vector2(origin.x,0)
+		for side: int in [-1,1]:
+			var ray: PackedVector2Array = [light,light+Vector2(side*size.x*.08,0),origin+Vector2(side*size.x*.33,0),origin]
+			draw_colored_polygon(ray,Color(CYAN,.09*smoothstep(.38,1.0,age)))
+		var seats: Array[Vector3] = []
+		for index: int in participants.size():
+			var a: float = TAU*index/participants.size()-angle
+			seats.append(Vector3(sin(a),cos(a),index))
+		seats.sort_custom(func(a: Vector3,b: Vector3) -> bool: return a.y < b.y)
+		var trace: float = smoothstep(0,.91,age)
+		for ring: int in 5:
+			var rim: PackedVector2Array = []
+			var radius: float = [1.0,.98,.81,.39,.33][ring]
+			for mark: int in 80:
+				rim.append(origin+Vector2.from_angle(mark*TAU/80.0-PI*.5)*radii*radius)
+			if ring == 0:
+				var apron: PackedVector2Array = rim.duplicate()
+				for point: int in apron.size(): apron[point].y += size.y*.049
+				draw_colored_polygon(apron,BG)
+				draw_polyline(apron,Color(CYAN,.42*trace),2*u,true)
+				draw_colored_polygon(rim,Color(PANEL,.97))
+			rim.append(rim[0])
+			var lit: PackedVector2Array = rim.slice(0,2+floori(trace*79))
+			if ring == 1:
+				draw_polyline(lit,Color(CYAN,.13),12*u,true)
+				if trace < 1: draw_circle(lit[-1],5*u,CREAM)
+			draw_polyline(lit,Color(CYAN,.9 if ring in [1,3] else .36),u*(3 if ring == 1 else 1),true)
+		for mark: int in 48:
+			var ray: Vector2 = Vector2.from_angle(mark*TAU/48.0)*radii
+			draw_line(origin+ray*.83,origin+ray*(.96 if mark%4==0 else .88),Color(CYAN,.42*trace),2*u)
+		if zoom < .6: _project_round(origin,radii,age,zoom)
+		# Below the rail on entry, then behind the speaker in the close-up.
+		if zoom < .75: seats.reverse()
+		for seat: Vector3 in seats:
+			var delay: float = .10+posmod(int(seat.z)-2,participants.size())*.125
+			_seat(seat,origin,radii,zoom,smoothstep(delay,delay+.26,age))
+		if zoom > 0:
+			var shade: PackedVector2Array = [size*Vector2(.58,0),Vector2(size.x,0),size,size*Vector2(.38,1)]
+			draw_colored_polygon(shade,Color(BG,.56*zoom))
+			draw_line(shade[0],shade[3],Color(CYAN,.34*zoom),2*u)
+
+	func _project_round(origin: Vector2, radii: Vector2, age: float, zoom: float) -> void:
+		var lift: float = smoothstep(.57,1.06,age)
+		var strength: float = lift*(1.0-smoothstep(.0,.6,zoom))
+		if strength <= 0: return
+		var focus: Vector2 = origin-Vector2(0,size.y*.052*lift)
+		var base: Vector2 = radii*Vector2(.265,.27)
+		var foot: Vector2 = origin+Vector2(0,base.y*.55)
+		_beam(foot,base.x,1.45,size.y*.44,.27*strength)
+		_beam(foot,base.x*.7,1.2,size.y*.30,.18*strength)
+		for i: int in 26:
+			var p: float = fposmod(i*.37+age*.55,1.0)
+			var point: Vector2 = origin+Vector2(sin(i*7.3)*base.x*1.15,-p*size.y*.32)
+			draw_line(point,point-Vector2(0,(3+i%6)*u),Color(CYAN,.72*strength*(1-p)),2*u)
+		var pixels: int = ceili(minf(size.y*.143,size.x*.084))
+		var text_at: Vector2 = focus+Vector2(-base.x,pixels*.45)
+		draw_string_outline(UI.TITLE,text_at,"01",HORIZONTAL_ALIGNMENT_CENTER,base.x*2,pixels,ceili(8*u),Color(BG,strength))
+		draw_string(UI.TITLE,text_at+Vector2(0,4*u),"01",HORIZONTAL_ALIGNMENT_CENTER,base.x*2,pixels,Color(CYAN,strength))
+		draw_string(UI.TITLE,text_at,"01",HORIZONTAL_ALIGNMENT_CENTER,base.x*2,pixels,Color(CREAM,strength))
+		for side: int in [-1,1]:
+			for i: int in 3:
+				var tip: Vector2 = focus+Vector2(side*(pixels*1.21+i*10*u),0)
+				draw_polyline(PackedVector2Array([tip+Vector2(side*6,-9)*u,tip,tip+Vector2(side*6,9)*u]),Color(CYAN,strength*(1-i*.25)),3*u,true)
+
+	func _beam(base: Vector2, half: float, taper: float, height: float, strength: float) -> void:
+		var beam: PackedVector2Array = [base-Vector2(half,0),base+Vector2(half,0),base+Vector2(half*taper,-height),base-Vector2(half*taper,height)]
+		var color: Color = Color(CYAN,strength)
+		draw_polygon(beam,PackedColorArray([color,color,Color(CYAN,0),Color(CYAN,0)]))
+
+	func _seat(seat: Vector3, origin: Vector2, radii: Vector2, zoom: float, lit: float) -> void:
+		var person: String = participants[int(seat.z)]
+		var depth: float = (1.0-seat.y)*.5
+		var focus: float = smoothstep(.48,1,seat.y)*zoom
+		var base: Vector2 = origin+Vector2(seat.x,-seat.y)*radii
+		base.y += (1.0-zoom)*size.y*.095*maxf(-seat.y,0)
+		base.y += zoom*size.y*(maxf(-seat.y,0)*.6+.12*focus-.39*smoothstep(.0,.42,seat.y)*(1-focus))
+		var h: float = size.y*lerpf(.28+.08*depth+.11*zoom,1.04,focus)
+		if base.y-h > size.y or base.x+h < 0 or base.x-h > size.x: return
+		var w: float = minf(size.x*lerpf(.186,.49,focus),h*1.18)
+		var tint: Color = Color(.67,.79,.91).lerp(Color(.25,.36,.53),zoom).lerp(Color.WHITE,focus)
+		# Keep the right-hand testimony clear as the next witness leaves the shot.
+		var opacity: float = 1.0-smoothstep(.37,.445,base.x/size.x)*zoom
+		if opacity <= 0: return
+		tint = Color("09162d").lerp(tint,lit)
+		tint.a = opacity
+		if zoom < .7:
+			_beam(base,w*.48,.57,h*1.57,opacity*lit*(.18+.65*(1-lit)))
+		var pose: int = 0
+		if person == speaker:
+			pose = pose_override if pose_override >= 0 else (1 if speaker == "Jobert" else 0)
+		elif person == "Mika": pose = 2
+		elif person == "John": pose = 4
+		ConfrontationWidgets.draw_person(self,person,Rect2(base-Vector2(w*.5,h),Vector2(w,h)),pose,tint,false,true)
+		var lip: Vector2 = base-Vector2(0,h*.09)
+		var half: float = minf(size.x*.105,maxf(39*u,h*.45))
+		var post: Vector2 = Vector2(half*.78,size.y*.095)
+		var desk: PackedVector2Array = [lip-Vector2(half,0),lip+Vector2(half,0),lip+post,lip+Vector2(-post.x,post.y)]
+		var edge: Color = Color(BORDER.lerp(CYAN,lit),opacity)
+		draw_colored_polygon(desk,Color(PANEL.lerp(CARD,lit),opacity))
+		draw_polyline(desk,edge,u)
+		draw_line(desk[0],desk[1],Color(CYAN,.13*lit*opacity),9*u)
+		draw_line(desk[0],desk[1],edge,3*u)
+		draw_line(desk[3],desk[2],Color(BORDER,opacity),3*u)
+		draw_line(lip+Vector2(-half*.26,post.y),lip+Vector2(half*.26,post.y),edge,3*u)
+		if zoom < .2:
+			draw_string(UI.FONT,lip+Vector2(-half,post.y*.66),person.to_upper(),HORIZONTAL_ALIGNMENT_CENTER,half*2,ceili(clampf(size.y/u*.04,13,19)*u),Color(CREAM,lit))
+
 	func _draw() -> void:
 		var background: Texture2D = AssetManager.get_texture(backdrop)
 		draw_rect(Rect2(Vector2.ZERO,size),BG)
-		if background != null: draw_texture_rect(background,Rect2(Vector2.ZERO,size),false)
+		if background != null:
+			var framing: Rect2 = Rect2(Vector2.ZERO,size)
+			if arena and not reflecting and not gentle:
+				framing = Rect2(-size*Vector2(.085+.08*sin(_camera_angle()),.035),size*Vector2(1.17,1.07))
+			draw_texture_rect(background,framing,false)
+		if arena and not reflecting:
+			if size.x > 0 and size.y > 0: _arena()
+			return
 		for index: int in 12:
 			var x: float = index*size.x/11
 			draw_line(Vector2(x,0),Vector2(x-size.x*.22,size.y),Color(BORDER,.65),u)
@@ -666,10 +847,69 @@ class CastPanel extends Control:
 		if AssetManager.get_texture(ConfrontationWidgets.portrait_asset(speaker)) == null:
 			draw_string(UI.FONT,Vector2(size.x*.28,size.y*.43),"CAMERA OFF / "+speaker.to_upper(),HORIZONTAL_ALIGNMENT_LEFT,-1,ceili(20*u),CYAN)
 
+## A card keeps its full rectangular touch area even when its illustration tilts.
+class RecordCard extends Button:
+	var record: String
+	var lift: float = 0
+	var lean: float = 0
+	var start: Vector2 = Vector2.INF
+
+	func _draw() -> void:
+		var middle: Vector2 = size*.5
+		middle.y -= size.y*.14*lift
+		draw_set_transform(middle,lean*(1.0-lift),Vector2.ONE*(1.0+lift*.06))
+		paint(self,size,record,lift)
+
+	static func paint(canvas: Control, area: Vector2, id: String, active: float) -> void:
+		var half: Vector2 = area*.5
+		var s: float = minf(area.x,area.y)/80.0
+		var cut: float = 10*s
+		var face: PackedVector2Array = [Vector2(-half.x,-half.y+cut),-half+Vector2(cut,0),Vector2(half.x,-half.y),half-Vector2(0,cut),half-Vector2(cut,0),Vector2(-half.x,half.y),Vector2(-half.x,-half.y+cut)]
+		var ink: Color = CREAM.lerp(INK,active)
+		var accent: Color = CYAN.lerp(Color("0d6572"),active)
+		var fill: Color = Color("132a4b").lerp(CREAM,active)
+		var stroke: float = 3.5*s
+		if active > 0:
+			canvas.draw_polyline(face,Color(CYAN,active*.23),14*s,true)
+			canvas.draw_polyline(face,Color(CYAN,active*.55),7*s,true)
+		canvas.draw_colored_polygon(face.slice(0,6),fill)
+		canvas.draw_polyline(face,Color("5081aa").lerp(CYAN,active),2.4*s,true)
+		canvas.draw_line(Vector2(-half.x+cut,-half.y),Vector2(half.x*.55,-half.y),CYAN,4*s)
+		var caption: String = ""
+		var c: Vector2 = Vector2(0,-area.y*.11)
+		match id:
+			"domain":
+				caption = "DOMAIN"
+				canvas.draw_rect(Rect2(c-Vector2(21,14)*s,Vector2(42,28)*s),ink,false,stroke)
+				canvas.draw_polyline(PackedVector2Array([c+Vector2(-20,-13)*s,c+Vector2(0,2)*s,c+Vector2(20,-13)*s]),ink,stroke,true)
+				canvas.draw_circle(c+Vector2(18,11)*s,10*s,accent)
+				canvas.draw_line(c+Vector2(18,5)*s,c+Vector2(18,12)*s,fill,stroke)
+				canvas.draw_circle(c+Vector2(18,16)*s,1.8*s,fill)
+			"coffee":
+				caption = "CHAT"
+				canvas.draw_rect(Rect2(c-Vector2(19,10)*s,Vector2(32,21)*s),ink,false,stroke)
+				canvas.draw_arc(c+Vector2(14,0)*s,8*s,-PI*.5,PI*.5,14,ink,stroke,true)
+				canvas.draw_line(c+Vector2(-23,17)*s,c+Vector2(18,17)*s,accent,stroke)
+				for x: int in [-10,0,10]:
+					canvas.draw_line(c+Vector2(x-4,-15)*s,c+Vector2(x-1,-22)*s,accent,stroke,true)
+			"borrow":
+				caption = "LOAN"
+				canvas.draw_rect(Rect2(c-Vector2(22,12)*s,Vector2(44,24)*s),ink,false,stroke)
+				canvas.draw_arc(c,7*s,0,TAU,24,accent,stroke,true)
+				for x: int in [-15,15]: canvas.draw_circle(c+Vector2(x,0)*s,2.5*s,ink)
+				canvas.draw_line(c+Vector2(-17,18)*s,c+Vector2(18,18)*s,accent,stroke)
+			"short":
+				caption = "LINK"
+				for side: int in [-1,1]:
+					canvas.draw_arc(c+Vector2(10,-8)*side*s,12*s,0,TAU,24,ink,stroke,true)
+				canvas.draw_line(c+Vector2(-10,8)*s,c+Vector2(10,-8)*s,accent,stroke*1.3,true)
+		canvas.draw_string(UI.FONT,Vector2(-half.x,half.y-8*s),caption,HORIZONTAL_ALIGNMENT_CENTER,area.x,ceili(15*s),ink)
+
 class DebateStage extends Control:
 	var case_data: GDScript = Case
 	signal rebuttal_submitted(evidence: String, weak_point: String)
 	signal evidence_requested
+	signal evidence_picked(id: String)
 	signal hold_requested
 	signal reflection_finished
 	var selected: String = ""
@@ -696,6 +936,17 @@ class DebateStage extends Control:
 	var entrance: float = 0.0
 	var gentle: bool = false
 	var _speaker: String = ""
+	var arena: bool = false
+	var alternate: Button
+	var alternate_phrase: String = ""
+	var alternate_text: RichTextLabel
+	var selector: Control
+	var cards: Array[RecordCard] = []
+	var record_title: Label
+	var instruction: Label
+	var frozen: bool = false
+	var line_age: float = 1
+	var current_line: String = ""
 
 	func build(scale_unit: float) -> void:
 		u = scale_unit
@@ -705,6 +956,7 @@ class DebateStage extends Control:
 		portraits.u = u
 		portraits.backdrop = str(case_data.PRESENTATION.get("backdrop","hearing_debate_v1"))
 		portraits.participants = PackedStringArray(case_data.PRESENTATION.get("cast",["John","Eric","Jobert"]))
+		portraits.arena = arena
 		portraits.protagonist = str(case_data.PRESENTATION.get("protagonist","John"))
 		portraits.round_index = round_index
 		portraits.gentle = gentle
@@ -797,16 +1049,202 @@ class DebateStage extends Control:
 		banner.add_theme_stylebox_override("normal",UI.box(Color("153b37"),CYAN,ceili(12*u)))
 		banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		add_child(banner)
+		if arena: _build_arena()
 		resized.connect(_arrange)
 		_arrange.call_deferred()
+
+	func _build_arena() -> void:
+		# Two independent, generous tap areas. Neither style gives away the contradiction.
+		alternate = target.duplicate(0) as Button
+		alternate.name = "OtherClaim"
+		alternate_text = alternate.get_child(0) as RichTextLabel
+		alternate.pressed.connect(func() -> void: rebuttal_submitted.emit(selected,alternate_phrase))
+		claim_stack.add_child(alternate)
+		claim_stack.move_child(alternate,target.get_index())
+		claim_panel.add_theme_stylebox_override("panel",StyleBoxEmpty.new())
+		claim_stack.add_theme_constant_override("separation",ceili(6*u))
+		var font_size: int = ceili(clampf(get_viewport_rect().size.x/u*.024,17,30)*u)
+		for line: RichTextLabel in [claim_text,alternate_text]:
+			line.add_theme_font_size_override("normal_font_size",font_size)
+			line.fit_content = false
+			line.offset_left = 18*u
+			line.offset_right = -12*u
+			line.offset_top = 9*u
+			line.offset_bottom = -3*u
+		for chip: Button in [alternate,target]:
+			for skin: String in ["normal","hover","pressed","focus","disabled"]:
+				var band: StyleBoxFlat = UI.box(Color("09172bf5") if skin != "pressed" else CARD,Color("80572d"),0)
+				band.border_width_left = ceili(5*u)
+				band.border_color = ORANGE if skin == "pressed" else Color("ba813c")
+				band.skew = Vector2(.08,0)
+				chip.add_theme_stylebox_override(skin,band)
+		statement.add_theme_font_size_override("font_size",font_size)
+		statement.add_theme_stylebox_override("normal",UI.box(Color("050b18db"),BORDER,ceili(12*u)))
+		var plate: StyleBoxFlat = UI.box(CYAN,CYAN,ceili(6*u))
+		plate.skew = Vector2(.18,0)
+		name_strip.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		name_strip.autowrap_mode = TextServer.AUTOWRAP_OFF
+		name_strip.add_theme_stylebox_override("normal",plate)
+		name_strip.add_theme_font_size_override("font_size",ceili(18*u))
+		banner.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+		banner.add_theme_constant_override("outline_size",ceili(7*u))
+		banner.add_theme_color_override("font_outline_color",BG)
+		banner.add_theme_color_override("font_color",CREAM)
+		banner.add_theme_color_override("font_shadow_color",Color("177d8c"))
+		banner.add_theme_constant_override("shadow_offset_y",ceili(4*u))
+		banner.draw.connect(_title_wings)
+		banner.add_theme_font_size_override("font_size",ceili(clampf(get_viewport_rect().size.x/u*.043,26,54)*u))
+		selector = Control.new()
+		selector.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		selector.draw.connect(_draw_selector)
+		add_child(selector)
+		move_child(selector,load_button.get_index())
+		for id: String in case_data.ROUNDS[round_index].options:
+			var card: RecordCard = RecordCard.new()
+			card.record = id
+			card.name = "Record_"+id
+			card.accessibility_name = str(case_data.exhibit(id).title)
+			for skin: String in ["normal","hover","pressed","focus","disabled"]:
+				card.add_theme_stylebox_override(skin,StyleBoxEmpty.new())
+			card.gui_input.connect(_card_input.bind(card))
+			card.pressed.connect(evidence_picked.emit.bind(id))
+			selector.add_child(card)
+			cards.append(card)
+		record_title = ConfrontationWidgets.copy("",u,CREAM,ceili(clampf(get_viewport_rect().size.x/u*.021,17,26)))
+		record_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		selector.add_child(record_title)
+		instruction = ConfrontationWidgets.copy("",u,CYAN,ceili(clampf(get_viewport_rect().size.x/u*.016,14,18)))
+		instruction.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		selector.add_child(instruction)
+		load_button.text = "INSPECT"
+		load_button.accessibility_name = "Inspect evidence"
+		load_button.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		for action: Button in [hold_button,load_button]:
+			action.add_theme_font_size_override("font_size",ceili(17*u))
+			for skin: String in ["normal","hover","pressed","focus","disabled"]:
+				var shade: Color = Color("153b37") if action == load_button else CARD
+				var panel: StyleBoxFlat = UI.box(shade.lightened(.18) if skin == "pressed" else shade,CYAN if action == load_button else Color("53739b"),ceili(4*u))
+				panel.skew = Vector2(.1,0)
+				action.add_theme_stylebox_override(skin,panel)
+
+	func _title_wings() -> void:
+		var span: float = UI.FONT.get_string_size(banner.text,HORIZONTAL_ALIGNMENT_LEFT,-1,banner.get_theme_font_size("font_size")).x*.5
+		var gap: float = span+20*u
+		for side: int in [-1,1]:
+			var tip: Vector2 = banner.size*.5+Vector2(side*gap,0)
+			var across: Vector2 = Vector2(side,0)
+			var h: float = banner.size.y*.19
+			for i: int in 3:
+				var top: Vector2 = tip+across*i*h*.8
+				banner.draw_line(top+Vector2(0,h),top+Vector2(side*h,-h),Color(CYAN,1.0-i*.25),h*.43,true)
+			var end: Vector2 = tip+across*(banner.size.x*.46-gap)
+			banner.draw_line(tip+across*h*3,end,CYAN,2*u)
+			banner.draw_line(tip+across*h*3+Vector2(0,5*u),end+Vector2(0,5*u),Color(CYAN,.38),u)
+
+	func _card_input(event: InputEvent, card: RecordCard) -> void:
+		# Use the event coordinates from the phone's primary touch, including releases
+		# over a neighboring card. Don't also fire the default button on release.
+		if not event is InputEventMouseButton or event.button_index != MOUSE_BUTTON_LEFT: return
+		card.accept_event()
+		if event.pressed:
+			card.start = event.position
+			return
+		var drag: Vector2 = event.position-card.start
+		card.start = Vector2.INF
+		if event.canceled or absf(drag.y) > card.size.y or absf(drag.y) > maxf(20*u,absf(drag.x)): return
+		var id: String = card.record
+		if absf(drag.x) > 32*u:
+			var options: Array = case_data.ROUNDS[round_index].options
+			var from: int = options.find(selected if not selected.is_empty() else id)
+			id = str(options[posmod(from+(-1 if drag.x > 0 else 1),options.size())])
+		evidence_picked.emit(id)
+
+	func _draw_selector() -> void:
+		var width: float = selector.size.x
+		selector.draw_rect(Rect2(Vector2.ZERO,selector.size),Color("050b18fa"))
+		selector.draw_line(Vector2.ZERO,Vector2(width,0),Color(CYAN,.52),2*u)
+		var x: float = record_title.position.x-12*u
+		selector.draw_line(Vector2(x,selector.size.y*.18),Vector2(x,selector.size.y*.82),CYAN,3*u)
+
+	func select_record(id: String) -> void:
+		if selected != id:
+			load_age = 0
+			selected = id
+		record_title.text = "Choose evidence" if id.is_empty() else str(case_data.exhibit(id).title)
+		instruction.text = "Tap a card or swipe" if id.is_empty() else ("Listen for a contradiction" if weak.is_empty() else "Tap a claim to counter")
+		if frozen: instruction.text = "Resume to counter"
+		for card: RecordCard in cards:
+			if card.record == id: selector.move_child(card,-1)
+		_update_cards(0)
+
+	func _update_cards(delta: float) -> void:
+		for card: RecordCard in cards:
+			var to: float = 1.0 if card.record == selected else 0.0
+			if card.lift == to: continue
+			card.lift = to if gentle or frozen else move_toward(card.lift,to,delta*6.5)
+			card.queue_redraw()
+
+	func launch_point(id: String) -> Vector2:
+		for card: RecordCard in cards:
+			if card.record == id:
+				# The flying copy takes over until the screen rebuilds for the result.
+				card.self_modulate.a = .16
+				return card.get_global_rect().get_center()-Vector2(0,card.size.y*.14*card.lift)
+		return load_button.get_global_rect().get_center()
+
+	func _arrange_arena() -> void:
+		var bar: float = clampf(size.y*.235,68*u,112*u)
+		portraits.size = Vector2(size.x,size.y)
+		var slide: float = 0 if gentle else 1-smoothstep(0,.32,line_age)
+		var width: float = size.x*.56
+		var available: float = size.y-bar
+		claim_panel.size.x = width
+		for chip: Button in [target,alternate]:
+			if not chip.visible: continue
+			var line: RichTextLabel = chip.get_child(0) as RichTextLabel
+			var font_size: int = line.get_theme_font_size("normal_font_size")
+			var rows: float = UI.FONT.get_multiline_string_size(line.get_parsed_text(),HORIZONTAL_ALIGNMENT_LEFT,maxf(1,width-31*u),font_size).y
+			chip.custom_minimum_size.y = maxf(48*u,rows+23*u)
+		claim_panel.size.y = claim_stack.get_combined_minimum_size().y
+		claim_panel.position = Vector2(size.x-width-20*u+slide*size.x*.16,maxf(0,(available-claim_panel.size.y)*.53))
+		claim_panel.modulate.a = 1-.9*slide
+		selector.size = Vector2(size.x,bar)
+		selector.position.y = available
+		var button_size: Vector2 = Vector2(clampf(size.x*.122,81*u,144*u),maxf(50*u,bar*.58))
+		hold_button.size = button_size
+		hold_button.position = Vector2(size.x-10*u-button_size.x,available+(bar-button_size.y)*.5)
+		load_button.size = button_size
+		load_button.position = hold_button.position-Vector2(button_size.x+12*u,0)
+		var step: float = clampf(size.x*.092,50*u,bar*.98)
+		var card_size: Vector2 = Vector2(step-2*u,minf(step*1.15,bar*.96))
+		for i: int in cards.size():
+			var card: RecordCard = cards[i]
+			var distance: float = i-(cards.size()-1)*.5
+			card.lean = distance*.095
+			card.position = Vector2(12*u+i*step,(bar-card_size.y)*.5+(absf(distance)-1.5)*bar*.075-4*u)
+			card.size = card_size
+		var text_x: float = step*cards.size()+40*u
+		var field: float = maxf(1,load_button.position.x-text_x-12*u)
+		record_title.position = Vector2(text_x,bar*.05)
+		record_title.size = Vector2(field,bar*.56)
+		instruction.position = Vector2(text_x,bar*.61)
+		instruction.size = Vector2(field,bar*.32)
+		var age: float = CastPanel.OPENING_SECONDS-entrance
+		var sweep: float = 1 if gentle else smoothstep(.68,1.04,age)
+		banner.position = Vector2((sweep-1)*size.x,0)
+		banner.size = Vector2(size.x,size.y*.16)
+		banner.modulate.a = 1 if gentle else sweep*smoothstep(.5,.8,entrance)
 
 	func _arrange() -> void:
 		if not is_instance_valid(portraits): return
 		portraits.position = Vector2.ZERO
+		if arena and not reflecting:
+			_arrange_arena()
+			return
 		portraits.size = Vector2(size.x,maxf(0,size.y-58*u))
 		thought_backdrop.size = portraits.size
 		thought_portrait.size = portraits.size
-		var width: float = size.x*.74
+		var width: float = size.x-16*u if arena and reflecting else size.x*.74
 		claim_panel.position.x = 8*u
 		claim_panel.size.x = width
 		if target.visible:
@@ -814,6 +1252,7 @@ class DebateStage extends Control:
 		var height: float = claim_stack.get_combined_minimum_size().y+20*u
 		claim_panel.position.y = maxf(30*u,size.y-(8*u if reflecting else 66*u)-height)
 		claim_panel.size = Vector2(width,height)
+		if arena and reflecting: claim_panel.position.y = size.y-claim_panel.size.y-4*u
 		load_button.position = Vector2(0,size.y-50*u)
 		load_button.size = Vector2(size.x-92*u,50*u)
 		hold_button.position = Vector2(size.x-84*u,size.y-50*u)
@@ -828,12 +1267,35 @@ class DebateStage extends Control:
 		var area: Vector2 = thought_portrait.size
 		ConfrontationWidgets.draw_person(thought_portrait,portraits.protagonist,Rect2(area.x*.2,-18*u,area.x*.49,area.y*1.15),0)
 
-	func show_statement(speaker: String, text: String, weak_point: String, armed: String, held: bool, face: int = -1) -> void:
+	func show_statement(speaker: String, text: String, weak_point: String, armed: String, held: bool, face: int = -1, other: String = "", recall: bool = false) -> void:
 		if _speaker != speaker:
+			if arena: portraits.focus_on(speaker,_speaker.is_empty() or _speaker == "John")
 			transition = 0
 			_speaker = speaker
-		if selected != armed: load_age = 0
 		weak = weak_point
+		if arena:
+			frozen = held
+			if text != current_line:
+				current_line = text
+				line_age = 0
+			if held: line_age = 1
+			select_record(armed)
+			alternate_phrase = other
+			alternate.visible = not other.is_empty()
+			alternate.accessibility_name = "Challenge: "+other
+			alternate_text.text = "[color=#FFB648][u]"+other+"[/u][/color]"
+			if not other.is_empty():
+				if recall:
+					alternate_text.text += text.trim_prefix(other)
+					text = "Jobert earlier: “"+weak_point+"”"
+				else:
+					text = text.trim_prefix(other).strip_edges()
+			selector.visible = not reflecting and entrance <= 0
+			claim_panel.modulate = Color.WHITE
+			statement.add_theme_font_size_override("font_size",ceili((17 if reflecting else clampf(size.x/u*.024,17,30))*u))
+			statement.add_theme_stylebox_override("normal",UI.box(Color("050b18db"),BORDER,ceili((4 if reflecting else 12)*u)))
+			hold_button.visible = not reflecting and entrance <= 0
+		elif selected != armed: load_age = 0
 		selected = armed
 		name_strip.text = "  "+speaker.to_upper()+"  /  "+("THINKING" if reflecting else "ROUND %02d" % (round_index+1))
 		var match_at: int = text.to_lower().find(weak_point.to_lower()) if not weak_point.is_empty() else -1
@@ -848,7 +1310,7 @@ class DebateStage extends Control:
 		target.visible = match_at >= 0
 		target.disabled = weak_point.is_empty() or entrance > 0 or reflecting
 		target.accessibility_name = "Challenge: "+weak_point
-		load_button.text = "> "+str(case_data.exhibit(armed).get("title","LOAD EVIDENCE"))+ ("  _" if armed.is_empty() else " / READY")
+		if not arena: load_button.text = "> "+str(case_data.exhibit(armed).get("title","LOAD EVIDENCE"))+ ("  _" if armed.is_empty() else " / READY")
 		hold_button.text = "RESUME" if held else "HOLD"
 		portraits.speaker = speaker
 		portraits.pose_override = (5 if face < 0 else face) if speaker == "Sir Rham" else face
@@ -858,10 +1320,18 @@ class DebateStage extends Control:
 		thought_portrait.queue_redraw()
 		load_button.visible = not reflecting
 		reflection_button.visible = reflecting
+		if arena:
+			load_button.visible = selector.visible
+			target.disabled = target.disabled or held
+			alternate.disabled = held or reflecting or entrance > 0
+			claim_panel.visible = entrance <= 0
+			_arrange()
 		_arrange.call_deferred()
 		portraits.queue_redraw()
 
 	func animate(delta: float, remaining_entrance: float) -> void:
+		if arena and remaining_entrance <= 0 and entrance <= 0 and minf(transition,minf(load_age,line_age)) > .55:
+			return
 		transition += delta
 		load_age += delta
 		entrance = remaining_entrance
@@ -872,7 +1342,16 @@ class DebateStage extends Control:
 		banner.text = "MAKE YOUR ARGUMENT!" if entrance > .8 else "LOAD YOUR EVIDENCE"
 		target.disabled = weak.is_empty() or reflecting or entrance > 0
 		load_button.disabled = entrance > 0
-		if not gentle:
+		if arena:
+			portraits.entrance = entrance
+			banner.text = "CROSS-EXAMINATION"
+			selector.visible = not reflecting and entrance <= 0
+			hold_button.visible = selector.visible
+			load_button.visible = selector.visible
+			alternate.disabled = reflecting or entrance > 0
+			if entrance <= 0: line_age += delta
+			_update_cards(delta)
+		elif not gentle:
 			load_button.modulate = Color.WHITE.lerp(CYAN,maxf(0,1-load_age/.5)*.4)
 		_arrange()
 
@@ -988,7 +1467,7 @@ class EvidenceDrawer extends PanelContainer:
 		footer.add_child(select_button)
 		resized.connect(_arrange)
 		_arrange()
-		if not options.is_empty(): _select(str(options[0]))
+		if not options.is_empty(): _select(chosen if chosen in options else str(options[0]))
 
 	func _arrange() -> void:
 		if not is_instance_valid(body): return

@@ -70,6 +70,8 @@ var _final_opening_cued: bool = false
 var _result_audio: AudioStreamPlayer
 var _suspect_selected: String = ""
 var _round_intro: float = 0.0
+var _recalling_claim: bool = false
+var _impact_position: Vector2 = Vector2(.47,.48)
 var _reflecting: bool = false
 var _counter_sound: bool = false
 var _connecting: bool = false
@@ -132,6 +134,8 @@ func on_enter(args: Dictionary) -> void:
 	_final_opening_done = false
 	_final_opening_cued = false
 	_elapsed = 0
+	_round_intro = 0
+	_recalling_claim = false
 	_voice = 0
 	_held = false
 	_armed = ""
@@ -537,18 +541,26 @@ func _start_round() -> void:
 	_held = false
 	_armed = ""
 	_reflecting = false
-	_round_intro = 2.4
+	_round_intro = W.CastPanel.OPENING_SECONDS if _arena_round() else 2.4
+	_recalling_claim = false
 	_change("debate")
 	AudioManager.play_sfx("debate_start")
+
+func _arena_round() -> bool:
+	return Case.ID == "mod_01_ch_05" and int(state.round) == 0
 
 func _debate() -> void:
 	var column: VBoxContainer = _column()
 	var stage: W.DebateStage = W.DebateStage.new()
 	stage.case_data = Case
 	stage.round_index = int(state.round)
+	stage.arena = _arena_round()
 	stage.size_flags_vertical = SIZE_EXPAND_FILL
 	column.add_child(stage)
 	stage.build(_u)
+	if stage.arena:
+		stage.portraits.participants = _cast()
+		stage.evidence_picked.connect(_pick_evidence)
 	stage.rebuttal_submitted.connect(_fire)
 	stage.evidence_requested.connect(_evidence.bind(false,false))
 	stage.hold_requested.connect(_toggle_hold)
@@ -556,6 +568,21 @@ func _debate() -> void:
 	_stage = stage
 	_update_statement()
 	stage.animate(0,_round_intro)
+
+func _pick_evidence(id: String) -> void:
+	if not _interactive() or state.phase != "debate" or _round_intro > 0 or _reflecting or is_instance_valid(_command_fx): return
+	if id == _armed or id not in Case.ROUNDS[int(state.round)].options: return
+	_armed = id
+	_stage.select_record(_armed)
+	if not _held: AudioManager.play_sfx("command_snap")
+
+func _live_claims() -> PackedStringArray:
+	var claims: PackedStringArray = []
+	if _voice == 3 or (_arena_round() and _voice == 0 and _recalling_claim):
+		claims.append(str(Case.ROUNDS[int(state.round)].weak))
+	if _arena_round() and Case.OTHER_CLAIMS.has(_voice):
+		claims.append(str(Case.OTHER_CLAIMS[_voice]))
+	return claims
 
 func _update_statement() -> void:
 	if not _stage is W.DebateStage: return
@@ -568,7 +595,8 @@ func _update_statement() -> void:
 	var speaker: String = str(round_data.get("speaker","Jobert")) if _voice == 3 else str(round_data.voices[_voice].who)
 	var text: String = str(round_data.claim) if _voice == 3 else str(round_data.voices[_voice].text)
 	var face: int = int(round_data.get("claim_face",-1)) if _voice == 3 else int(round_data.voices[_voice].get("face",-1))
-	_stage.show_statement(speaker,text,str(round_data.weak) if _voice == 3 else "",_armed,_held,face)
+	var claims: PackedStringArray = _live_claims()
+	_stage.show_statement(speaker,text,claims[0] if not claims.is_empty() else "",_armed,_held,face,claims[1] if claims.size()>1 else "",_voice == 0 and _recalling_claim)
 	_statement_voice()
 	if not _story_voice.pending_or_playing(): AudioManager.play_dialogue_reaction(speaker,"neutral",self)
 
@@ -585,6 +613,7 @@ func _statement_cue() -> String:
 
 func _repeat_discussion() -> void:
 	if not _interactive() or is_instance_valid(_command_fx) or state.phase != "debate" or not _reflecting or _held: return
+	_recalling_claim = _arena_round()
 	_reflecting = false
 	_voice = 0
 	_elapsed = 0
@@ -599,9 +628,9 @@ func _toggle_hold() -> void:
 	_update_statement()
 
 func _fire(evidence: String, weak_point: String) -> void:
-	if not _interactive() or is_instance_valid(_command_fx) or state.phase != "debate" or _voice != 3 or _held or _reflecting or _round_intro > 0: return
+	if not _interactive() or is_instance_valid(_command_fx) or state.phase != "debate" or _held or _reflecting or _round_intro > 0: return
 	var round_data: Dictionary = Case.ROUNDS[int(state.round)]
-	if weak_point != round_data.weak: return
+	if weak_point not in _live_claims(): return
 	if evidence.is_empty():
 		_evidence(false,false)
 		return
@@ -612,12 +641,12 @@ func _resolve_fire(evidence: String, weak_point: String) -> void:
 	if not _interactive() or state.phase != "debate": return
 	var index: int = int(state.round)
 	var round_data: Dictionary = Case.ROUNDS[index]
-	if weak_point != round_data.weak: return
+	if weak_point not in _live_claims(): return
 	if evidence.is_empty():
 		_evidence(false,false)
 		return
 	if evidence not in round_data.options or state.solved.has(index): return
-	if evidence == round_data.correct:
+	if evidence == round_data.correct and weak_point == round_data.weak:
 		state.solved.append(index)
 		state.credibility = mini(100,int(state.credibility)+15)
 		_counter_sound = false
@@ -640,21 +669,24 @@ func _resolve_fire(evidence: String, weak_point: String) -> void:
 		AudioManager.play_sfx("ui_error")
 		var content: VBoxContainer = _modal("CREDIBILITY −10" if state.credibility > 0 else "REGROUP / ROUND RESTART")
 		var scroll: VBoxContainer = UI.scroll_column(content)
-		scroll.add_child(W.copy(str(round_data.get("speaker","Jobert"))+": "+str(round_data.smug),_u,W.ORANGE,21))
-		# Keyed by the mistake count, so each wrong record plays its retort exactly once.
-		_feedback_voice = true
-		_cue_voice("smug:%d:%d" % [index,int(state.mistakes)],str(round_data.get("smug_voice","")))
+		if weak_point != round_data.weak:
+			scroll.add_child(W.copy("Eric did share the survey. That doesn't prove he wrote the emails. Look for a claim the record rules out.",_u,W.ORANGE,21))
+		else:
+			scroll.add_child(W.copy(str(round_data.get("speaker","Jobert"))+": "+str(round_data.smug),_u,W.ORANGE,21))
+			_feedback_voice = true
+			_cue_voice("smug:%d:%d" % [index,int(state.mistakes)],str(round_data.get("smug_voice","")))
 		_suspend_voice()
 		scroll.add_child(W.copy(str(_exhibit(evidence).detail),_u))
 		if state.auto_hints.has(index): scroll.add_child(W.copy("HINT / "+str(round_data.hint)+" The matching record is highlighted.",_u,W.CYAN))
-		content.add_child(W.button("RESTART THIS ROUND" if state.credibility == 0 else "TRY ANOTHER RECORD",_retry,_u,true))
+		var retry_label: String = "TRY AGAIN" if weak_point != round_data.weak else "TRY ANOTHER RECORD"
+		content.add_child(W.button("RESTART THIS ROUND" if state.credibility == 0 else retry_label,_retry,_u,true))
 
 func _retry() -> void:
 	if not _valid() or _backgrounded or state.phase != "debate": return
 	if state.credibility == 0:
 		state.credibility = maxi(20,int(state.round_start))
 		state.restarts += 1
-	_voice = 3
+	if not _arena_round(): _voice = 3
 	_elapsed = 0
 	_armed = ""
 	_reflecting = false
@@ -680,6 +712,9 @@ func _rebuttal() -> void:
 		(_body.get_child(0) as Control).hide()
 		_rebuttal_fx = W.RebuttalImpact.new()
 		_rebuttal_fx.effect_style = _text("effect_style","")
+		if _arena_round():
+			_rebuttal_fx.effect_style = "hearing"
+			_rebuttal_fx.hit_fraction = _impact_position
 		_rebuttal_fx.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		_rebuttal_fx.gentle = SettingsService.reduced_motion
 		_rebuttal_fx.protagonist = _text("protagonist","John")
@@ -1234,7 +1269,8 @@ func _stop_voice() -> void:
 	_story_voice.clear_clip()
 
 func _suspend_voice() -> void:
-	_story_voice.suspend_clip(_voice_waiting_for_continue or _held or _backgrounded or (not _memory_data.is_empty() and _memory_time < MEMORY_ENTRY_SECONDS) or (is_instance_valid(_overlay) and not _feedback_voice))
+	var freeze_debate: bool = is_instance_valid(_command_fx) and _arena_round()
+	_story_voice.suspend_clip(freeze_debate or _voice_waiting_for_continue or _held or _backgrounded or (not _memory_data.is_empty() and _memory_time < MEMORY_ENTRY_SECONDS) or (is_instance_valid(_overlay) and not _feedback_voice))
 
 ## A step's entry is a path for its first line, or {line: path} when only one speaker in a mixed step is voiced.
 func _case_voices(table: String, index: int) -> Dictionary:
@@ -1627,6 +1663,7 @@ func _evidence(review: bool = false, comparison: bool = false) -> void:
 	drawer.exhibit_overrides = _case_context.get("exhibits",{})
 	drawer.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_overlay.add_child(drawer)
+	if not review and _arena_round(): drawer.chosen = _armed
 	drawer.build(options,_u,hint,review,comparison)
 	drawer.closed.connect(_close_overlay)
 	drawer.evidence_selected.connect(_arm)
@@ -1646,6 +1683,11 @@ func _launch_command(id: String, firing: bool, weak_point: String = "") -> void:
 	_command_fx.position = _body.global_position-global_position
 	_command_fx.evidence_title = str(Case.exhibit(id).title)
 	_command_fx.firing = firing
+	if firing and _arena_round():
+		var round_data: Dictionary = Case.ROUNDS[int(state.round)]
+		_command_fx.effect_style = "hearing"
+		_command_fx.record_id = id
+		_command_fx.missed = id != round_data.correct or weak_point != round_data.weak
 	_command_fx.gentle = SettingsService.reduced_motion
 	for index: int in 5:
 		if index < command_durations.size(): _command_fx.durations[index] = command_durations[index]
@@ -1659,6 +1701,7 @@ func _launch_command(id: String, firing: bool, weak_point: String = "") -> void:
 	_command_fx.sound_requested.connect(_command_sound)
 	# Sibling of the safe-area layout: resizing/rebuilding it cannot restart the effect.
 	add_child(_command_fx)
+	if _arena_round(): _suspend_voice()
 	_position_command()
 	AudioManager.set_story_duck(self,.55)
 	_command_fx.advance(0)
@@ -1668,8 +1711,12 @@ func _position_command() -> void:
 	_command_fx.position = _body.global_position-global_position
 	_command_fx.size = _body.size
 	if _stage is W.DebateStage and _body.size.x > 0 and _body.size.y > 0:
-		_command_fx.source_fraction = (_stage.load_button.get_global_rect().get_center()-_body.global_position)/_body.size
-		_command_fx.target_fraction = (_stage.target.get_global_rect().get_center()-_body.global_position)/_body.size
+		var start: Vector2 = _stage.launch_point(_pending_command) if _stage.arena and _command_fx.firing else _stage.load_button.get_global_rect().get_center()
+		_command_fx.source_fraction = (start-_body.global_position)/_body.size
+		var claim: Button = _stage.target
+		if _stage.arena and not _pending_weak.is_empty() and _pending_weak == _stage.alternate_phrase:
+			claim = _stage.alternate
+		_command_fx.target_fraction = (claim.get_global_rect().get_center()-_body.global_position)/_body.size
 	_command_fx.paint()
 
 func _command_sound(id: String) -> void:
@@ -1680,12 +1727,14 @@ func _command_finished() -> void:
 	var firing: bool = _command_fx.firing
 	var evidence: String = _pending_command
 	var weak_point: String = _pending_weak
+	if firing and _arena_round(): _impact_position = _command_fx.target_fraction
 	_cancel_command()
 	if not _valid() or state.phase != "debate": return
 	if firing: _resolve_fire(evidence,weak_point)
 	else:
 		_armed = evidence
 		_update_statement()
+		_suspend_voice()
 
 func _cancel_command() -> void:
 	if is_instance_valid(_command_fx):
@@ -1858,7 +1907,8 @@ func _process(delta: float) -> void:
 			AudioManager.play_opening_cue("takeover",self)
 		if _elapsed >= W.JoiningImpact.FINISH_AT: _start_round()
 	elif state.phase == "debate":
-		if _stage is W.DebateStage: _stage.animate(delta,_round_intro)
+		if _stage is W.DebateStage:
+			_stage.animate(delta,maxf(0,_round_intro-delta) if _stage.arena else _round_intro)
 		if _round_intro > 0:
 			_round_intro = maxf(0,_round_intro-delta)
 			_elapsed = 0

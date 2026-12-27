@@ -594,9 +594,9 @@ func _render() -> void:
 		_update_live_star()
 		_set_line(str(Chapter.TASKS[phase].line), str(Chapter.TASKS[phase].get("voice", "")))
 	elif phase == "seal":
-		if Chapter.ID == "mod_01_ch_01":
+		if Chapter.has_method("report_definition"):
 			_build_report()
-			_load_art()
+			_cast_stage.hide()
 			_layout()
 			_layout.call_deferred()
 			_apply_pause()
@@ -1245,13 +1245,18 @@ func _hint(confirmed: bool = false) -> void:
 
 func _report_definition() -> Dictionary:
 	var definition: Dictionary = Chapter.report_definition(state)
+	definition["chapter"] = Chapter.NUMBER
+	definition["caption"] = Chapter.SEAL_LINE.replace("\n"," ")
+	if Chapter.NUMBER != 1: return definition
 	var best: Dictionary = state.get("report", {}).get("best", {})
 	var amount: int = 50 + int(floor(50.0 * int(best.get("score", 0)) / 9.0))
 	var paid: int = int(PlayerManager.story_paid.get(Chapter.ID, {}).get("base", 0))
-	definition["reward_notice"] = "Report completion: %d CR / 100 maximum. Additional on completion: %d CR.\nStars are separate. Signed-in rewards wait for sync confirmation." % [maxi(paid, amount), maxi(0, amount - paid)]
+	definition["reward_notice"] = "Base reward  %d / 100 CR   ·   %d CR left to award" % [maxi(paid, amount), maxi(0, amount - paid)]
 	return definition
 
 func _build_report() -> void:
+	_voice_waiting_for_continue = false
+	_update_story_presentation()
 	_dialogue.hide()
 	_portrait.hide()
 	_journal.hide()
@@ -1266,34 +1271,45 @@ func _build_report() -> void:
 	_report.configure(_report_definition(), state.get("report", {}), _phone._previews)
 
 func _report_draft(snapshot: Dictionary) -> void:
-	if not _can_act() or state.phase != "seal": return
+	if not _can_act() or _sending or state.phase != "seal": return
+	if snapshot.view != "results": _voice.clear_clip()
 	state.report = ReportRules.clean(_report_definition(), snapshot)
 	_save()
 
 func _report_submit() -> void:
-	if not _can_act() or state.phase != "seal" or not Chapter.complete_evidence(state): return
+	if not _can_act() or _sending or state.phase != "seal" or not Chapter.complete_evidence(state): return
+	if state.get("report",{}).get("view","") == "results": return
 	state.report = ReportRules.submit(_report_definition(), state.get("report", {}))
 	_save()
 	_report.configure(_report_definition(), state.report, _phone._previews)
 	AudioManager.play_sfx("ui_confirm")
+	_voice.telephone = false
+	_voice.play_clip(Chapter.SEAL_VOICE)
 
 func _report_continue() -> void:
-	if not _can_act() or state.phase != "seal" or state.get("report", {}).get("latest", {}).is_empty(): return
-	state.sealed = true
-	state.phase = "sleep"
-	_save()
-	_render()
+	if not _can_act() or _sending or state.phase != "seal" or not Chapter.complete_evidence(state): return
+	var report: Dictionary = state.get("report",{})
+	if report.get("view") != "results" or report.get("latest",{}).is_empty(): return
+	_sending = true
+	_voice.clear_clip()
+	_report.set_locked(true)
+	_seal = Practice.SealArt.new()
+	_report.show_seal(_seal)
+	_animate_seal()
 
 func _report_retry() -> void:
-	if not _can_act() or state.phase != "seal": return
+	if not _can_act() or _sending or state.phase != "seal" or Chapter.NUMBER != 1: return
 	var original: Dictionary = state.duplicate(true)
 	state = Chapter.fresh()
 	state.read = original.read.duplicate()
 	state.beat = Chapter.STORY.size() - 1
 	state.phase = "sort"
 	state.report = original.get("report", {}).duplicate(true)
-	state.report.view = "board"
+	state.report.view = "report"
 	state.report.draft = {}
+	state.report.findings = {}
+	state.report.work = {}
+	state.report.section = 0
 	state.report.revision = int(state.report.get("revision", 0)) + 1
 	var retry_loadout: Array[String] = []
 	state.perk_run = Perks.new_run(PlayerManager.learning_id(), retry_loadout, replay, true, Chapter.ID)
@@ -1302,12 +1318,15 @@ func _report_retry() -> void:
 	_render()
 
 func _seal_exhibit() -> void:
-	if Chapter.ID == "mod_01_ch_01":
+	if Chapter.has_method("report_definition"):
 		_report_continue()
 		return
 	if not _can_act() or _sending or state["phase"] != "seal" or not Chapter.complete_evidence(state): return
 	_sending = true
 	_phone.set_locked(true)
+	_animate_seal()
+
+func _animate_seal() -> void:
 	if _motion != null and _motion.is_valid(): _motion.kill()
 	var generation: int = _seq
 	_motion = create_tween()
@@ -1342,6 +1361,7 @@ func _protagonist() -> String:
 
 func _load_art() -> void:
 	if state.is_empty(): return
+	if is_instance_valid(_report): return
 	var phase: String = str(state["phase"])
 	var beat: Dictionary = Chapter.STORY[int(state["beat"])]
 	var location: String = str(beat["bg"]) if phase == "day" else Chapter.NIGHT_BACKGROUND
@@ -1461,7 +1481,7 @@ func _setup_thought_focus() -> void:
 func _story_mood() -> String:
 	var phase: String = str(state.get("phase","day"))
 	# The shared report is still an investigation, before the chapter reward.
-	if Chapter.ID == "mod_01_ch_01" and phase == "seal": return "mystery"
+	if Chapter.has_method("report_definition") and phase == "seal": return "mystery"
 	if phase in ["done","seal"]: return "resolve"
 	if phase in ["sleep","closing"]: return "mystery"
 	if phase != "day": return "mystery"
@@ -1801,7 +1821,7 @@ func _toggle_menu() -> void:
 
 func _apply_pause() -> void:
 	var locked: bool = not _can_act()
-	if is_instance_valid(_report): _report.set_locked(locked)
+	if is_instance_valid(_report): _report.set_locked(locked or _sending)
 	AudioManager.pause_story_music(self, not _can_present())
 	_voice.suspend_clip(locked or _voice_waiting_for_continue or _time_transition)
 	if _approach_audio != null and _approach_audio.has_stream_playback():
@@ -1851,6 +1871,7 @@ func _settings_changed() -> void:
 		_line.visible_characters = -1
 		_caption.modulate.a = 1.0
 	if SettingsService.reduced_motion and not _sending:
+		if is_instance_valid(_report): _report.finish_motion()
 		if _motion != null and _motion.is_valid(): _motion.kill()
 		for control: Control in [_dialogue, _journal, _phone]: control.modulate.a = 1.0
 		_load_art()

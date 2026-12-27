@@ -1,7 +1,27 @@
 extends RefCounted
 ## Canonical, chapter-independent report rules. No wallet, mastery or UI dependencies.
 static func fresh() -> Dictionary:
-	return {"version":1, "draft":{}, "view":"board", "section":0, "revision":0, "first":{}, "latest":{}, "best":{}}
+	return {"version":1, "draft":{}, "findings":{}, "work":{}, "view":"report", "section":0, "revision":0, "first":{}, "latest":{}, "best":{}}
+
+## Mini-game inputs are separate from the established record IDs used for grading.
+static func dossier(title: String, records: Dictionary, sections: Array[Dictionary]) -> Dictionary:
+	var items: Dictionary = {}
+	for id: String in records:
+		var record: Array = records[id]
+		items[id] = {"title":record[0],"source":title,"text":record[1],"type":"record","available":true}
+	for section: Dictionary in sections:
+		section.slots = [{"id":section.id,"label":"Evidence","prompt":section.prompt,"options":section.options,"answer":section.answer}]
+	return {"id":title,"title":title,"items":items,"sections":sections}
+
+static func findings(definition: Dictionary, raw: Variant) -> Dictionary:
+	var result: Dictionary = {}
+	if raw is Dictionary:
+		for section: Dictionary in definition.sections:
+			var id: String = str(section.get("id",""))
+			var choice: Variant = raw.get(id)
+			if (choice is int or choice is float) and is_finite(float(choice)) and choice == int(choice) and int(choice) >= 0 and int(choice) < section.get("choices",[]).size():
+				result[id] = int(choice)
+	return result
 
 static func number(value: Variant, maximum: int) -> int:
 	if (value is int or value is float) and is_finite(float(value)): return clampi(int(value), 0, maximum)
@@ -45,25 +65,40 @@ static func clean(definition: Dictionary, raw: Dictionary) -> Dictionary:
 	var result: Dictionary = fresh()
 	if raw.get("version", 1) != 1: return result
 	if raw.get("draft") is Dictionary: result.draft = canonical(definition, raw.draft)
-	result.view = str(raw.get("view", "board")) if raw.get("view", "board") in ["board", "report", "results"] else "board"
+	result.findings = findings(definition,raw.get("findings"))
+	if raw.get("work") is Dictionary:
+		for section: Dictionary in definition.sections:
+			var inputs: Dictionary = section.get("inputs",{})
+			for field: String in inputs:
+				var value: Variant = raw.work.get(field)
+				if value is String and value in inputs[field]: result.work[field] = value
+	result.view = str(raw.get("view","report")) if raw.get("view") in ["board", "report", "results"] else "report"
 	result.section = number(raw.get("section", 0), maxi(0, definition.get("sections", []).size() - 1))
 	result.revision = number(raw.get("revision", 0), 1000000)
 	for field: String in ["first", "latest", "best"]:
 		var submission: Variant = raw.get(field, {})
 		if submission is Dictionary and submission.get("answers") is Dictionary:
 			result[field] = evaluate(definition, submission.answers)
+			result[field]["findings"] = findings(definition,submission.get("findings"))
 			result[field]["submitted_revision"] = number(submission.get("submitted_revision", 0), 1000000)
 	if result.latest.is_empty() and result.view == "results": result.view = "report"
 	return result
 
+static func solved(section: Dictionary, work: Dictionary) -> bool:
+	for field: String in section.inputs:
+		if work.get(field,"") != section.solution.get(field,""): return false
+	return true
+
 static func submit(definition: Dictionary, raw: Dictionary) -> Dictionary:
 	var result: Dictionary = clean(definition, raw)
 	var grade: Dictionary = evaluate(definition, result.draft)
+	grade["findings"] = result.findings.duplicate()
 	grade["submitted_revision"] = int(result.revision) + 1
 	if result.first.is_empty(): result.first = grade.duplicate(true)
 	result.latest = grade
 	if result.best.is_empty() or int(grade.score) > int(result.best.score): result.best = grade.duplicate(true)
 	result.view = "results"
+	result.section = 0
 	result.revision += 1
 	return result
 

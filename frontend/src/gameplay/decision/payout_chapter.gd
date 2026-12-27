@@ -146,6 +146,36 @@ const STORY: Array[Dictionary] = [
 	{"mood":"mystery", "thought":true, "who":"John","face":4,"bg":"john_bed_night","time":"night","voice":"v1794708964/levelblue/voice/mod_01/ch_03/M01_CH03_34_John.mp3", "line":"The sender had a story.\nLet's see if the link tells the same one."}
 ]
 
+const ReportRules: GDScript = preload("res://src/gameplay/decision/investigation_report_rules.gd")
+
+static func report_definition(_state: Dictionary) -> Dictionary:
+	var records: Dictionary = {
+		"short":["Link preview",SHORT_URL], "visible":["Button label",DISPLAY_URL],
+		"host":["Wallet reference","pocketwallet.example"], "expanded":["Expanded link",DESTINATION],
+		"connection":["Address bar",DESTINATION], "call":["Incoming call","Jobert called while the login page was open."],
+		"loan":["Eric's request","Eric asked to borrow money until Friday."]
+	}
+	var sections: Array[Dictionary] = [
+		{"id":"preview","title":"Behind the button","statement":"What did I see when I held down the wallet link?",
+		"anchor":DISPLAY_URL,"prompt":"Link the preview to the printed address.","options":["short","visible","host"],"answer":"short",
+		"choices":["The wallet address guaranteed a safe tap.","The preview showed a different, shortened address.","Every shortened link is a scam."],"supported":1,
+		"explanation":"The label says pocketwallet.example, but the preview shows short.example. It hides the next destination. That calls for a check."},
+		{"id":"redirect","title":"The redirect","statement":"Where did the shortened address actually lead?",
+		"anchor":SHORT_URL,"prompt":"Find the result of expanding the link.","options":["visible","call","expanded"],"answer":"expanded",
+		"choices":["The login page used a different domain from the wallet.","The link returned to the wallet's known site.","The call confirmed the page was genuine."],"supported":0,
+		"explanation":"The destination is pocket-wallet-verify.example. It resembles the wallet name but differs from pocketwallet.example."},
+		{"id":"risk","title":"Before signing in","statement":"What should I do about this login request?",
+		"anchor":"Known wallet  /  pocketwallet.example","prompt":"Find the record showing the connection used.","options":["loan","connection","call"],"answer":"connection",
+		"choices":["Use the form if the logo looks familiar.","Change HTTP to HTTPS and sign in.","Leave the page and open the wallet independently."],"supported":2,
+		"explanation":"The address bar shows HTTP on a different domain. Keep login details out of this page. HTTPS alone would not verify who operates it."}
+	]
+	sections[0].merge({"game":"button","inputs":{"Printed address":["short","host","visible"],"Link preview":["short","host","visible"]},
+		"solution":{"Printed address":"visible","Link preview":"short"}})
+	sections[1].merge({"game":"redirect","inputs":{"Expanded URL":["expanded","visible","host"],"Official domain":["expanded","visible","host"]},
+		"solution":{"Expanded URL":"expanded","Official domain":"host"}})
+	sections[2].merge({"game":"intercept","inputs":{"stop":["visible","short","expanded"]},"solution":{"stop":"expanded"}})
+	return ReportRules.dossier(TITLE,records,sections)
+
 static func fresh() -> Dictionary:
 	return {"performance_version":1,"star_tracking":true,"star_blocked":[],"hotspot_order":[],"version":1,"beat":0,"phase":"day","read":[],"sorted":[],"flags":[],"domains":[],"captures":[],"revealed":[],"expanded":[],"hotspots":[],"reviewed":false,"mistakes":0,"hint_used":false,"sealed":false,"completed":false,"next_chapter_unlocked":false,"reward":0,"perk_run":{}}
 
@@ -184,6 +214,8 @@ static func clean(raw: Dictionary) -> Dictionary:
 		state.next_chapter_unlocked = true
 		state.reward = BASE_REWARD + (CLEAN_BONUS if Perks.status(state.perk_run, state.hint_used) != "assisted" and state.mistakes == 0 else 0)
 	elif state.phase in ["sleep","closing","done"] and not state.sealed: state.phase = "seal"
+	if raw.get("report") is Dictionary:
+		state.report = ReportRules.clean(report_definition(state),raw.report)
 	Rewards.track(state, raw, ID)
 	if state.completed and state.performance_version == 1:
 		state.reward = Rewards.base(ID, state)
