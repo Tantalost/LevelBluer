@@ -3,6 +3,7 @@ extends BaseScreen
 ## Read > check understanding > safely perform the response. Saves only after both checks.
 const UI = preload("res://src/ui/screens/intel/study_ui.gd")
 const Study = preload("res://src/ui/screens/intel/lesson_study_content.gd")
+const Inbox: GDScript = preload("res://src/ui/screens/intel/lesson_inbox.gd")
 const Desktop = preload("res://src/ui/screens/intel/lesson_desktop_sim.gd")
 const Feedback = preload("res://src/ui/screens/intel/study_feedback.gd")
 const Web = preload("res://src/ui/screens/intel/lesson_web.gd")
@@ -60,6 +61,11 @@ var _workspace: PanelContainer
 var _start_button: Button
 var _page_back: Button
 var _reading_page := 0
+var _inbox: HBoxContainer
+var _case_progress: Dictionary = {}
+var _notes_button: Button
+var _notes_open: bool = false
+var _quiz_notes: bool = false
 var _teaching_slide: int = 0
 var _read_passed := false
 var _in_lesson := false
@@ -148,6 +154,11 @@ func _ready() -> void:
 	_page_back = UI.button("PREVIOUS", _previous_page)
 	_page_back.custom_minimum_size.x = 190
 	actions.add_child(_page_back)
+	_notes_button = UI.button("NOTES",_toggle_notes)
+	_notes_button.name = "LessonNotes"
+	_notes_button.hide()
+	_notes_button.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_header_title.get_parent().add_child(_notes_button)
 	_reveal_button = UI.button("SHOW ALL", _finish_reading_reveal)
 	_reveal_button.tooltip_text = "Reveal the text immediately. Text speed can also be set to Instant in Settings."
 	actions.add_child(_reveal_button)
@@ -173,6 +184,7 @@ func _session_changed(_signed_in: bool) -> void:
 	if _owner_valid(): return
 	_close_context_clue()
 	_session_expired = true
+	if is_instance_valid(_inbox): _inbox.hide()
 	AudioManager.set_lesson_simulation(self,false)
 	if is_instance_valid(_simulation): _simulation.set_activity_paused(true)
 	_pause_walkthrough()
@@ -261,6 +273,9 @@ func _load_module(module_id: String, review: bool = false, tutorial: bool = fals
 	_start_lesson()
 
 func _start_lesson() -> void:
+	_notes_open = false
+	_quiz_notes = false
+	_case_progress = {"step":0,"opened":false,"marked":false,"reverse":false,"miss":-1,"done":false}
 	_reviewing_failed_quiz = false
 	_busy = false
 	_quiz_passed = false
@@ -291,6 +306,7 @@ func _refresh_roadmap() -> void:
 	_fit_readability.call_deferred()
 
 func _show_roadmap() -> void:
+	_notes_button.hide()
 	_close_context_clue()
 	AudioManager.set_lesson_simulation(self,false)
 	_finish_reading_reveal()
@@ -303,18 +319,21 @@ func _show_roadmap() -> void:
 	_in_lesson = false
 	_workspace.hide()
 	_panes.show()
-	_header_title.text = "LEARNING PATH"
+	_header_title.text = "THE SUSPICIOUS INBOX" if _module_id == "mod_01" else "LEARNING PATH"
 	_close_button.text = "BACK"
 	_answer_effect.reset()
 	_refresh_roadmap()
 
 func _open_lesson() -> void:
+	_notes_button.visible = _module_id == "mod_01" and _phase == Phase.DEFINITION and _reading_page != 2
 	_start_button.hide()
 	_in_lesson = true
 	_panes.hide()
 	_workspace.show()
 	_sync_lesson_music()
 	_header_title.text = str(_data.title).to_upper()
+	if _module_id == "mod_01":
+		_header_title.text = "%02d  /  %s" % [_lesson_index+1,str(Study.INBOX[_lesson_index].title).to_upper()]
 	_close_button.text = "BACK"
 	if _phase == Phase.DEFINITION:
 		_start_reading_reveal()
@@ -337,6 +356,8 @@ func _open_step(index: int, step: int) -> void:
 		_quiz_passed = step == 2
 	if step == 1 and not _read_passed or step == 2 and not _quiz_passed:
 		return
+	_notes_open = false
+	_quiz_notes = false
 	if step == 0:
 		_reading_page = 0
 		_teaching_slide = 0
@@ -346,6 +367,9 @@ func _open_step(index: int, step: int) -> void:
 func can_go_back() -> bool:
 	if is_instance_valid(_context_popup):
 		_close_context_clue()
+		return false
+	if _in_lesson and _notes_open and _phase == Phase.DEFINITION:
+		_toggle_notes()
 		return false
 	if is_instance_valid(_post_quiz) and _post_quiz.practice: return true
 	if _remediation_stage > 0:
@@ -360,6 +384,10 @@ func can_go_back() -> bool:
 	return true
 
 func _previous_page() -> void:
+	if _module_id == "mod_01" and _reading_page == 2 and not _notes_open:
+		_reading_page = 0
+		_set_phase(Phase.DEFINITION)
+		return
 	if _is_teaching_slides() and _teaching_slide > 0:
 		_teaching_slide -= 1
 		_set_phase(Phase.DEFINITION)
@@ -378,12 +406,14 @@ func _fit_readability() -> void:
 	# do not nest those windows inside the ordinary scrolling reading page.
 	var desktop_active: bool = _in_lesson and _phase == Phase.SIMULATION
 	var video_active: bool = _in_lesson and is_instance_valid(_walkthrough)
-	var fill_content: bool = desktop_active or video_active
+	var inbox_active: bool = is_instance_valid(_inbox)
+	var fill_content: bool = desktop_active or video_active or inbox_active
+	if inbox_active: _inbox.refresh_layout()
 	var slides_active: bool = _is_teaching_slides()
 	var intro_active: bool = slides_active and _teaching_slide == 0
 	_progress_label.visible = _in_lesson and not fill_content and not slides_active and _phase != Phase.QUIZ
 	_phase_label.visible = not fill_content
-	_submit_button.visible = not desktop_active or _simulation_passed
+	_submit_button.visible = _case_progress.done if inbox_active else (not desktop_active or _simulation_passed)
 	_content.size_flags_vertical = SIZE_EXPAND_FILL if fill_content or intro_active else SIZE_FILL
 	_content.alignment = BoxContainer.ALIGNMENT_CENTER if intro_active else BoxContainer.ALIGNMENT_BEGIN
 	(_content.get_parent() as ScrollContainer).vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED if fill_content or slides_active else ScrollContainer.SCROLL_MODE_AUTO
@@ -394,7 +424,7 @@ func _fit_readability() -> void:
 	var physical_scale := minf(float(get_window().size.x) / get_viewport_rect().size.x, float(get_window().size.y) / get_viewport_rect().size.y)
 	physical_scale = maxf(0.5, physical_scale)
 	for control in find_children("*", "Control", true, false):
-		if _web.is_ancestor_of(control):
+		if _web.is_ancestor_of(control) or (inbox_active and _inbox.is_ancestor_of(control)):
 			continue
 		if control is RichTextLabel:
 			if not control.has_meta("lesson_font_size"):
@@ -443,6 +473,9 @@ func _set_phase(phase: Phase) -> void:
 	_reading_blocks.clear()
 	_answer_effect.reset()
 	_clear_walkthrough()
+	_inbox = null
+	_notes_button.visible = _in_lesson and _module_id == "mod_01" and _phase == Phase.DEFINITION and _reading_page != 2 and _remediation_stage == 0
+	_notes_button.text = ("QUIZ" if _quiz_notes else "INBOX") if _notes_open else "NOTES"
 	UI.clear(_content)
 	_quiz_buttons.clear()
 	_simulation = null
@@ -463,11 +496,24 @@ func _set_phase(phase: Phase) -> void:
 	_reading_progress.accessibility_name = "Lesson reading progress"
 	match _phase:
 		Phase.DEFINITION:
-			_build_reading_page()
 			_submit_button.text = ("RETURN TO QUIZ RESULT" if _reviewing_failed_quiz else "START MINI QUIZ  >") if _reading_page == 2 else "CONTINUE  >"
-			if _is_teaching_slides():
+			if _module_id == "mod_01" and _remediation_stage == 0 and not _notes_open and _reading_page == 0:
+				_reading_progress.hide()
+				_inbox = Inbox.new()
+				_inbox.name = "SchoolInbox"
+				_content.add_child(_inbox)
+				_inbox.changed.connect(_inbox_changed)
+				_inbox.setup(_lesson_index,_case_progress)
+			else:
+				_build_reading_page()
+			if _notes_open and _reading_page == 1:
+				_phase_label.text = "NOTES   /   EXAMPLE"
+				_submit_button.text = "CONTINUE  >" if _quiz_notes else "RETURN TO INBOX"
+			elif _quiz_notes and _reading_page == 2:
+				_submit_button.text = "RETURN TO QUIZ RESULT" if _reviewing_failed_quiz else "RETURN TO QUIZ"
+			elif _is_teaching_slides():
 				var slide_count: int = _teaching_slides().size()
-				_phase_label.text = "LEARN / 1 OF 3     ·     SLIDE %d OF %d" % [_teaching_slide + 1, slide_count]
+				_phase_label.text = "NOTES   /   %d OF %d" % [_teaching_slide + 1, slide_count]
 				_reading_progress.max_value = slide_count
 				_reading_progress.value = _teaching_slide + 1
 				_reading_progress.accessibility_name = "Teaching slide progress"
@@ -486,12 +532,15 @@ func _set_phase(phase: Phase) -> void:
 		Phase.COMPLETE:
 			_content.add_child(UI.label("SAFE RESPONSE CONFIRMED", 23, UI.TEAL, true))
 			_content.add_child(UI.label(str(_data.summary), 28))
-			_content.add_child(UI.label("You identified the threat and handled the request in a safe training environment.", 26, UI.MUTED))
+			var handoff: String = Study.INBOX[_lesson_index].next if _module_id == "mod_01" else "You identified the threat and handled the request in a safe training environment."
+			_content.add_child(UI.label(handoff, 26, UI.MUTED))
 			_submit_button.text = "FINISH TOPIC  >"
 	if _phase == Phase.QUIZ and not _quiz_finished:
 		_content.add_child(UI.button("Review lesson", func() -> void:
 			_reading_page = 0
 			_teaching_slide = 0
+			_notes_open = _module_id == "mod_01"
+			_quiz_notes = _notes_open
 			_set_phase(Phase.DEFINITION)
 		))
 	_fit_readability.call_deferred()
@@ -504,12 +553,38 @@ func _sync_lesson_music() -> void:
 func _review_failed_lesson() -> void:
 	if not _owner_valid() or _busy or _phase != Phase.QUIZ or not _quiz_finished or _quiz_passed: return
 	_reviewing_failed_quiz = true
+	_notes_open = _module_id == "mod_01"
+	_quiz_notes = _notes_open
 	_reading_page = 0
 	_teaching_slide = 0
 	_set_phase(Phase.DEFINITION)
 
+func _toggle_notes() -> void:
+	if not _owner_valid() or _phase != Phase.DEFINITION or _module_id != "mod_01": return
+	_notes_open = not _notes_open
+	if _quiz_notes:
+		_quiz_notes = false
+		_reading_page = 0
+		_reviewing_failed_quiz = false
+		_set_phase(Phase.QUIZ)
+		return
+	_reading_page = 0
+	_teaching_slide = 0
+	_set_phase(Phase.DEFINITION)
+
+func _inbox_changed() -> void:
+	_submit_button.disabled = not _case_progress.done
+	_submit_button.visible = _case_progress.done
+	var last: int = Study.INBOX[_lesson_index].mail.size()-1
+	if _case_progress.step < last:
+		_submit_button.text = "TRY A NEW CASE  >" if _case_progress.step+1 == last else "NEXT MESSAGE  >"
+	elif _lesson_index == 0:
+		_submit_button.text = "VIEW WALKTHROUGH  >"
+	else:
+		_submit_button.text = "RETURN TO QUIZ RESULT" if _reviewing_failed_quiz else "START MINI QUIZ  >"
+
 func _is_teaching_slides() -> bool:
-	return _remediation_stage == 0 and _module_id == "mod_01" and _phase == Phase.DEFINITION and _reading_page == 0
+	return _notes_open and _remediation_stage == 0 and _module_id == "mod_01" and _phase == Phase.DEFINITION and _reading_page == 0
 
 func _teaching_slides() -> Array[Dictionary]:
 	var slides: Array[Dictionary] = [
@@ -1009,11 +1084,20 @@ func _on_continue() -> void:
 			if _revealing:
 				_finish_reading_reveal()
 				return
+			if is_instance_valid(_inbox):
+				if not _case_progress.done or _inbox.next_message(): return
+				if _lesson_index == 0:
+					_reading_page = 2
+					_set_phase(Phase.DEFINITION)
+					return
+			if _notes_open and _reading_page == (2 if _quiz_notes else 1):
+				_toggle_notes()
+				return
 			if _is_teaching_slides() and _teaching_slide < _teaching_slides().size() - 1:
 				_teaching_slide += 1
 				_set_phase(Phase.DEFINITION)
 				return
-			if _reading_page < 2:
+			if not is_instance_valid(_inbox) and _reading_page < 2:
 				_reading_page += 1
 				_set_phase(Phase.DEFINITION)
 			else:
@@ -1179,13 +1263,20 @@ func _finish_lesson() -> void:
 	_save_mini_session()
 	var completed_index: int = _lesson_index
 	var was_completed: bool = account.lesson_completed(_module_id, _lesson_index)
+	var locked: Array[int] = []
+	var checkpoint_locked: bool = false
 	# Replaying a completed topic must not increment the next topic's progress.
 	if not _review_mode and not was_completed:
+		if _module_id == "mod_01":
+			checkpoint_locked = not account.can_take_checkpoint(_module_id)
+			for i: int in _lessons.size():
+				if not account.can_access_lesson(_module_id, i): locked.append(i)
 		account.complete_lesson_unit(_module_id, _lessons.size(), LessonCatalog.module_ids(), _lesson_index)
 	_lesson_index = account.next_lesson_index(_module_id)
 	_start_lesson()
-	if not was_completed and not _review_mode:
-		_web.celebrate(completed_index)
+	if not was_completed and not _review_mode and account.lesson_completed(_module_id, completed_index):
+		var unlocked: int = _lesson_index if _lesson_index in locked and account.can_access_lesson(_module_id, _lesson_index) else -1
+		_web.celebrate(completed_index, unlocked, checkpoint_locked and account.can_take_checkpoint(_module_id))
 		AudioManager.play_sfx("ui_success")
 		lesson_celebrated.emit()
 

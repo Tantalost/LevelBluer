@@ -4,10 +4,10 @@ var _picked_header: String = ""
 var _report_input: LineEdit
 var _letter_feedback: Label
 var _notice_text: String = ""
-var _comparison_field: String = "domain"
 var _lead_in: String = ""
 var _lead_elapsed: float = 0.0
 var _contact_button: Button
+var _story_action: Button
 var _selected_contact: String = ""
 var _feedback_age: float = 1.0
 var _feedback_label: Label
@@ -42,7 +42,7 @@ func _select_jobert() -> void:
 	_lead_in = "contact_tap"
 	_lead_elapsed = 0.0
 	_contact_button.text = "✓ JOBERT / OPENING CHAT"
-	_contact_button.add_theme_stylebox_override("normal", UI.box(Color("8FF0E6"), Color("4FE0D4"), 12))
+	_contact_button.add_theme_stylebox_override("normal", UI.box(Color("185549"), Color("4FE0D4"), 12))
 	AudioManager.play_sfx("ui_click")
 	_refresh()
 
@@ -58,7 +58,7 @@ func _contact_list() -> void:
 	_render()
 
 func _notification_opened(data: Dictionary) -> void:
-	if _lead_in == "notification":
+	if mode == "read" and (_lead_in == "notification" or data.get("id","") in ["payout_arrival","prize_arrival"]):
 		notification_opened.emit(data)
 		_open_notification()
 	else:
@@ -73,6 +73,13 @@ func _close_app() -> void:
 	if not _lead_in.is_empty(): return
 	super._close_app()
 
+func _handset_back() -> void:
+	if _locked: return
+	if _lead_in == "contacts" and not _selected_contact.is_empty():
+		_contact_list()
+	else:
+		_close_app()
+
 func configure_chapter(next_mode: String, snapshot: Dictionary) -> void:
 	_notice_text = ""
 	_picked_header = ""
@@ -85,8 +92,8 @@ func configure_chapter(next_mode: String, snapshot: Dictionary) -> void:
 	super.configure_chapter(next_mode, snapshot)
 	if _lead_in == "notification":
 		notify_phone({"id":"advisor_arrival", "app":"Mail", "sender":"Sir Rham — Club Advisor", "preview":str(Chapter.message("fake").subject), "sticky":true})
-	if next_mode == "compare" and _comparison_field not in state.get("comparison_seen",[]):
-		state.comparison_seen.append(_comparison_field)
+	if next_mode == "compare" and "domain" not in state.get("comparison_seen",[]):
+		state.comparison_seen.append("domain")
 		evidence_changed.emit(state.duplicate(true))
 
 class HeaderChip extends Button:
@@ -108,24 +115,35 @@ class HeaderTarget extends Button:
 func _init() -> void:
 	Chapter = preload("res://src/gameplay/decision/advisor_chapter.gd")
 
-func _render() -> void:
-	if not is_instance_valid(_content): return
+func _prepare_story_view() -> bool:
+	if not is_instance_valid(_content): return false
+	if is_instance_valid(_story_action):
+		_story_action.get_parent().remove_child(_story_action)
+		_story_action.queue_free()
+		_story_action = null
 	if (mode == "chat" and _lead_in.is_empty()) or _app == "home":
 		super._render()
-		return
+		return false
 	UI.clear(_content)
+	_content.size_flags_vertical = SIZE_FILL
+	(_content.get_parent() as ScrollContainer).scroll_vertical = 0
 	if is_instance_valid(_chat_footer):
 		_chat_footer.get_parent().remove_child(_chat_footer)
 		_chat_footer.queue_free()
 	_chat_footer = null
 	_chat_send = null
+	return true
+
+func _mail_action(caption: String, callback: Callable) -> void:
+	_story_action = _action(caption,callback)
+	_story_action.reparent(_title.get_parent(),false)
+
+func _render() -> void:
+	if not _prepare_story_view(): return
 	_report_input = null
 	_letter_feedback = null
 	if _lead_in == "notification":
-		_ink("New mail")
-		_ink("Tap the notification to open your message.")
-		var open: Button = _action("TAP TO OPEN EMAIL", _open_notification)
-		open.name = "OpenNotification"
+		_mail_alert()
 	elif _lead_in in ["contacts", "contact_tap"]:
 		_contact_button = null
 		for person: Dictionary in Chapter.CONTACTS:
@@ -136,9 +154,9 @@ func _render() -> void:
 					_contact_button = _action("MESSAGE JOBERT", _select_jobert)
 					_contact_button.name = "MessageContact"
 				else: _ink("No conversation needed right now.")
-				_action("BACK TO CONTACTS", _contact_list)
 			else:
 				var display: Dictionary = _contact_display(person)
+				display.subtitle = str(person.subtitle).trim_prefix("Classmate / ")
 				var row: Button = AppViews.contact_row(_content, display, _open_contact.bind(str(person.id)))
 				row.name = "Contact" + str(person.title).replace(" ", "")
 				if person.id == "jobert": _contact_button = row
@@ -159,8 +177,23 @@ func _render() -> void:
 	(_content.get_parent() as ScrollContainer).set_deferred("scroll_vertical", 0)
 	view_changed.emit()
 
+func _handset_time() -> String:
+	var beat: Dictionary = Chapter.STORY[int(state.get("beat", 0))]
+	return "21:14" if beat.get("time","") == "night" or state.get("phase","") == "sleep" else "15:08"
+
+func _mail_alert() -> void:
+	_content.size_flags_vertical = SIZE_EXPAND_FILL
+	var time: Label = _ink(_handset_time())
+	time.name = "HomeTime"
+	time.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	time.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	time.size_flags_vertical = SIZE_EXPAND_FILL
+	var open: Button = _action("Open email", _open_notification)
+	open.name = "OpenNotification"
+
 func _contact_display(person: Dictionary) -> Dictionary:
 	var display: Dictionary = person.duplicate(true)
+	display.handset = true
 	if str(person.get("id", "")) == "sir_rham":
 		var portrait: Texture2D = AssetManager.get_rham_portrait(0)
 		if portrait != null:
@@ -171,7 +204,7 @@ func _contact_display(person: Dictionary) -> Dictionary:
 			display.portrait = head
 		else: display.erase("portrait")
 		return display
-	var texture: Texture2D = AssetManager.get_texture(str(person.portrait))
+	var texture: Texture2D = AssetManager.get_texture("story_dan_poses" if person.get("id") == "dan" else str(person.portrait))
 	if texture != null:
 		var face: AtlasTexture = AtlasTexture.new()
 		face.atlas = texture
@@ -189,101 +222,43 @@ func _ink(text: String, parent: Control = null) -> Label:
 func _story_mail() -> void:
 	var beat: Dictionary = Chapter.STORY[int(state.beat)]
 	var entry: Dictionary = Chapter.message(str(beat.get("email", "fake")))
-	_ink(str(entry.subject))
-	_action("FROM / " + str(entry.sender) + " · TAP TO INSPECT", func() -> void:
-		if not _locked:
+	var sender: VBoxContainer = _handset_message(entry,str(entry.body)+"\n\n"+str(entry.signature))
+	if selected != entry.id:
+		sender.get_child(1).hide()
+		var inspect: Button = _action("Show sender address",func() -> void:
+			if _locked: return
 			selected = str(entry.id)
 			_render())
-	if selected == entry.id: _ink(str(entry.address))
-	if beat.get("reply_preview", false): _ink("REPLY WOULD GO TO\n" + str(entry.reply))
-	_ink(str(entry.body))
-	_ink(str(entry.signature))
+		inspect.reparent(sender)
+	if beat.get("reply_preview", false): _ink("Reply goes to\n" + str(entry.reply),sender)
 	if beat.get("draft", false):
 		_ink("UNSENT DRAFT\nFull name: John…")
 		_ink("No message has been sent.")
-	_action("KEEP EMAIL / CONTINUE", func() -> void:
+	_mail_action("Keep email and continue", func() -> void:
 		if not _locked:
 			_add("read", str(entry.id))
 			phase_finished.emit())
 
 func _compare() -> void:
-	_content.size_flags_vertical = SIZE_FILL
-	var instruction: Label = _ink("Compare each section. Mark a difference in the new email.")
-	instruction.set_meta("compare_instruction", true)
-	instruction.add_theme_color_override("font_color", INK)
-	var rows: Array[Dictionary] = [
-		{"id":"domain","name":"SENDER","real":Chapter.MESSAGES[0].address,"fake":Chapter.MESSAGES[1].address},
-		{"id":"format","name":"SUBJECT","real":"[CLUB UPDATE]","fake":"[CLUB UPDATE]"},
-		{"id":"wording","name":"WORDING","real":Chapter.MESSAGES[0].body,"fake":Chapter.MESSAGES[1].body},
-		{"id":"signature","name":"SIGNATURE","real":Chapter.MESSAGES[0].signature,"fake":Chapter.MESSAGES[1].signature}
+	var old: Dictionary = Chapter.MESSAGES[0]
+	var current: Dictionary = Chapter.MESSAGES[1]
+	var change: int = 0
+	var limit: int = mini(old.address.length(),current.address.length())
+	while change < limit and old.address[change] == current.address[change]: change += 1
+	var samples: Array = [
+		[old.address,current.address],
+		[old.subject.get_slice("]",0)+"]",current.subject.get_slice("]",0)+"]"],
+		[old.body.split("\n")[2],current.body.split("\n")[4]],
+		[old.signature,current.signature]
 	]
-	var tabs: HBoxContainer = HBoxContainer.new()
-	tabs.add_theme_constant_override("separation", 8)
-	_content.add_child(tabs)
-	for row: Dictionary in rows:
-		var inspected: bool = row.id in state.get("comparison_seen",[])
-		var tab: Button = _action(("✓ " if state.flags.has(row.id) else "• " if inspected else "○ ") + str(row.name), func() -> void:
-			if not _locked:
-				_comparison_field = str(row.id)
-				if _comparison_field not in state.comparison_seen:
-					state.comparison_seen.append(_comparison_field)
-					evidence_changed.emit(state.duplicate(true))
-				_notice_text = ""
-				_render())
-		tab.name = "CompareTab_" + str(row.id)
-		tab.set_meta("comparison_selected", row.id == _comparison_field)
-		_comparison_button(tab, row.id == _comparison_field, state.flags.has(row.id))
-		tab.accessibility_name = str(row.name) + (", selected" if row.id == _comparison_field else "") + (", collected" if state.flags.has(row.id) else ", inspected" if inspected else ", not inspected")
-		tab.reparent(tabs)
-		tab.size_flags_horizontal = SIZE_EXPAND_FILL
-		tab.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var chosen: Dictionary = rows[0]
-	for row: Dictionary in rows:
-		if row.id == _comparison_field: chosen = row
-	var columns: HBoxContainer = HBoxContainer.new()
-	columns.name = "ComparisonCards"
-	columns.add_theme_constant_override("separation", 14)
-	_content.add_child(columns)
-	for side: String in ["real","fake"]:
-		var panel: PanelContainer = UI.panel(columns, Color("e9efed") if side == "real" else Color("f4e8d7"))
-		panel.name = "Comparison_" + side
-		panel.add_theme_stylebox_override("panel", UI.box(Color("e9efed") if side == "real" else Color("f4e8d7"), Color("8aa9a3") if side == "real" else Color("b6a998"), 20))
-		panel.size_flags_horizontal = SIZE_EXPAND_FILL
-		var column: VBoxContainer = UI.column(panel, 12)
-		var badge: Label = _ink("01 / CONFIRMED EMAIL" if side == "real" else "02 / NEW EMAIL", column)
-		badge.add_theme_color_override("font_color", Color("153B37"))
-		badge.set_meta("compare_pixels", 16)
-		var section: Label = _ink(str(chosen.name), column)
-		section.set_meta("compare_section", true)
-		section.set_meta("compare_pixels", 14)
-		section.add_theme_color_override("font_color", Color("365b63"))
-		var value: Label = _ink(str(chosen[side]), column)
-		if state.flags.has(chosen.id):
-			panel.add_theme_stylebox_override("panel",UI.box(Color("dbe9e1"),Color("33D17A"),20))
-		value.name = "ComparisonValue"
-		value.size_flags_vertical = SIZE_EXPAND_FILL
-		value.set_meta("compare_pixels", 24 if chosen.id == "domain" else 20)
-		value.set_meta("compare_value", true)
-		value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		# Keep the two addresses equally readable; the clue must not depend on pixel-font glyphs.
-		if chosen.id == "domain":
-			value.add_theme_font_override("font", ThemeDB.fallback_font)
-			value.texture_filter = TEXTURE_FILTER_LINEAR
-		if side == "fake":
-			var choice: Button = _action("✓ DIFFERENCE SAVED" if state.flags.has(chosen.id) else "MARK DIFFERENCE", _mark_difference.bind(str(chosen.id)))
-			choice.name = "MarkDifference"
-			choice.set_meta("compare_evidence", str(chosen.id))
-			_comparison_button(choice, true, state.flags.has(chosen.id))
-			choice.reparent(column)
-			choice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			choice.disabled = state.flags.has(chosen.id) or _locked
-		else:
-			var note: Label = _ink("REFERENCE / Earlier message", column)
-			note.set_meta("compare_pixels", 14)
-			note.add_theme_color_override("font_color", Color("365b63"))
-	if phase_ready():
-		var next: Button = _action("SAVE COMPARISON / CONTINUE", _finish_phase)
-		_comparison_button(next, true, false)
+	_open_puzzle({"flags":state.flags,"seen":state.comparison_seen,"samples":samples,"change":change},_mark_difference)
+	puzzle.inspected.connect(_inspect_field)
+
+func _inspect_field(id: String) -> void:
+	if _locked or mode != "compare": return
+	if id not in state.comparison_seen:
+		state.comparison_seen.append(id)
+		evidence_changed.emit(state.duplicate(true))
 
 func _comparison_button(button: Button, active: bool, collected: bool) -> void:
 	for style: String in ["normal", "hover", "pressed", "disabled", "focus"]:
@@ -307,9 +282,10 @@ func _mark_difference(id: String) -> void:
 		_add("captures", "real")
 		_add("captures", "fake")
 	AudioManager.play_sfx("ui_confirm")
-	_feedback_age = 0.0
-	_notice_text = "Evidence saved / " + str({"domain":"Lookalike domain","wording":"Pressure and generic wording","signature":"Changed signature"}[id])
-	_render()
+	if phase_ready():
+		puzzle.finish()
+	else:
+		puzzle.feedback({"domain":"Saved. A 1 replaced the L in school.","wording":"Saved. Threatening removal pressures members to reply.","signature":"Saved. The new sign-off omits Sir Rham's name."}[id],Color("8FF0E6"))
 
 func _report() -> void:
 	_content.size_flags_vertical = SIZE_FILL
@@ -485,30 +461,38 @@ func _miss(text: String) -> void:
 	AudioManager.play_sfx("ui_error")
 
 func show_feedback(text: String) -> void:
+	if is_instance_valid(puzzle):
+		puzzle.feedback(text)
+		return
 	_notice_text = text
 	_render()
 
 func _refresh() -> void:
 	super._refresh()
-	if mode == "chat" and Chapter.STORY[int(state.get("beat", 0))].get("chat_id", "") == "private": _title.text = "Jobert / Private chat"
+	if is_instance_valid(_story_action): _story_action.disabled = _locked or _taking
+	if uses_handset() and is_instance_valid(_mail_back):
+		var beat: Dictionary = Chapter.STORY[int(state.get("beat", 0))]
+		_status.visible = true
+		_title.text = "Jobert" if beat.get("chat_id","") == "private" else "Club Chat" if mode == "chat" else "Mail"
+		_nav.visible = mode == "chat" and phase_ready() and _app == "mail"
+		_mail_back.visible = not _nav.visible and mode in ["chat","read"]
+		_mail_back.accessibility_name = "Home screen"
+		_close.accessibility_name = "Continue the story"
+		if _nav.visible: _style_mail_action(_close,1.0/maxf(0.25,get_viewport().get_final_transform().get_scale().y))
 	if not _lead_in.is_empty():
 		_title.text = "Contacts" if _lead_in in ["contacts", "contact_tap"] else "Notifications"
+		_mail_back.visible = _lead_in == "contacts" and not _selected_contact.is_empty()
+		_mail_back.accessibility_name = "Back to contacts"
 		_nav.hide()
 		if is_instance_valid(_contact_button): _contact_button.disabled = _locked or _lead_in == "contact_tap"
 	_status.visible = mode not in ["compare","report","headers"]
-	if Chapter.STORY[int(state.get("beat", 0))].get("time", "") == "night": _status.text = "21:14  •  LTE  ▰"
 	if mode in ["compare","report","headers"]: _nav.hide()
 	if mode == "report":
 		_title.text = "✉ Mail / Report to IT"
 		_title.add_theme_color_override("font_color", INK)
-	if mode == "compare":
-		_title.text = "EMAIL COMPARISON"
-		_title.add_theme_color_override("font_color", INK)
-		_title.visible = get_viewport_rect().size.y * get_viewport().get_final_transform().get_scale().y >= 500
 	for node: Node in _content.find_children("*", "Button", true, false):
 		if node is HeaderChip: (node as Button).disabled = _locked or state.headers.has(node.field)
 		if node.has_meta("header_field"): (node as Button).disabled = _locked or state.headers.has(str(node.get_meta("header_field")))
-		if node.has_meta("compare_evidence"): (node as Button).disabled = _locked or state.flags.has(str(node.get_meta("compare_evidence")))
 
 func _style_header_button(button: Button) -> void:
 	button.add_theme_font_override("font", UI.FONT)
@@ -519,7 +503,7 @@ func _style_header_button(button: Button) -> void:
 
 func _fit_shell() -> void:
 	super._fit_shell()
-	if not is_instance_valid(_shell): return
+	if not is_instance_valid(_shell) or uses_handset(): return
 	if mode in ["compare","report","headers"] and _app == "mail":
 		_shell.position = Vector2(8, 0)
 		_shell.size = Vector2(maxf(100, size.x - 16), maxf(100, size.y - 8))
@@ -536,13 +520,6 @@ func _fit_shell() -> void:
 		var width: float = minf(size.x - 16, 1040 / physical)
 		_shell.position.x = (size.x - width) * 0.5
 		_shell.size = Vector2(width, minf(size.y - 8, _content.get_combined_minimum_size().y + _title.get_combined_minimum_size().y + 20 / physical + padding * 2))
-		(_content.get_parent() as ScrollContainer).vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
-	if mode == "compare" and _app == "mail":
-		var physical: float = maxf(0.25, get_viewport().get_final_transform().get_scale().y)
-		var padding: float = 44.0 if _title.visible else 16.0
-		for edge: String in ["left", "right", "top", "bottom"]: frame.set("content_margin_" + edge, padding / physical)
-		var heading_height: float = _title.get_combined_minimum_size().y + 8 if _title.visible else 0.0
-		_shell.size.y = minf(size.y - 8, _content.get_combined_minimum_size().y + heading_height + padding * 2 / physical)
 		(_content.get_parent() as ScrollContainer).vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
 
 func _draw_frame() -> void:
@@ -562,24 +539,14 @@ func _draw_frame() -> void:
 func _metrics() -> void:
 	super._metrics()
 	var physical: float = maxf(0.25, get_viewport().get_final_transform().get_scale().y)
-	if mode == "compare":
-		_title.visible = get_viewport_rect().size.y * physical >= 500
-		for node: Node in _content.find_children("*", "Button", true, false):
-			(node as Button).custom_minimum_size.y = 48 / physical
-			(node as Button).add_theme_font_size_override("font_size", ceili(16 / physical))
-		for node: Node in _content.find_children("Comparison_*", "PanelContainer", true, false):
-			var paper: StyleBoxFlat = (node as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat
-			paper.set_content_margin_all((18.0 if _title.visible else 8.0) / physical)
-		for node: Node in _content.find_children("*", "VBoxContainer", true, false):
-			(node as VBoxContainer).add_theme_constant_override("separation", ceili((12.0 if _title.visible else 6.0) / physical))
-	if mode in ["compare","report","headers"]:
+	if is_instance_valid(_story_action):
+		var small: bool = get_viewport_rect().size.y * physical < 500
+		_story_action.custom_minimum_size = Vector2(0,48 / physical)
+		_story_action.add_theme_font_size_override("font_size",roundi((15 if small else 19) / physical))
+		_style_mail_action(_story_action,1.0 / physical)
+	if mode in ["report","headers"]:
 		for node: Node in _content.find_children("*", "Label", true, false):
-			(node as Label).add_theme_font_size_override("font_size", ceili(float(node.get_meta("report_pixels", node.get_meta("compare_pixels", 18))) / physical))
-			if mode == "compare" and _comparison_field == "domain" and node.has_meta("compare_value") and get_viewport_rect().size.x * physical < 780:
-				(node as Label).add_theme_font_size_override("font_size", ceili(20 / physical))
-			var compact: bool = get_viewport_rect().size.y * physical < 500
-			if node.has_meta("compare_value"): (node as Label).custom_minimum_size.y = (32.0 if compact else 90.0) / physical
-			if node.has_meta("compare_section") or node.has_meta("compare_instruction"): (node as Label).visible = not compact
+			(node as Label).add_theme_font_size_override("font_size", ceili(float(node.get_meta("report_pixels",18)) / physical))
 	if is_instance_valid(_report_input): _report_input.add_theme_font_size_override("font_size", ceili(20 / physical))
 	if mode == "report":
 		if is_instance_valid(_report_input): _report_input.custom_minimum_size.y = 52 / physical

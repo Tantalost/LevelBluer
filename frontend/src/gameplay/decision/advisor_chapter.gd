@@ -20,7 +20,7 @@ const CLEAN_BONUS: int = 25
 const Perks: GDScript = preload("res://src/gameplay/decision/story_perks.gd")
 const FIRST_PHASE: String = "compare"
 const TASKS: Dictionary = {
-	"compare":{"title":"01 / Spot the differences", "tip":"Compare sender, wording and signature.", "line":"Same name. Different details.", "voice":"v1794556879/levelblue/voice/mod_01/ch_02/M01_CH02_26_John.mp3", "field":"flags", "total":3, "next":"report"},
+	"compare":{"title":"01 / Spot the differences", "tip":"Look for a digit in the address, pressure in the wording and a different signature. The subject prefix matches.", "line":"Same name. Different details.", "voice":"v1794556879/levelblue/voice/mod_01/ch_02/M01_CH02_26_John.mp3", "field":"flags", "total":3, "next":"report"},
 	"report":{"title":"02 / Report to IT", "tip":"Retype the sender domain. The reference stays visible.", "line":"One character nearly fooled me.", "voice":"v1794556880/levelblue/voice/mod_01/ch_02/M01_CH02_27_John.mp3", "field":"domains", "total":1, "next":"headers"},
 	"headers":{"title":"03 / Follow the reply", "tip":"Drag labels onto fields, or tap a label then a field.", "line":"Where would my answer actually go?", "voice":"v1794556881/levelblue/voice/mod_01/ch_02/M01_CH02_28_John.mp3", "field":"headers", "total":3, "next":"seal"}
 }

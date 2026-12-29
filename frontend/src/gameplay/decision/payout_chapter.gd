@@ -17,7 +17,7 @@ const SHORT_URL: String = "https://short.example/payout"
 const DESTINATION: String = "http://pocket-wallet-verify.example/login"
 const TASKS: Dictionary = {
 	"reveal":{"title":"01 / Read the destination", "tip":"Hold the link to reveal its destination. Compare both addresses.", "line":"Read the destination. Not the promise.", "voice":"v1794708965/levelblue/voice/mod_01/ch_03/M01_CH03_35_John.mp3", "field":"revealed", "total":1, "next":"expand"},
-	"expand":{"title":"02 / Follow the short link", "tip":"Drag the short link into Expand Link, or tap it then tap the box.", "line":"What is this little link hiding?", "voice":"v1794708965/levelblue/voice/mod_01/ch_03/M01_CH03_36_John.mp3", "field":"expanded", "total":1, "next":"flaws"},
+	"expand":{"title":"02 / Follow the short link", "tip":"Tap each junction to connect its two open ports. Start with the tile beside the cyan input.", "line":"What is this little link hiding?", "voice":"v1794708965/levelblue/voice/mod_01/ch_03/M01_CH03_36_John.mp3", "field":"expanded", "total":1, "next":"flaws"},
 	"flaws":{"title":"03 / Inspect the login page", "tip":"Find three clues, then review the address and connection before saving.", "line":"I saw the logo. I didn't look at the address.", "voice":"v1794708966/levelblue/voice/mod_01/ch_03/M01_CH03_37_John.mp3", "field":"hotspots", "total":5, "next":"seal"}
 }
 const CLUES: Dictionary = {

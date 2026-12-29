@@ -9,6 +9,7 @@ var _voice_page_offset: int = 0
 var _voice_waiting_for_continue: bool = false
 var Chapter: GDScript = preload("res://src/gameplay/decision/survey_chapter.gd")
 const Phone: GDScript = preload("res://src/gameplay/decision/survey_phone.gd")
+const Puzzle = preload("res://src/gameplay/decision/investigation_puzzle.gd")
 const Practice: GDScript = preload("res://src/gameplay/decision/tutorial_phone.gd")
 const Perks: GDScript = preload("res://src/gameplay/decision/story_perks.gd")
 const ReportView: GDScript = preload("res://src/ui/components/investigation_report.gd")
@@ -62,6 +63,8 @@ var _heading: Label
 var _phone: Control
 var _journal: PanelContainer
 var _journal_body: VBoxContainer
+var _guide_button: Button
+var _hint_button: Button
 var _app_shortcuts: HBoxContainer
 var _dialogue: PanelContainer
 var _speaker: Label
@@ -82,7 +85,11 @@ var _motion: Tween
 var _seq: int = 0
 var _sentences: PackedStringArray = []
 var _sentence: int = 0
-var _reveal: InvestigationReveal
+var _reveal: PuzzleReveal
+var _skip_intro: Button
+var _played_opening: bool = false
+var _resume_guide: bool = false
+var _resume_mail: String = ""
 var _reveal_tween: Tween
 var _revealing: bool = false
 var _resume_reveal: bool = false
@@ -164,6 +171,444 @@ class InvestigationReveal extends Control:
 			var p: Vector2 = rect.position + rect.size * corner
 			var direction: Vector2 = Vector2.ONE - corner * 2
 			draw_polyline(PackedVector2Array([p + Vector2(direction.x * length, 0), p, p + Vector2(0, direction.y * length)]), color, weight, true)
+
+# Draw in a 1280 x 720 safe frame. Every position is a function of the reveal clock,
+# so pause, skip and motion preferences affect all the moving parts together.
+class PuzzleReveal extends InvestigationReveal:
+	var opening: String = ""
+	var collecting: bool = false
+	var grade: Dictionary = {}
+	var source: GDScript
+	var chapter_number: int = 0
+	const CYAN: Color = Color("4FE0D4")
+	const GOLD: Color = Color("FFB648")
+	const PAPER: Color = Color("F3ECD6")
+	const NAVY: Color = Color("0A1730")
+
+	func cues() -> Array:
+		if opening == "report_desk":
+			return ReportView.SUBMISSIONS[chapter_number] if collecting else ReportView.OPENINGS[chapter_number]
+		return Puzzle.COLLECTIONS[opening] if collecting else Puzzle.OPENINGS[opening]
+
+	func seek(seconds: float) -> void:
+		elapsed = seconds
+		self_modulate.a = (smoothstep(0.0,0.30,seconds) if gentle else 1.0)*(1.0-smoothstep(1.94,2.25,seconds))
+
+	func _draw() -> void:
+		if opening.is_empty():
+			super._draw()
+			return
+		var unit: float = minf(size.x/1280.0,size.y/720.0)
+		var t: float = 1.65 if gentle else elapsed
+		draw_rect(Rect2(-global_position,get_viewport_rect().size),Color("050B18"))
+		draw_set_transform(size*0.5,0,Vector2.ONE*unit)
+		for i: int in 12:
+			draw_circle(Vector2(0,-44),510-i*34,Color(CYAN,0.012))
+		for i: int in range(-12,13):
+			var x: float = i*48
+			draw_line(Vector2(x,-220),Vector2(x,234),Color(CYAN,0.05))
+			if absi(i)<5: draw_line(Vector2(-586,x),Vector2(586,x),Color(CYAN,0.05))
+		var spread: float = 560*smoothstep(0.0,0.62,t)
+		for side: float in [-1.0,1.0]:
+			draw_line(Vector2(165*side,-219),Vector2(side*maxf(165,spread),-219),Color(CYAN,0.5),2)
+			for i: int in 9:
+				var p: Vector2 = Vector2(side*(spread-8*i),-43)
+				draw_line(p-Vector2(0,10),p+Vector2(0,10),Color(CYAN,0.55-i*0.055),3)
+		var center: Vector2 = Vector2(0,-48)
+		if opening == "report_desk":
+			var tag: String = "REPORT   /   %02d" % chapter_number
+			if collecting: tag = "SUBMITTED   /   %02d" % chapter_number
+			_text(tag,Vector2(0,-219),30,GOLD if collecting else CYAN)
+			if collecting: _impact(center,t)
+			match chapter_number:
+				1: _threads(center,t)
+				2: _reply(center,t)
+				3: _intercept(center,t)
+				4: _citations(center,t)
+		elif collecting:
+			_text("EVIDENCE COLLECTED",Vector2(0,-219),32,GOLD)
+			_collection(center,t)
+		else:
+			_text("INVESTIGATION   /   %02d" % chapter_number,Vector2(0,-219),26,CYAN)
+			match opening:
+				"highlight": _mail(center,t)
+				"compare": _scanner(center,t)
+				"expand": _circuit(center,t)
+				"case_note": _rewind(center,t)
+		var reveal: float = smoothstep(0.44,0.92,t)
+		var title: Vector2 = Vector2(0,154+(1-reveal)*32)
+		var labels: Array = cues()
+		var caption: String = labels[1]
+		if opening == "report_desk" and collecting and chapter_number == 1:
+			if grade.score == grade.total: caption = "All three email threads match the records."
+		_text(labels[0],title+Vector2(0,5),64,Color("2E6BFF",reveal*0.65))
+		_text(labels[0],title,64,Color(PAPER,reveal))
+		_text(caption,Vector2(0,223),32,Color(CYAN,smoothstep(0.8,1.08,t)))
+
+	func _beam(a: Vector2,b: Vector2,tint: Color) -> void:
+		draw_line(a,b,Color(tint,0.09),17,true)
+		draw_line(a,b,Color(tint,0.26),8,true)
+		draw_line(a,b,tint,3,true)
+
+	func _impact(c: Vector2,t: float) -> void:
+		# The impact lands with the success cue. All effects share the pause-aware reveal clock.
+		var impact: float = clampf((t-0.92)/0.60,0.0,1.0)
+		if impact > 0.0 and impact < 1.0:
+			for i: int in 30:
+				var ray: Vector2 = Vector2.from_angle(TAU*i/30.0)*Vector2(2.1,1.0)
+				var near: float = 92+impact*(116+i%4*17)
+				var tint: Color = GOLD if i%3==0 else CYAN
+				draw_line(c+ray*near,c+ray*(near+32*(1-impact)),Color(tint,1-impact),3,true)
+
+	func _envelope(p: Vector2, tint: Color) -> void:
+		draw_rect(Rect2(p-Vector2(30,20),Vector2(60,40)),NAVY)
+		draw_rect(Rect2(p-Vector2(30,20),Vector2(60,40)),tint,false,3)
+		draw_polyline(PackedVector2Array([p-Vector2(30,20),p+Vector2(0,3),p+Vector2(30,-20)]),tint,3,true)
+
+	func _pulse(p: Vector2, tint: Color) -> void:
+		draw_circle(p,20,Color(tint,0.14))
+		draw_circle(p,10,tint)
+		draw_circle(p,5,PAPER)
+
+	func _threads(c: Vector2, t: float) -> void:
+		var join: float = smoothstep(0.25,0.92,t)
+		var sheet: Vector2 = c+Vector2(182+155*(1-join),0)
+		_plate(Rect2(sheet-Vector2(159,132),Vector2(318,264)),NAVY,CYAN,20)
+		_text("MATCHED" if collecting else "EMAIL FILES",sheet-Vector2(0,90),28,CYAN)
+		for i: int in 3:
+			var y: float = (i-1)*90
+			var tint: Color = [CYAN,GOLD,Color("72A8FF")][i]
+			var start: Vector2 = c+Vector2(-310,y)
+			_envelope(start-Vector2(58,0),tint)
+			var finish: Vector2 = sheet+Vector2(-159,y)
+			var travel: float = smoothstep(i*0.13,0.66+i*0.13,t)
+			var end: Vector2 = start.lerp(finish,travel if collecting else 0.54*travel)
+			end.y += sin(t*5+i*2)*32*travel*(1.0-travel if collecting else 1.0)
+			var previous: Vector2 = start
+			for j: int in range(1,17):
+				var u: float = j/16.0
+				var point: Vector2 = start.lerp(end,u)+Vector2(0,sin(u*TAU)*34*(1-join if collecting else 1.0))
+				_beam(previous,point,tint)
+				previous = point
+			draw_circle(finish,10,tint,false,3,true)
+			_pulse(end,tint)
+			if not collecting:
+				_text(["CAPTURE","SENDER","QUOTE"][i],sheet+Vector2(0,48*i-28),31,PAPER)
+		if collecting:
+			var score: int = int(grade.score)
+			_text("%d / %d" % [roundi(score*join),grade.total],sheet,55,PAPER)
+			for k: int in int(grade.total):
+				var lit: bool = k < roundi(score*join)
+				draw_rect(Rect2(sheet+Vector2(-123+k*28,59),Vector2(22,24)),CYAN if lit else Color("173058"))
+
+	func _reply(c: Vector2, t: float) -> void:
+		var travel: float = smoothstep(0.1,0.92,t)
+		var mask: float = smoothstep(0.65,1.12,t)
+		var start: Vector2 = c-Vector2(210,0)
+		_plate(Rect2(start-Vector2(237,120),Vector2(237,240)),NAVY,CYAN,16)
+		_text("PRIVATE DATA" if collecting else "OUTBOX",start-Vector2(119,82),28,CYAN)
+		if collecting:
+			for i: int in 4:
+				var row: Vector2 = start+Vector2(-119,-31+i*37)
+				_text(["FULL NAME","SECTION","MOBILE","ADDRESS"][i],row,24,PAPER)
+				draw_rect(Rect2(row-Vector2(96,12),Vector2(192*mask,24)),GOLD)
+		else:
+			_envelope(start+Vector2(-119,18),PAPER)
+		for i: int in 2:
+			var side: int = i*2-1
+			var target: Vector2 = c+Vector2(39,side*73)
+			var bend: Vector2 = c+Vector2(-94,0)
+			var tint: Color = GOLD if collecting and i==1 else CYAN
+			if collecting and i==0: tint = Color("446689")
+			if i==1: _beam(start,bend,tint)
+			_beam(bend,target,tint)
+			_plate(Rect2(target-Vector2(0,54),Vector2(419,108)),NAVY,tint,14)
+			_envelope(target+Vector2(57,0),tint)
+			var label: String = "FROM" if i==0 else "REPLY-TO"
+			var hit: bool = collecting and i==1 and travel>=1.0
+			_text(label,target+Vector2(256,-23 if hit else 0),31,tint)
+			if hit:
+				var host: String = str(source.message("fake").reply).get_slice("@",1)
+				draw_string(ThemeDB.fallback_font,target+Vector2(94,26),host,HORIZONTAL_ALIGNMENT_CENTER,316,23,PAPER)
+			if not collecting or i==1:
+				var pos: Vector2 = start.lerp(bend,travel*2) if travel<0.5 else bend.lerp(target,travel*2-1)
+				_pulse(pos,tint)
+
+	func _intercept(c: Vector2, t: float) -> void:
+		var travel: float = smoothstep(0.03,0.92,t)
+		var start: Vector2 = c+Vector2(-391,-25)
+		var stop: Vector2 = start+Vector2(858,0)
+		for i: int in 3:
+			var left: Vector2 = start+Vector2(i*286,0)
+			var right: Vector2 = left+Vector2(286,0)
+			if collecting:
+				_beam(left,right,CYAN)
+				continue
+			var unfold: float = smoothstep(i*0.22,0.48+i*0.22,t)
+			right = left.lerp(right,unfold)
+			_beam(left,left.lerp(right,0.42),CYAN)
+			_beam(right.lerp(left,0.42),right,CYAN)
+			_text("?",left.lerp(right,0.5),32,Color(GOLD,unfold))
+		for i: int in 4:
+			var p: Vector2 = start+Vector2(i*286,0)
+			if i>0 and not collecting:
+				var appear: float = smoothstep((i-1)*0.22,0.48+(i-1)*0.22,t)
+				if appear<=0: continue
+				p.y -= (1-appear)*72
+			var tint: Color = GOLD if i==3 else CYAN
+			_plate(Rect2(p-Vector2(56,50),Vector2(112,100)),NAVY,tint,18)
+			match i:
+				0: _envelope(p,tint)
+				1: _text("...",p-Vector2(0,10),54,PAPER)
+				2: _text(">>",p,43,PAPER)
+				3:
+					draw_arc(p-Vector2(0,7),17,PI,TAU,24,tint,5,true)
+					draw_rect(Rect2(p-Vector2(25,7),Vector2(50,32)),tint)
+					draw_circle(p+Vector2(0,7),5,NAVY)
+			var label: String = ["PAYOUT","SHORT LINK","REDIRECT","LOGIN"][i]
+			_text("FAKE LOGIN" if collecting and i==3 else label,p+Vector2(0,105),29,tint)
+		if not collecting: return
+		var shield: float = smoothstep(0.62,0.92,t)
+		_pulse(start.lerp(stop,travel),PAPER)
+		var center: Vector2 = stop+Vector2(0,-58*(1-shield))
+		var points: PackedVector2Array = []
+		for v: Vector2 in [Vector2(0,-78),Vector2(77,-52),Vector2(66,28),Vector2(0,81),Vector2(-66,28),Vector2(-77,-52)]:
+			points.append(center+v)
+		draw_colored_polygon(points,Color("153B37",shield))
+		points.append(points[0])
+		draw_polyline(points,Color(CYAN,shield),6,true)
+		draw_polyline(PackedVector2Array([center+Vector2(-34,0),center+Vector2(-9,23),center+Vector2(37,-26)]),Color(PAPER,shield),11,true)
+
+	func _citations(c: Vector2, t: float) -> void:
+		var sheet: Vector2 = c+Vector2(0,87*(1-smoothstep(0.0,0.51,t)))
+		_plate(Rect2(sheet-Vector2(404,133),Vector2(808,266)),NAVY,CYAN,19)
+		_text("CASE NOTES   /   DRAFT" if not collecting else "CASE NOTES   /   SOURCES",sheet-Vector2(0,95),28,CYAN)
+		for i: int in 3:
+			var row: Vector2 = sheet+Vector2(-370,-43+i*65)
+			var text: String = ["Status proves who sent it.","Only Eric knew about coffee.","A typo proves the same author."][i]
+			if not collecting:
+				text = ["Who was online","Who knew about the coffee","What spelling appeared twice"][i]
+			var written: float = smoothstep(i*0.19,0.55+i*0.19,t)
+			var width: float = FONT.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,30).x
+			draw_string(FONT,row+Vector2(0,9),text.left(roundi(text.length()*written)) if not collecting else text,HORIZONTAL_ALIGNMENT_LEFT,-1,30,PAPER)
+			if not collecting:
+				_text("?",row+Vector2(632,0),36,GOLD)
+				continue
+			var cut: float = smoothstep(i*0.23,0.42+i*0.23,t)
+			draw_line(row,row+Vector2(width*cut,0),Color("FF5C5C"),5,true)
+			var pin: float = smoothstep(0.39+i*0.21,0.8+i*0.21,t)
+			var tab: Vector2 = row+Vector2(632+190*(1-pin),0)
+			_plate(Rect2(tab-Vector2(114,24),Vector2(228,48)),Color("153B37",pin),Color(CYAN,pin),8)
+			_text(["TIMELINE","CLUB CHAT","EMAILS"][i],tab,26,Color(CYAN,pin))
+
+	func _collection(c: Vector2,t: float) -> void:
+		_impact(c,t)
+		match opening:
+			"highlight": _seal_mail(c,t)
+			"compare": _stamp_address(c,t)
+			"expand": _expose_host(c,t)
+			"case_note": _lock_times(c,t)
+
+	func _seal_mail(c: Vector2,t: float) -> void:
+		var close: float = smoothstep(0.54,0.92,t)
+		var tab: Vector2 = c+Vector2(-230,22-52*close)
+		_plate(Rect2(tab,Vector2(176,55)),Color("173058"),CYAN,12)
+		_plate(Rect2(tab+Vector2(0,27),Vector2(460,75+52*close)),NAVY,CYAN,12)
+		for i: int in 3:
+			var slide: float = smoothstep(0.10*i,0.47+0.10*i,t)
+			var offset: float = i-1
+			var pos: Vector2 = c+Vector2(offset*lerpf(600,159,slide),100*(1-slide)-62+close*26)
+			var card: Rect2 = Rect2(pos-Vector2(74,66),Vector2(148,147))
+			_plate(card,Color("102040"),CYAN,11)
+			var mail: Rect2 = Rect2(pos-Vector2(24,50),Vector2(48,31))
+			draw_rect(mail,GOLD,false,3)
+			draw_polyline(PackedVector2Array([mail.position,mail.get_center()+Vector2(0,4),mail.position+Vector2(48,0)]),GOLD,3,true)
+			_text(["HIDDEN PAY","DEADLINE","BIRTH DATE"][i],pos+Vector2(0,8),24,PAPER)
+		var top: float = 68-69*close
+		_plate(Rect2(c+Vector2(-248,top),Vector2(496,133-top)),Color("153B37"),CYAN,16)
+		_text("SURVEY   /   03 OF 03",c+Vector2(-32,(top+133)/2),26,PAPER)
+		var seal: Vector2 = c+Vector2(175,64)
+		var hit: float = smoothstep(0.70,0.92,t)
+		if hit>0:
+			var radius: float = lerpf(102,45,hit)
+			draw_circle(seal,radius,Color(GOLD,hit))
+			draw_circle(seal,radius-6,Color(NAVY,hit),false,3,true)
+			draw_polyline(PackedVector2Array([seal+Vector2(-20,-1),seal+Vector2(-5,14),seal+Vector2(21,-14)]),Color(NAVY,hit),8,true)
+
+	func _stamp_address(c: Vector2,t: float) -> void:
+		var align: float = smoothstep(0.0,0.54,t)
+		var lens: float = smoothstep(0.33,0.80,t)
+		for i: int in 2:
+			var pos: Vector2 = c+Vector2((2*i-1)*(208+350*(1-align)),-14)
+			var tint: Color = CYAN if i==0 else GOLD
+			var address: String = source.MESSAGES[i].address
+			_plate(Rect2(pos-Vector2(194,110),Vector2(388,213)),NAVY,tint,17)
+			var font: Font = ThemeDB.fallback_font
+			var letter: int = address.find(".",address.find("@"))-1
+			var left: float = pos.x-font.get_string_size(address,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x*0.5
+			var x: float = left+font.get_string_size(address.left(letter),HORIZONTAL_ALIGNMENT_LEFT,-1,27).x
+			x += font.get_string_size(address[letter],HORIZONTAL_ALIGNMENT_LEFT,-1,27).x*0.5
+			draw_string(font,Vector2(left,pos.y-54),address,HORIZONTAL_ALIGNMENT_LEFT,-1,27,PAPER)
+			draw_line(Vector2(x-10,pos.y-46),Vector2(x+10,pos.y-46),Color(tint,lens),4)
+			var focus: Vector2 = Vector2(lerpf(pos.x-100,x,lens),pos.y+12)
+			draw_circle(focus,56,Color(tint,0.12))
+			draw_circle(focus,48,tint,false,4,true)
+			draw_string(font,focus+Vector2(-48,21),address[letter],HORIZONTAL_ALIGNMENT_CENTER,96,62,Color(tint,lens))
+		var stamp: float = smoothstep(0.74,0.92,t)
+		if stamp>0:
+			var p: Vector2 = c+Vector2(208,101-260*(1-stamp))
+			var rect: Rect2 = Rect2(p-Vector2(127,31),Vector2(254,62))
+			_plate(rect,GOLD,PAPER,6)
+			draw_rect(rect.grow(-6),NAVY,false,3)
+			draw_string(FONT,p+Vector2(-118,11),"MISMATCH",HORIZONTAL_ALIGNMENT_CENTER,236,32,NAVY)
+
+	func _expose_host(c: Vector2,t: float) -> void:
+		var travel: float = smoothstep(0.04,0.87,t)
+		var split: float = smoothstep(0.84,1.16,t)
+		var box: Rect2 = Rect2(c-Vector2(360,72),Vector2(720,144))
+		_plate(box,NAVY,CYAN,20)
+		_text("LOGIN HOST",c-Vector2(0,111),30,CYAN)
+		draw_string(ThemeDB.fallback_font,c+Vector2(-350,16),str(source.DESTINATION).get_slice("/",2),HORIZONTAL_ALIGNMENT_CENTER,700,44,GOLD)
+		if split<1.0:
+			for side: float in [-1.0,1.0]:
+				var edge: Vector2 = c+Vector2(380*side,0)
+				var p: Vector2 = c+Vector2(side*380*(1-travel),0)
+				var cover: Rect2 = Rect2(c+Vector2(-180+side*(180+740*split),-73),Vector2(360,146))
+				draw_rect(cover,Color("102040",1-split))
+				draw_rect(cover,Color(CYAN,1-split),false,2)
+				draw_line(edge,p,Color(CYAN,1-split),6,true)
+				draw_circle(p,23,Color(CYAN,0.25*(1-split)))
+				draw_circle(p,10,Color(PAPER,1-split))
+		else:
+			_brackets(box.grow(12),22,GOLD,4)
+		if travel<0.96: _text("?",c,55,PAPER)
+		if split>0: _text("DISPLAYED   /   "+str(source.DISPLAY_URL).get_slice("/",2),c+Vector2(0,119),29,Color(PAPER,split))
+
+	func _lock_times(c: Vector2,t: float) -> void:
+		var lock: float = smoothstep(0.06,0.84,t)
+		var link: float = smoothstep(0.72,1.10,t)
+		var earlier: String = source.TIMELINE[0].time.left(5)
+		var later: String = source.TIMELINE[3].time.left(5)
+		for i: int in 2:
+			var side: float = i*2-1
+			var dial: Vector2 = c+Vector2(side*273,-14)
+			draw_circle(dial,111,NAVY)
+			draw_circle(dial,110,CYAN,false,3,true)
+			for j: int in 36:
+				var dir: Vector2 = Vector2.UP.rotated(j*TAU/36+side*(1-lock)*TAU)
+				draw_line(dial+dir*101,dial+dir*(83 if j%3==0 else 95),CYAN,3)
+			var hand: Vector2 = Vector2.UP.rotated(side*(1-lock)*TAU)
+			draw_circle(dial+hand*110,9,GOLD)
+			_text(earlier if i==0 else later,dial,42,PAPER)
+			_text("SURVEY REPLY" if i==0 else "PRIZE EMAIL",dial+Vector2(0,146),28,CYAN)
+			var pin: Vector2 = dial-Vector2(side*111,0)
+			if link>0:
+				_beam(pin,pin-Vector2(side*162*link,0),GOLD)
+				_beam(pin-Vector2(0,24*link),pin+Vector2(0,24*link),GOLD)
+		if link>0.45:
+			var pos: Vector2 = c-Vector2(0,14)
+			_plate(Rect2(pos-Vector2(97,40),Vector2(194,80)),NAVY,GOLD,12)
+			_text("2 MIN",pos,39,GOLD)
+
+	func _mail(c: Vector2,t: float) -> void:
+		var pop: float = smoothstep(0.05,0.4,t)
+		var snap: float = smoothstep(0.36,0.95,t)
+		var half: Vector2 = Vector2(126,75)*(0.55+pop*0.45-snap*0.33)
+		var center: Vector2 = c + Vector2(0,(1-pop)*80+snap*25)
+		var env: Rect2 = Rect2(center-half,half*2)
+		var flap: Vector2 = center+Vector2(0,half.y*lerpf(0.35,-1.94,smoothstep(0.28,0.54,t)))
+		_plate(env,NAVY,CYAN,6)
+		for side: float in [-1.0,1.0]:
+			_beam(center+Vector2(side*half.x,-half.y),flap,CYAN)
+			draw_line(center+Vector2(side*half.x,half.y),center+Vector2(0,-half.y*0.32),CYAN,2,true)
+		if snap <= 0: return
+		var sheet: Rect2 = Rect2(center-Vector2(half.x*0.77,half.y+snap*59),Vector2(half.x*1.54,half.y+snap*59))
+		draw_rect(sheet,PAPER)
+		for i: int in 3:
+			var line_start: Vector2 = sheet.position+Vector2(13,14+16*i)
+			draw_line(line_start,line_start+Vector2(sheet.size.x-26-i*10,0),NAVY,5)
+		var fold: PackedVector2Array = [env.position,center+Vector2(0,half.y*0.40),Vector2(env.end.x,env.position.y)]
+		draw_colored_polygon(PackedVector2Array([fold[0],fold[1],fold[2],env.end,Vector2(env.position.x,env.end.y)]),NAVY)
+		draw_polyline(fold,CYAN,3,true)
+		draw_rect(env,CYAN,false,2)
+		for i: int in 14:
+			var ray: Vector2 = Vector2.from_angle(i*TAU/14)
+			draw_line(c+ray*210*snap,c+ray*290*snap,Color(GOLD,1-snap),3)
+		var link: float = smoothstep(0.76,1.23,t)
+		for side: float in [-1.0,1.0]:
+			var pos: Vector2 = c+Vector2(side*296*snap,side*42*snap-76*sin(snap*PI))
+			var origin: Vector2 = center+Vector2(half.x*side,0)
+			var pin: Vector2 = pos-Vector2(side*115,0)
+			if link>0:
+				_beam(origin,origin.lerp(pin,link),GOLD)
+				draw_circle(origin.lerp(pin,link),6,PAPER)
+			_plate(Rect2(pos-Vector2(115,37),Vector2(230,74)),NAVY,GOLD,12)
+			_text("FREE PASS" if side<0 else "60 SECONDS",pos,30,PAPER)
+
+	func _scanner(c: Vector2,t: float) -> void:
+		var aligned: float = smoothstep(0.05,0.65,t)
+		for side: float in [-1.0,1.0]:
+			var pos: Vector2 = c+Vector2(side*(189+430*(1-aligned)),side*85*(1-aligned))
+			var panel: Rect2 = Rect2(pos-Vector2(163,98),Vector2(326,196))
+			_plate(panel,NAVY,CYAN,16)
+			_text("[ CLUB ]",pos-Vector2(54,53),31,PAPER)
+			for i: int in 4:
+				var a: Vector2 = pos+Vector2(-134,-10+i*23)
+				draw_line(a,a+Vector2([246,194,256,131][i],0),Color(CYAN,0.50),9)
+		var scan: float = smoothstep(0.47,1.62,t)
+		var lens: Vector2 = c+Vector2(lerpf(-288,202,scan),-10-28*sin(PI*scan))
+		_beam(lens+Vector2(54,54),lens+Vector2(116,116),GOLD)
+		draw_circle(lens,82,Color(GOLD,0.18))
+		draw_circle(lens,74,Color("050B18"))
+		draw_circle(lens,72,GOLD,false,5,true)
+		draw_circle(lens,61,Color(GOLD,0.35),false,2,true)
+		draw_string(ThemeDB.fallback_font,lens+Vector2(-56,23),"@",HORIZONTAL_ALIGNMENT_CENTER,112,74,PAPER)
+
+	func _circuit(c: Vector2,t: float) -> void:
+		var points: PackedVector2Array = [c+Vector2(-410,58),c+Vector2(-255,58),c+Vector2(-255,-65),c+Vector2(-55,-65),c+Vector2(-55,58),c+Vector2(137,58),c+Vector2(137,-65),c+Vector2(350,-65)]
+		var progress: float = smoothstep(0.16,1.52,t)*7
+		for i: int in 7:
+			var a: Vector2 = points[i]
+			var b: Vector2 = points[i+1]
+			draw_line(a,b,Color("284969"),9,true)
+			if progress>i: _beam(a,a.lerp(b,minf(1,progress-i)),CYAN)
+		for i: int in range(1,7):
+			var p: Vector2 = points[i]
+			var turn: float = (1-smoothstep(i-1.0,i,progress))*PI*0.5
+			draw_circle(p,35,NAVY)
+			draw_circle(p,32,CYAN if progress>=i else Color("48718F"),false,3,true)
+			for j: int in [-1,1]:
+				draw_line(p,p+p.direction_to(points[i+j]).rotated(turn)*34,CYAN,5,true)
+		var segment: int = mini(6,int(progress))
+		var pulse: Vector2 = points[segment].lerp(points[segment+1],progress-segment)
+		draw_circle(pulse,20,Color(CYAN,0.25))
+		draw_circle(pulse,9,PAPER)
+		var end: Vector2 = points[7]
+		draw_circle(end,48,NAVY)
+		draw_circle(end,46,GOLD,false,4,true)
+		_text("?",end,54,GOLD)
+		if progress>=7: draw_circle(end,46+100*(t-1.52),Color(GOLD,1-smoothstep(1.52,2.08,t)),false,3,true)
+
+	func _rewind(c: Vector2,t: float) -> void:
+		var dial: Vector2 = c-Vector2(174,0)
+		var rewind: float = smoothstep(0.07,1.60,t)
+		draw_circle(dial,139,NAVY)
+		draw_circle(dial,136,Color("305376"),false,3,true)
+		draw_arc(dial,135,-PI/2-rewind*5.2,-PI/2,96,CYAN,5,true)
+		for i: int in 60:
+			var dir: Vector2 = Vector2.UP.rotated(i*TAU/60)
+			draw_line(dial+dir*125,dial+dir*(103 if i%5==0 else 117),PAPER if i%5==0 else CYAN,3)
+		_beam(dial,dial+Vector2.UP.rotated(-rewind*TAU*1.6)*95,GOLD)
+		_beam(dial,dial+Vector2.UP.rotated(-1.2-rewind)*59,PAPER)
+		draw_circle(dial,9,GOLD)
+		draw_line(c+Vector2(30,-118),c+Vector2(30,118),CYAN,3)
+		for i: int in 3:
+			var slide: float = smoothstep(0.22+i*0.27,0.67+i*0.27,t)
+			var pin: Vector2 = c+Vector2(30,88-88*i)
+			var p: Vector2 = pin+Vector2(190+640*(1-slide),0)
+			draw_circle(pin,8,GOLD if slide>=1 else NAVY)
+			_plate(Rect2(p-Vector2(154,32),Vector2(308,64)),NAVY,CYAN,10)
+			_text(["PRIZE EMAIL","CHAT LOG","INBOX"][i],p,30,PAPER)
 
 class ChapterCelebration extends InvestigationReveal:
 	var star_mode: bool = false
@@ -288,7 +733,7 @@ func _ready() -> void:
 	_phone.thought_requested.connect(_thought)
 	_phone.phase_finished.connect(_phase_finished)
 	_phone.chat_speaker_changed.connect(_chat_focus)
-	_phone.view_changed.connect(_refresh_app_shortcuts)
+	_phone.view_changed.connect(_phone_view_changed)
 	_phone.story_art_changed.connect(_story_art_changed)
 	_journal = UI.panel(_area, Color("0A1730", 0.92))
 	var journal_style: StyleBoxFlat = UI.box(Color("0A1730", 0.90), Color("173058"), 20)
@@ -391,12 +836,16 @@ func _ready() -> void:
 	_result_audio.stream = load("res://assets/audio/bgm/chapter_complete.wav") as AudioStreamWAV
 	add_child(_result_audio)
 	_result_audio.finished.connect(func() -> void: AudioManager.set_story_duck(self, 1.0))
-	_reveal = InvestigationReveal.new()
+	_reveal = PuzzleReveal.new()
 	_reveal.name = "InvestigationReveal"
 	_reveal.mouse_filter = MOUSE_FILTER_IGNORE
 	_reveal.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_reveal.hide()
 	_area.add_child(_reveal)
+	_skip_intro = _button("Skip", _finish_investigation_reveal)
+	_skip_intro.accessibility_name = "Skip puzzle opening"
+	_skip_intro.hide()
+	_reveal.add_child(_skip_intro)
 	_header.add_theme_constant_override("separation", 14)
 	_area.add_child(_header)
 	_header.add_child(_button("BACK", _leave))
@@ -458,6 +907,8 @@ func _button(caption: String, callback: Callable) -> Button:
 
 func on_enter(args: Dictionary) -> void:
 	_resume_reveal = false
+	_played_opening = false
+	_resume_guide = false
 	_celebrate_pending = false
 	_testing = bool(args.get("test", false))
 	_owner = AuthService.participant_code()
@@ -483,8 +934,9 @@ func on_enter(args: Dictionary) -> void:
 		_phone.thought_requested.connect(_thought)
 		_phone.phase_finished.connect(_phase_finished)
 		_phone.chat_speaker_changed.connect(_chat_focus)
-		_phone.view_changed.connect(_refresh_app_shortcuts)
+		_phone.view_changed.connect(_phone_view_changed)
 		_phone.story_art_changed.connect(_story_art_changed)
+	_phone.reset_introduction()
 	state = PlayerManager.begin_story_attempt(chapter_id, replay, not _testing)
 	if state.is_empty():
 		_active = false
@@ -511,6 +963,8 @@ func _render() -> void:
 	_heading.modulate.a = 1.0
 	_perk_button.visible = str(state.get("phase", "day")) != "done" and not (state.get("perk_run", {}).get("loadout", []) as Array).is_empty()
 	UI.clear(_journal_body)
+	_guide_button = null
+	_hint_button = null
 	if is_instance_valid(_report):
 		_report.get_parent().remove_child(_report)
 		_report.queue_free()
@@ -577,9 +1031,13 @@ func _render() -> void:
 			var goal: Label = UI.label(str(Chapter.STAR_GOALS[phase]).get_slice(" / ",1),20,Color("8FF0E6"))
 			goal.name = "LiveStarGoal"
 			task_text.add_child(goal)
-		var hint: Button = _button("Hint", _hint)
-		hint.autowrap_mode = TextServer.AUTOWRAP_OFF
-		progress_row.add_child(hint)
+		if Chapter.ID in ["mod_01_ch_01","mod_01_ch_02","mod_01_ch_03","mod_01_ch_04"] and phase in ["highlight","compare","expand","case_note"]:
+			_guide_button = _button("Guide", _toggle_puzzle_guide)
+			_guide_button.autowrap_mode = TextServer.AUTOWRAP_OFF
+			progress_row.add_child(_guide_button)
+		_hint_button = _button("Hint", _hint)
+		_hint_button.autowrap_mode = TextServer.AUTOWRAP_OFF
+		progress_row.add_child(_hint_button)
 		if Chapter.get("SIDE_PHONE") == true:
 			var steps: HBoxContainer = HBoxContainer.new()
 			steps.name = "DeliverySteps"
@@ -819,7 +1277,7 @@ func _show_sentence() -> void:
 	_caption_next.accessibility_name = "Continue to the next scene" if _flashback and _phone.phase_ready() else "Return to inbox" if _flashback else "Continue"
 	# Preserve the header spacer so Menu stays at the upper-right corner.
 	_heading.modulate.a = 0.0 if caption else 1.0
-	_dialogue.visible = not caption and not _flashback
+	_dialogue.visible = not caption and not _flashback and not is_instance_valid(_phone.puzzle)
 	if caption:
 		# Opening time cards stay silent; an explicitly voiced ending starts here.
 		if state.get("phase") == "closing" and not _line_voice.is_empty():
@@ -1046,12 +1504,21 @@ func _finish_time_card() -> void:
 
 func _evidence_changed(snapshot: Dictionary) -> void:
 	if not _can_act(): return
-	for field: String in ["star_blocked", "hotspot_order"]:
-		if snapshot.has(field): state[field] = snapshot[field].duplicate()
+	var phase: String = state.phase
+	var collected: bool = false
+	if is_instance_valid(_phone.puzzle) and not is_instance_valid(_phone.guide) and Puzzle.COLLECTIONS.has(phase):
+		var task: Dictionary = Chapter.TASKS[phase]
+		collected = state[task.field].size() < task.total and snapshot[task.field].size() == task.total
+	# The screen records hints and the phone records mistakes. Keep both for this attempt.
+	if snapshot.has("star_blocked"):
+		if Chapter.ID in PlayerManager.StoryRewards.IDS:
+			for objective: String in snapshot.star_blocked:
+				PlayerManager.StoryRewards.block(state, Chapter.ID, objective)
+		else:
+			state.star_blocked = snapshot.star_blocked.duplicate()
+	if snapshot.has("hotspot_order"): state.hotspot_order = snapshot.hotspot_order.duplicate()
 	for field: String in ["read", "sorted", "flags", "domains", "captures", "mistakes"]:
 		state[field] = snapshot[field]
-	if Chapter.ID == "mod_01_ch_01":
-		for id: String in snapshot.get("star_blocked", []): Chapter.block_star(state, id)
 	if Chapter.ID == "mod_01_ch_02":
 		state.headers = snapshot.headers
 		state.report_draft = snapshot.report_draft
@@ -1065,10 +1532,18 @@ func _evidence_changed(snapshot: Dictionary) -> void:
 	if Chapter.ID == "mod_03_ch_03": state.alert_read = snapshot.alert_read
 	var summary: Label = _journal_body.find_child("EvidenceSummary", true, false) as Label
 	if summary != null: summary.text = _evidence_summary()
+	_update_guide_button()
 	_update_live_star()
 	_update_delivery_steps()
 	_save()
 	_update_advance()
+	if collected:
+		# Let the phone finish any companion captures and John's inbox reaction before locking input.
+		_celebrate_evidence.call_deferred(phase,_seq)
+
+func _celebrate_evidence(phase: String, sequence: int) -> void:
+	if not _active or sequence != _seq or state.phase != phase or _revealing: return
+	if _phone.phase_ready(): _play_puzzle_reveal(phase,true)
 
 func _update_delivery_steps() -> void:
 	if Chapter.get("SIDE_PHONE") != true: return
@@ -1118,6 +1593,9 @@ func _phase_finished() -> void:
 	state["phase"] = Chapter.TASKS.get(str(state.phase), {}).get("next", "seal")
 	_save()
 	_render()
+	# Only a live transition into the desktop starts the film. Restoring a draft just renders it.
+	if state.phase == "seal" and is_instance_valid(_report):
+		_play_puzzle_reveal("report_desk")
 
 func _open_perks() -> void:
 	if not _can_act() or _sending or _is_caption_sentence(): return
@@ -1161,7 +1639,7 @@ func _use_perk(id: String) -> void:
 	elif id == "perspective":
 		var hints: Dictionary = {"sort":"Compare what each sender wants from John. Does an expected school update ask for the same things as a paid survey?", "highlight":"Separate the promised reward from the action demanded. What is missing about payment, and what makes checking the offer difficult?", "notes":"A display name can sound official. The address after @ tells you which email service actually hosts the mailbox. Keep that distinction in your notes.", "capture":"A useful exhibit needs context: who sent it, what it is about, and the complete request. Leave all three visible."}
 		hints.merge({"compare":"Compare the exact domain, how the reader is addressed, and who signs the message. A matching subject prefix is not a difference.", "report":"Check the sixth character of the domain carefully. Is it a letter or a number?", "headers":"From is the displayed sender address. Reply-To controls where a reply goes. Subject is the title."})
-		hints.merge({"reveal":"Hold the link and compare the displayed wallet domain with the short-link service underneath.", "expand":"Select or drag the shortened link into the expander. Read the domain of its destination, not just its path.", "flaws":"Compare the known wallet domain with the address bar. HTTP and the security indicator describe the same connection issue; branding clues support the address findings."})
+		hints.merge({"reveal":"Hold the link and compare the displayed wallet domain with the short-link service underneath.", "expand":"Turn the tiles to connect the path. Run the trace and read the host in the destination address.", "flaws":"Compare the known wallet domain with the address bar. HTTP and the security indicator describe the same connection issue; branding clues support the address findings."})
 		hints.merge({"timeline":"Compare hours, minutes and seconds. Eric is at :45, Jobert at :50, then the prize at the next minute.", "board":"Everyone could read the coffee comment. Match exact text and intervals; do not infer a sender from presence status.", "case_note":"08:12 to 08:14 gives the minute interval. Name the survey confirmation reply, not a person."})
 		var hint_text: String = str(Chapter.TASKS.get(str(state.phase), {}).get("tip", "Compare the request with your order.")) if Chapter.get("FULL_WIDTH_INVESTIGATION") == true else str(hints.get(str(state.phase), ""))
 		_perk_body.add_child(UI.label(hint_text, 26))
@@ -1205,7 +1683,27 @@ func _recap_text() -> String:
 		lines.append(str(beat.who) + ": " + spoken)
 	return "RECENTLY ENCOUNTERED\n\n" + "\n\n".join(lines)
 
+func _toggle_puzzle_guide() -> void:
+	if not _can_act() or not is_instance_valid(_phone.puzzle): return
+	if is_instance_valid(_phone.guide):
+		_phone._close_guide()
+	else:
+		_phone.show_guide()
+
+func _update_guide_button() -> void:
+	if not is_instance_valid(_guide_button) or not _guide_button.is_inside_tree(): return
+	var practicing: bool = is_instance_valid(_phone.guide)
+	_guide_button.visible = is_instance_valid(_phone.puzzle) and not _phone.phase_ready()
+	_guide_button.text = "Skip guide" if practicing else "Guide"
+	_hint_button.visible = not practicing
+	var summary: Label = _journal_body.find_child("EvidenceSummary",true,false) as Label
+	summary.text = "Practice  /  Follow the gold corners. Your stars are safe." if practicing else _evidence_summary()
+	for id: String in ["LiveObjectiveStar","LiveStarGoal"]:
+		var item: Control = _journal_body.find_child(id,true,false) as Control
+		if item != null: item.visible = not practicing
+
 func _hint(confirmed: bool = false) -> void:
+	if is_instance_valid(_phone.guide): return
 	if not _can_act(): return
 	if Chapter.ID in PlayerManager.StoryRewards.IDS and not PlayerManager.StoryRewards.hint_objective(Chapter.ID, str(state.phase)).is_empty():
 		if not confirmed:
@@ -1229,6 +1727,10 @@ func _hint(confirmed: bool = false) -> void:
 		run["builtin_hints"] = int(run.get("builtin_hints", 0)) + 1
 		Perks.record(run, "builtin_hint", str(state.phase), int(state.beat))
 	_save()
+	if is_instance_valid(_phone.puzzle):
+		_update_live_star()
+		_phone.puzzle.feedback(str(Chapter.TASKS[state.phase].tip),UI.GOLD)
+		return
 	if Chapter.get("FULL_WIDTH_INVESTIGATION") == true:
 		_thought(str(Chapter.TASKS.get(str(state.phase), {}).get("tip", "Compare the request with your own order.")))
 		return
@@ -1263,7 +1765,7 @@ func _build_report() -> void:
 	_report = ReportView.new()
 	_area.add_child(_report)
 	_report.size = _area.size
-	_area.move_child(_report, _header.get_index())
+	_area.move_child(_report, _reveal.get_index())
 	_report.draft_changed.connect(_report_draft)
 	_report.submit_requested.connect(_report_submit)
 	_report.continue_requested.connect(_report_continue)
@@ -1282,9 +1784,7 @@ func _report_submit() -> void:
 	state.report = ReportRules.submit(_report_definition(), state.get("report", {}))
 	_save()
 	_report.configure(_report_definition(), state.report, _phone._previews)
-	AudioManager.play_sfx("ui_confirm")
-	_voice.telephone = false
-	_voice.play_clip(Chapter.SEAL_VOICE)
+	_play_puzzle_reveal("report_desk",true)
 
 func _report_continue() -> void:
 	if not _can_act() or _sending or state.phase != "seal" or not Chapter.complete_evidence(state): return
@@ -1348,6 +1848,8 @@ func _save() -> void:
 func _replay() -> void:
 	if not _can_act(): return
 	replay = true
+	_played_opening = false
+	_phone.reset_introduction()
 	_phone._previews.clear()
 	state = PlayerManager.begin_story_attempt(Chapter.ID, true, not _testing)
 	_render()
@@ -1580,15 +2082,33 @@ func _layout() -> void:
 	var touch: float = maxf(48, 48 / physical)
 	_header.position = Vector2.ZERO
 	_header.size = Vector2(w,touch)
+	_skip_intro.size = Vector2(touch*2.1,touch)
+	_skip_intro.position = _area.size - _skip_intro.size - Vector2.ONE*8
+	_skip_intro.add_theme_font_size_override("font_size",ceili(18/physical))
 	var has_phone: bool = _phone.visible
 	var phase: String = str(state.get("phase", "day"))
 	var top: float = touch + 16
 	var investigation: bool = Chapter.TASKS.has(phase)
 	var task_height: float = touch + (34 if Chapter.ID == "mod_01_ch_02" else 20) / physical
 	var phone_top: float = top + (task_height + 10 if investigation else 0.0)
+	var puzzle_open: bool = has_phone and is_instance_valid(_phone.puzzle)
+	var survey_phone: bool = has_phone and _phone.uses_handset() and not puzzle_open
+	if investigation and phase == "highlight" and Chapter.ID == "mod_01_ch_01":
+		_dialogue.visible = not puzzle_open and not _flashback
+	var compact_mail: bool = survey_phone and investigation and h*physical < 570
+	_heading.self_modulate.a = 0.0 if compact_mail else 1.0
+	_header.mouse_filter = MOUSE_FILTER_IGNORE if survey_phone else MOUSE_FILTER_PASS
+	var perk_index: int = 1 if survey_phone else 2
+	if _perk_button.get_index() != perk_index: _header.move_child(_perk_button,perk_index)
 	_phone.set_anchors_and_offsets_preset(PRESET_TOP_LEFT)
-	_phone.position = Vector2(w * 0.49, phone_top)
-	_phone.size = Vector2(w * 0.51, h - phone_top)
+	if survey_phone:
+		# Give the phone its own full-height column between John's text and Menu.
+		var right_edge: float = w - maxf(86,62/physical)
+		_phone.position = Vector2(w * 0.475,0)
+		_phone.size = Vector2(right_edge - _phone.position.x,h)
+	else:
+		_phone.position = Vector2(w * 0.49, phone_top)
+		_phone.size = Vector2(w * 0.51, h - phone_top)
 	_phone._metrics()
 	_app_shortcuts.position = Vector2(0, top)
 	_app_shortcuts.size = Vector2(w * 0.46, touch)
@@ -1634,7 +2154,18 @@ func _layout() -> void:
 	if investigation:
 		_journal.position = Vector2(w * 0.49, top)
 		_journal.size = Vector2(w * 0.51, task_height)
-	if investigation and (Chapter.NUMBER >= 2 or Chapter.get("FULL_WIDTH_INVESTIGATION") == true):
+		if survey_phone:
+			_journal.position = Vector2(0,top)
+			_journal.size = Vector2(w*0.46,task_height)
+			_app_shortcuts.position.y = top + task_height + 8/physical
+			if compact_mail:
+				journal_style.content_margin_top = 0
+				journal_style.content_margin_bottom = 0
+				var start: float = (144 if _perk_button.visible else 68)/physical
+				_journal.position = Vector2(start,0)
+				_journal.size = Vector2(w*0.47 - start,touch)
+				_app_shortcuts.position.y = top
+	if investigation and (puzzle_open or Chapter.NUMBER >= 2 or Chapter.get("FULL_WIDTH_INVESTIGATION") == true):
 		_phone.position = Vector2(w * 0.02, phone_top)
 		_phone.size = Vector2(w * 0.96, h - phone_top)
 		_phone._metrics()
@@ -1666,6 +2197,7 @@ func _layout() -> void:
 	for node: Node in _area.find_children("*", "Button", true, false):
 		var button: Button = node as Button
 		if is_instance_valid(_report) and _report.is_ancestor_of(button): continue
+		if survey_phone and _phone.is_ancestor_of(button): continue
 		button.custom_minimum_size.y = touch
 		button.add_theme_font_size_override("font_size", maxi(20, int(16 / physical)))
 	for node: Node in _header.get_children():
@@ -1682,6 +2214,12 @@ func _layout() -> void:
 		(node as Label).add_theme_font_size_override("font_size", maxi(24, int(18 / physical)))
 		if investigation:
 			(node as Label).add_theme_font_size_override("font_size", ceili((18.0 if node.has_meta("task_title") else 14.0) / physical))
+			if compact_mail:
+				var task: Label = node as Label
+				task.add_theme_font_size_override("font_size",ceili(14/physical))
+				if task.has_meta("task_title"): task.text = {"sort":"Sort mail","highlight":"Find clues","notes":"Trace senders","capture":"Save evidence"}[phase]
+			elif Chapter.ID == "mod_01_ch_01" and node.has_meta("task_title"):
+				(node as Label).text = Chapter.TASKS[phase].title
 		if node.has_meta("compact_instruction"):
 			(node as Label).visible = h * physical >= 500
 		if node.has_meta("delivery_step"):
@@ -1768,8 +2306,49 @@ func _can_act() -> bool:
 func _can_present() -> bool:
 	return _active and not _paused and not _backgrounded and not _suspended and _owner == AuthService.participant_code() and _signed_owner == AuthService.is_signed_in()
 
+func _phone_view_changed() -> void:
+	_refresh_app_shortcuts()
+	if not _played_opening and is_instance_valid(_phone.puzzle):
+		if is_instance_valid(_phone.guide):
+			_play_puzzle_reveal(str(state.phase))
+		else:
+			# A resumed finding already has progress. Replaying its guide is optional.
+			_played_opening = true
+
+func _play_puzzle_reveal(task: String, collected: bool = false) -> void:
+	if task != "report_desk": _played_opening = true
+	_revealing = true
+	_reveal.opening = task
+	_reveal.collecting = collected
+	_reveal.source = Chapter
+	_reveal.chapter_number = Chapter.NUMBER
+	if task == "report_desk" and collected: _reveal.grade = state.report.latest
+	_reveal.gentle = SettingsService.reduced_motion
+	_reveal.seek(0.0)
+	_reveal.mouse_filter = MOUSE_FILTER_STOP
+	_reveal.show()
+	_skip_intro.accessibility_name = "Skip evidence celebration" if collected else "Skip puzzle opening"
+	if task == "report_desk":
+		_skip_intro.accessibility_name = "Skip report submission" if collected else "Skip report opening"
+	_skip_intro.show()
+	var cues: Array = _reveal.cues()
+	_reveal_tween = create_tween()
+	if _reveal.gentle:
+		_reveal_tween.tween_method(_reveal.seek,0.0,2.25,0.65)
+	else:
+		_reveal_tween.tween_callback(AudioManager.play_sfx.bind(cues[2]))
+		_reveal_tween.tween_method(_reveal.seek,0.0,0.92,0.92)
+		_reveal_tween.tween_callback(AudioManager.play_sfx.bind(cues[3]))
+		_reveal_tween.tween_method(_reveal.seek,0.92,2.25,1.33)
+	_reveal_tween.finished.connect(_finish_investigation_reveal)
+	_apply_pause()
+
 func _start_investigation_reveal() -> void:
 	_stop_tweens()
+	# Comparison is the first investigation task. Give it just one entrance.
+	if Chapter.ID == "mod_01_ch_02":
+		_play_puzzle_reveal("compare")
+		return
 	_revealing = true
 	_reveal.gentle = SettingsService.reduced_motion
 	_reveal.case_title = "CASE %02d / %s" % [Chapter.NUMBER, Chapter.TITLE.to_upper()]
@@ -1790,9 +2369,15 @@ func _start_investigation_reveal() -> void:
 
 func _finish_investigation_reveal() -> void:
 	if not _revealing or not _can_present(): return
-	_revealing = false
-	_reveal.hide()
-	AudioManager.set_story_duck(self, 1.0)
+	var submitted: bool = _reveal.opening == "report_desk" and _reveal.collecting
+	_cancel_investigation_reveal()
+	if state.phase != "day":
+		_apply_pause()
+		_layout()
+		if submitted:
+			_voice.telephone = false
+			_voice.play_clip(Chapter.SEAL_VOICE)
+		return
 	state["phase"] = Chapter.FIRST_PHASE
 	_save()
 	_render()
@@ -1801,7 +2386,15 @@ func _cancel_investigation_reveal() -> void:
 	if _reveal_tween != null and _reveal_tween.is_valid(): _reveal_tween.kill()
 	_reveal_tween = null
 	_revealing = false
-	if is_instance_valid(_reveal): _reveal.hide()
+	if is_instance_valid(_reveal):
+		_reveal.hide()
+		_reveal.opening = ""
+		_reveal.collecting = false
+		_reveal.grade = {}
+		_reveal.source = null
+		_reveal.self_modulate.a = 1.0
+		_reveal.mouse_filter = MOUSE_FILTER_IGNORE
+		_skip_intro.hide()
 	AudioManager.set_story_duck(self, 1.0)
 
 func _toggle_menu() -> void:
@@ -1851,6 +2444,9 @@ func _apply_pause() -> void:
 
 func _refresh_app_shortcuts() -> void:
 	if not is_instance_valid(_app_shortcuts): return
+	_update_guide_button()
+	if Chapter.ID == "mod_01_ch_01" and state.get("phase","") == "highlight":
+		_layout()
 	for node: Node in _app_shortcuts.get_children():
 		(node as Button).disabled = not _can_act() or _sending or ((node as Button).text == "CAPTURE" and not is_instance_valid(_phone._camera))
 
@@ -1929,7 +2525,9 @@ func on_exit() -> void:
 	if _thought_tween != null and _thought_tween.is_valid(): _thought_tween.kill()
 	_set_thought_amount(0.0)
 	_thought_target = false
-	_resume_reveal = _revealing
+	_resume_reveal = _revealing and state.get("phase","") == "day"
+	_resume_guide = is_instance_valid(_phone.guide)
+	_resume_mail = str(_phone.selected) if _resume_guide and state.phase == "highlight" else ""
 	_resume_chat = _chat_started and _phone.visible and _is_chat_beat()
 	_active = false
 	_seq += 1
@@ -1955,6 +2553,13 @@ func on_resume() -> void:
 		_load_art()
 		_layout()
 		_apply_pause()
+		return
+	if _resume_guide:
+		_resume_guide = false
+		_phone.reset_introduction()
+		_render()
+		if not _resume_mail.is_empty(): _phone._select(_resume_mail)
+		if is_instance_valid(_phone.puzzle) and not is_instance_valid(_phone.guide): _phone.show_guide()
 		return
 	_render()
 

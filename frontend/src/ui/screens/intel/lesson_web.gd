@@ -4,6 +4,7 @@ signal step_selected(index: int, step: int)
 signal checkpoint_requested
 const UI = preload("res://src/ui/screens/intel/study_ui.gd")
 const PathNode = preload("res://src/ui/screens/intel/lesson_path_node.gd")
+const Study: GDScript = preload("res://src/ui/screens/intel/lesson_study_content.gd")
 const WORLD: Vector2 = Vector2(1480, 720)
 const HUB: Vector2 = Vector2(740, 350)
 const POINTS: Array[Vector2] = [Vector2(220, 190), Vector2(740, 80), Vector2(1260, 190), Vector2(1260, 510), Vector2(740, 620), Vector2(220, 510)]
@@ -21,6 +22,64 @@ var _zoom_label: Label
 var _toolbar: HBoxContainer
 var _hint: Label
 var _celebration: Tween
+var _delivery: Delivery
+var _path_hint: String = ""
+
+# Draw above the buttons in map coordinates so the flight tracks zoom and touch scrolling.
+class Delivery extends Control:
+	const CYAN: Color = Color("4FE0D4")
+	const GOLD: Color = Color("FFB648")
+	const PAPER: Color = Color("F3ECD6")
+	const INK: Color = Color("050B18")
+	var origin: Vector2
+	var destination: Vector2
+	var checkpoint: bool
+	var title: String
+	var elapsed: float = 0.0:
+		set(value):
+			elapsed = value
+			queue_redraw()
+
+	func flight(t: float) -> Vector2:
+		var arc: float = 64.0 if destination.y < HUB.y else -64.0
+		return origin.lerp(destination,t)+Vector2(0,sin(PI*t)*arc)
+
+	func _draw() -> void:
+		var reduced: bool = SettingsService.reduced_motion
+		var t: float = 2.0 if reduced else elapsed
+		var arrival: float = smoothstep(0.72,1.03,t)
+		if not reduced and t<1.52:
+			var progress: float = smoothstep(0,0.82,t)
+			if progress<1.0:
+				for i: int in 10:
+					var p: Vector2 = flight(maxf(0,progress-i*0.019))
+					draw_circle(p,12-i,Color(CYAN,0.64-i*0.06))
+			var radius: float = 84.0 if checkpoint else 60.0
+			if t<1.02:
+				draw_circle(destination,radius,INK)
+				draw_arc(destination,radius,-PI/2,TAU*progress-PI/2,48,GOLD,4)
+				var top: Vector2 = destination-Vector2(0,9+arrival*21)
+				draw_arc(top,18,PI,TAU,12,PAPER,9)
+				draw_line(top+Vector2(18,0),top+Vector2(18,13),PAPER,9)
+				draw_line(top-Vector2(18,0),destination+Vector2(-18,6),PAPER,9)
+				draw_rect(Rect2(destination-Vector2(29,3),Vector2(58,36)),GOLD)
+				draw_circle(destination+Vector2(0,11),6,INK)
+				draw_rect(Rect2(destination+Vector2(-3,12),Vector2(6,11)),INK)
+			if progress<1.0:
+				var at: Vector2 = flight(progress)
+				draw_rect(Rect2(at-Vector2(34,24),Vector2(68,48)),INK)
+				draw_rect(Rect2(at-Vector2(30,20),Vector2(60,40)),PAPER)
+				draw_polyline(PackedVector2Array([at-Vector2(30,18),at+Vector2(0,3),at+Vector2(30,-18)]),INK,5)
+				draw_rect(Rect2(at-Vector2(6,4),Vector2(12,12)),CYAN)
+			if t>0.8:
+				var burst: float = (t-0.8)/0.72
+				draw_arc(destination,radius+burst*85,0,TAU,48,Color(CYAN,1-burst),6)
+				for i: int in 36:
+					var dir: Vector2 = Vector2.from_angle(i*2.4)
+					var point: Vector2 = destination+dir*(radius+(1-pow(1-burst,3))*(50+17*(i%5)))
+					point.y += burst*burst*42
+					var ink: Color = [CYAN,GOLD,PAPER][i%3]
+					draw_rect(Rect2(point,Vector2.ONE*(11-burst*9)),Color(ink,1-burst))
 
 class CheckpointNode extends Button:
 	var ready_for_test: bool = false
@@ -46,6 +105,8 @@ class CheckpointNode extends Button:
 		focus_exited.connect(queue_redraw)
 
 class WebCanvas extends Control:
+	var inbox: bool = false
+	var active_index: int = 0
 	var reveal: float = 1.0:
 		set(value):
 			reveal = value
@@ -68,7 +129,7 @@ class WebCanvas extends Control:
 			point.y += sin(amount * PI) * 65.0
 		return point
 	func _process(delta: float) -> void:
-		if ready_for_test and is_visible_in_tree() and not SettingsService.reduced_motion:
+		if (ready_for_test or inbox) and is_visible_in_tree() and not SettingsService.reduced_motion:
 			clock += delta
 			queue_redraw()
 	func _draw() -> void:
@@ -89,6 +150,15 @@ class WebCanvas extends Control:
 					draw_circle(spark, 3, hub_ink)
 			else:
 				draw_line(HUB, target, Color("#173058"), 1)
+				if inbox and i in completed_indices:
+					draw_line(target,HUB,Color("33D17A",0.48),3)
+					var transit: float = 0.5 if SettingsService.reduced_motion else fmod(clock*0.30+i*0.17,1.0)
+					var mail: Vector2 = target.lerp(HUB,transit)
+					draw_rect(Rect2(mail-Vector2(13,9),Vector2(26,18)),Color("8FF0E6"))
+					draw_polyline(PackedVector2Array([mail-Vector2(13,9),mail+Vector2(0,1),mail+Vector2(13,-9)]),Color("0A1730"),3)
+				if inbox and i == active_index:
+					var glow: float = 0.5 if SettingsService.reduced_motion else sin(clock*3.0)*0.25+0.55
+					draw_rect(Rect2(target-Vector2(142,55),Vector2(284,110)),Color("4FE0D4",glow),false,3)
 			if i < 5:
 				var color: Color = Color("#33D17A") if i in completed_indices else Color("#335074")
 				var route: PackedVector2Array = []
@@ -164,11 +234,12 @@ func configure(module_id: String, lessons: Array[Dictionary], progress: int, sel
 	if account == null: account = PlayerManager
 	if _reveal != null:
 		_reveal.kill()
-	if _celebration != null:
-		_celebration.kill()
+	_stop_delivery()
 	UI.clear(_canvas)
 	nodes.clear()
 	_canvas.progress = progress
+	_canvas.inbox = module_id == "mod_01"
+	_canvas.active_index = selected
 	_canvas.completed_indices.clear()
 	for index: int in lessons.size():
 		if account.lesson_completed(module_id, index): _canvas.completed_indices.append(index)
@@ -180,6 +251,8 @@ func configure(module_id: String, lessons: Array[Dictionary], progress: int, sel
 	_focus = selected
 	var cleared: bool = account.diagnostic_route(module_id).route == "cleared"
 	_hint.text = "CLEARED BY PRETEST / OPTIONAL LESSONS" if cleared else ("CHECKPOINT PASSED" if passed else ("REQUIRED LESSONS COMPLETE / CHECKPOINT READY" if _canvas.ready_for_test else "%d / 6 COMPLETED / SELECT A LESSON" % progress))
+	if _canvas.inbox and not _canvas.ready_for_test and not cleared and not passed:
+		_hint.text = "%d / 6 COMPLETE   ·   OPEN THE LIT CASE" % _canvas.completed_indices.size()
 	_checkpoint = CheckpointNode.new()
 	(_checkpoint as CheckpointNode).ready_for_test = _canvas.ready_for_test
 	(_checkpoint as CheckpointNode).passed = passed
@@ -220,7 +293,27 @@ func configure(module_id: String, lessons: Array[Dictionary], progress: int, sel
 		locked_style.set_corner_radius_all(8)
 		locked_style.border_width_left = 5
 		learn.add_theme_stylebox_override("disabled", locked_style)
-		learn.tooltip_text = "Complete the preceding required lesson first" if locked else status + ". Read definitions and examples."
+		if _canvas.inbox:
+			var glyph: IntelPixelIcon = IntelPixelIcon.new()
+			glyph.kind = [IntelPixelIcon.Kind.ENVELOPE,IntelPixelIcon.Kind.BADGE,IntelPixelIcon.Kind.SWAP,IntelPixelIcon.Kind.FOLDER,IntelPixelIcon.Kind.CODEX,IntelPixelIcon.Kind.LOCK][i]
+			glyph.ink_override = UI.MUTED if locked else Color("8FF0E6")
+			glyph.size = Vector2(48,48)
+			glyph.position = Vector2(13,24)
+			learn.add_child(glyph)
+			learn.text = ""
+			var title: String = Study.INBOX[i].title
+			learn.accessibility_name = "%02d / %s / %s" % [i+1,title,status]
+			var state: String = "Locked" if locked else str({"Available (demo)":"Demo","Cleared by pretest":"Cleared"}.get(status,status))
+			var caption: Label = UI.label("%02d / %s" % [i+1,state],22,UI.MUTED if locked else Color("8FF0E6"))
+			caption.position = Vector2(67,7)
+			caption.size = Vector2(200,28)
+			learn.add_child(caption)
+			var subject: Label = UI.label(title,24,UI.MUTED if locked else Color("F3ECD6"))
+			subject.position = Vector2(67,34)
+			subject.size = Vector2(191,56)
+			subject.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			learn.add_child(subject)
+		learn.tooltip_text = "Complete the preceding required lesson first" if locked else status + (". Investigate the message." if _canvas.inbox else ". Read definitions and examples.")
 		_canvas.add_child(learn)
 		nodes.append(learn)
 		for step: int in [1, 2]:
@@ -271,7 +364,66 @@ func reveal_web() -> void:
 		_reveal.parallel().tween_property(control, "position", destination, 0.65).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_reveal.parallel().tween_property(control, "modulate:a", 1.0, 0.45)
 
-func celebrate(index: int) -> void:
+func _stop_delivery() -> void:
+	if _celebration != null:
+		_celebration.kill()
+	_clear_delivery()
+
+func _clear_delivery() -> void:
+	if not _path_hint.is_empty():
+		_hint.text = _path_hint
+		_hint.remove_theme_stylebox_override("normal")
+		_path_hint = ""
+	if is_instance_valid(_delivery):
+		_delivery.hide()
+		_delivery.queue_free()
+		_delivery = null
+
+func _announce() -> void:
+	if not is_instance_valid(_delivery) or not _path_hint.is_empty(): return
+	_path_hint = _hint.text
+	_hint.text = "UNLOCKED    /    " + _delivery.title.to_upper()
+	var badge: StyleBoxFlat = UI.box(Color("153B37"),Color("4FE0D4"),10)
+	badge.border_width_left = 8
+	_hint.add_theme_stylebox_override("normal",badge)
+
+func _fly(seconds: float) -> void:
+	if not is_instance_valid(_delivery): return
+	_delivery.elapsed = seconds
+	if seconds>=0.9: _announce()
+	if not SettingsService.reduced_motion and seconds<=0.86:
+		var travel: float = smoothstep(0,0.82,seconds)
+		var point: Vector2 = _delivery.flight(travel)*_zoom+_canvas.position
+		if not _delivery.checkpoint:
+			point.y += SATELLITES[_focus].y*0.5*_zoom*travel
+		_scroll.scroll_horizontal = maxi(0,roundi(point.x-_scroll.size.x*0.5))
+		_scroll.scroll_vertical = maxi(0,roundi(point.y-_scroll.size.y*0.5))
+
+func celebrate(index: int, unlocked: int = -1, checkpoint: bool = false) -> void:
+	if _canvas.inbox:
+		_stop_delivery()
+		if unlocked<0 and not checkpoint:
+			focus_current()
+			return
+		_delivery = Delivery.new()
+		_delivery.mouse_filter = MOUSE_FILTER_IGNORE
+		_delivery.size = WORLD
+		_delivery.origin = POINTS[index]
+		_delivery.checkpoint = checkpoint
+		_delivery.destination = HUB if checkpoint else POINTS[unlocked]
+		_delivery.title = "Module 1 checkpoint" if checkpoint else "%02d / %s" % [unlocked+1,Study.INBOX[unlocked].title]
+		_delivery.accessibility_name = "Unlocked " + _delivery.title
+		_canvas.add_child(_delivery)
+		_celebration = create_tween()
+		if SettingsService.reduced_motion:
+			focus_current()
+			_announce()
+			_celebration.tween_interval(1.8)
+		else:
+			_celebration.tween_method(_fly,0.0,1.6,1.6)
+			_celebration.tween_interval(1.2)
+		_celebration.tween_callback(_clear_delivery)
+		return
 	if SettingsService.reduced_motion:
 		focus_current()
 		return
@@ -311,6 +463,9 @@ func focus_current() -> void:
 	if _canvas == null:
 		return
 	_center_canvas()
-	var point: Vector2 = (HUB if _canvas.ready_for_test else POINTS[clampi(_focus, 0, 5)]) * _zoom + _canvas.position
+	var focus: Vector2 = HUB if _canvas.ready_for_test else POINTS[clampi(_focus, 0, 5)]
+	if _canvas.inbox and not _canvas.ready_for_test:
+		focus.y += SATELLITES[clampi(_focus,0,5)].y*0.5
+	var point: Vector2 = focus * _zoom + _canvas.position
 	_scroll.scroll_horizontal = maxi(0, roundi(point.x - _scroll.size.x * 0.5))
 	_scroll.scroll_vertical = maxi(0, roundi(point.y - _scroll.size.y * 0.5))

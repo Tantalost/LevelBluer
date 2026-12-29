@@ -19,7 +19,7 @@ const FIRST_PHASE: String = "timeline"
 const TASKS: Dictionary = {
 	"timeline":{"title":"01 / Reconstruct the morning", "tip":"Place all four records from earliest to latest. Read the timestamps, not the order of the cards.", "line":"Pause the moment. Reconstruct what happened.", "voice":"v1794711277/levelblue/voice/mod_01/ch_04/M01_CH04_10_John.mp3", "field":"timeline_checked", "total":1, "next":"board"},
 	"board":{"title":"02 / Connect the pattern", "tip":"Connect coffee to the group message, the repeated typo to the earlier email, and the ten-second gap to the matching last seen.", "line":"A connection is not the same as a confession.", "voice":"v1794711278/levelblue/voice/mod_01/ch_04/M01_CH04_11_John.mp3", "field":"connections", "total":3, "next":"case_note"},
-	"case_note":{"title":"03 / Record the gap", "tip":"1. Count the minutes: 08:12 → 08:13 → 08:14. That is 2 minutes. Type 2 in the first box, not 08:14.\n2. The earlier event was the survey confirmation reply. Type survey confirmation reply in the second box.", "line":"Write what the records show. Not who I suspect.", "voice":"v1794711278/levelblue/voice/mod_01/ch_04/M01_CH04_12_John.mp3", "field":"notes", "total":1, "next":"seal"}
+	"case_note":{"title":"03 / Record the gap", "tip":"Rewind two minutes from 08:14 to 08:12 and pin the survey reply. Last seen only shows activity.", "line":"Write what the records show. Not who I suspect.", "voice":"v1794711278/levelblue/voice/mod_01/ch_04/M01_CH04_12_John.mp3", "field":"notes", "total":1, "next":"seal"}
 }
 const TIMELINE: Array[Dictionary] = [
 	{"id":"survey","time":"08:12:00","label":"Survey confirmation reply received"},

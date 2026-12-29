@@ -453,8 +453,10 @@ func play_clip(path: String) -> void:
 		await settle()
 		check(screen._phone.get_global_rect().end.x <= root.get_visible_rect().end.x + 2, "Phone fits viewport")
 		check(screen._header.get_global_rect().end.x <= root.get_visible_rect().end.x + 2, "Header fits viewport")
-		check(screen._journal.get_global_rect().position.x >= screen._phone.get_global_rect().position.x, "Task bar is on the right")
-		check(screen._journal.get_global_rect().end.y <= screen._phone.get_global_rect().position.y, "Task bar does not overlap the phone")
+		var handset: Rect2 = screen._phone._shell.get_global_rect()
+		check(screen._journal.get_global_rect().end.x <= handset.position.x, "Task bar stays left of handset")
+		check(not screen._journal.get_global_rect().intersects(screen._dialogue.get_global_rect()), "Task bar stays clear of dialogue")
+		check(handset.size.y >= root.get_visible_rect().size.y * 0.88 and handset.size.x < handset.size.y * 0.71, "Handset stays tall and upright")
 		await capture("investigate_" + str(dimensions.x))
 		screen.state.phase = "notes"
 		screen.state.domains = [] # Layout fixture needs an unfinished email under MAIL_TASKS.

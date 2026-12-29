@@ -199,6 +199,121 @@ const DOMAIN := {
 
 ## Lesson-specific teaching, not a substitute for the module's BKT skill or assessment.
 ## Story connections prepare an investigation without revealing its solution or culprit.
+## Guided mail is local, ungraded and independent of the question bank.
+## Each last message asks the learner to transfer the skill to another situation.
+const INBOX: Array[Dictionary] = [
+	{
+		"title":"The bait", "next":"A familiar name signed the invitation. Where would a reply go?",
+		"mail":[
+			{"from":"Campus Fair Team", "subject":"Your volunteer pass is ready",
+			"prompt":"Tap the line asking you to do something risky.",
+			"hint":"Look for what you would have to give up.",
+			"items":["Free entry for volunteers","Reply with your campus password","Your place expires in ten minutes"],
+			"why":["Free entry is the lure. What do they want in exchange?","They want your password. A reward can distract you from what you are giving away.","The timer creates pressure. Which line asks for a secret?"],
+			"correct":1, "follow":"Now tap the words that make you feel rushed.", "second":2,
+			"lesson":"Phishing uses the pass as bait. The deadline rushes you into sharing a password."},
+			{"from":"Sports Office", "subject":"Team registration closes today",
+			"body":"Bring your signed form to the gym by 4 PM. No online action is needed.",
+			"prompt":"What does the deadline tell you?",
+			"items":["It sets a time for an ordinary task","It proves the message is fake"],
+			"correct":0, "why":["A deadline can be real. Here the action is handing in a form at the gym.","Compare the request with the pass offer. This message asks for no login or secret."]}
+		]
+	},
+	{
+		"title":"Behind the name", "next":"What if the next message sends you to a website instead?",
+		"mail":[
+			{"from":"Campus Fair Team", "subject":"Confirm your volunteer slot",
+			"body":"Reply with your student number to reserve your pass.",
+			"inspect":"Expand sender details", "prompt":"Tap the field that decides where your reply goes.",
+			"hint":"The name above the email is just a label.",
+			"items":["From     fair@school.example","Reply-To     fair@passes.example"],
+			"correct":1, "why":["From shows the claimed sender. Which field redirects replies?","Reply-To sends your number to passes.example. Check with the office via the school directory."]},
+			{"from":"Yearbook editor", "subject":"Photo permission needed",
+			"body":"Please send your home address. Call the number below if you have questions.",
+			"prompt":"How can you check this independently?",
+			"items":["Call the number in this message","Reply and ask who they are","Use the editor’s saved contact"],
+			"correct":2, "why":["The sender controls the number in the message. Choose a contact you already had.","A reply goes back to the same source. Use a separate channel.","A saved contact lets you confirm the request without relying on information supplied by the sender."]}
+		]
+	},
+	{
+		"title":"The hidden address", "next":"The next invitation carries a file. Can you inspect it safely?",
+		"mail":[
+			{"from":"Volunteer Services", "subject":"Collect your fair pass",
+			"body":"The school portal is school.example. The email button says “Open school portal”.",
+			"inspect":"Preview link without opening", "record":"https://fair.school.desk.example/login",
+			"prompt":"Tap the domain this link belongs to.",
+			"items":["fair.school.","desk.example","/login"], "split":true,
+			"correct":1, "why":["That familiar name is only the start. Check the rest of the host.","The page belongs to desk.example. The school name is a decoy. Use the saved portal.","This is the page path. Check the host before /login."]},
+			{"from":"Campus elections", "subject":"Sign in to vote",
+			"body":"Your saved portal is vote.school.example. The email opens https://vote.schoo1.example.",
+			"prompt":"Where would you sign in?",
+			"items":["Open the saved voting portal","Follow the encrypted email link"],
+			"correct":0, "why":["The link uses a digit 1 in place of the letter l. HTTPS alone cannot establish who runs the site.","Check schoo1 against school. Encryption does not guarantee that you reached the intended site."]}
+		]
+	},
+	{
+		"title":"Under the icon", "next":"Several invitations just arrived. Which deserve a report?",
+		"mail":[
+			{"from":"Campus Fair Team", "subject":"Updated booth plan",
+			"body":"The attachment looks like a map. Please run it before setup.",
+			"inspect":"Inspect attachment properties", "record":"Booth_Map.PDF.exe",
+			"prompt":"Tap the part that sets the file type.",
+			"items":["Booth_Map",".PDF",".exe"], "split":true, "correct":2,
+			"why":["The base name describes a map. Check how the full filename ends.","PDF is part of the name here. Another extension follows it.","The final .exe marks a Windows program. Leave it closed and confirm with the organizer separately."]},
+			{"from":"Science Club", "subject":"Lab schedule attached",
+			"body":"The attached schedule.docm asks you to enable macros to see your group.",
+			"prompt":"What is the safest next move?",
+			"items":["Enable macros to read the list","Leave it closed and ask the lab staff"],
+			"correct":1, "why":["Macros can run instructions. A familiar document icon gives no assurance about them.","The unexpected request to enable macros needs checking. Use the lab’s known contact to get the schedule."]}
+		]
+	},
+	{
+		"title":"Inbox under pressure", "next":"A volunteer already followed a link. Find out what happened next.",
+		"mail":[
+			{"from":"fair@school.example", "subject":"Doors open at 8",
+			"body":"Meet your group at the main gate on Friday. No reply needed.",
+			"prompt":"Sort this announcement.", "correct":0,
+			"why":["This is a routine notice with no unusual action. Keep it for Friday.","There is no unusual request to resolve here. Save that check for uncertain mail.","A meeting time alone is weak evidence. Reporting every notice creates noise."]},
+			{"from":"Mia • new address", "subject":"Can we swap fair shifts?",
+			"body":"Can you cover my booth at 9? I’m using a new mailbox today.",
+			"prompt":"Sort this shift request.", "correct":1,
+			"why":["A familiar name on an unfamiliar mailbox leaves the identity uncertain.","Check with Mia in your existing chat before changing plans. A new mailbox alone proves little.","There is uncertainty but no clear attempt to take a secret. Confirm with Mia first."]},
+			{"from":"Fair access desk", "subject":"Last chance for setup access",
+			"body":"Send your sign-in code right now or your group will lose its booth.",
+			"prompt":"Sort this access warning.", "correct":2,
+			"why":["The sign-in code could give someone access. Keep it private and alert the school.","Separate verification helps, but this explicit request for a login code also warrants a report.","The threat pressures you to share a sign-in code. Keep the code private and report through the school’s trusted channel."]},
+			{"from":"Student Council", "subject":"New club treasurer",
+			"body":"We changed our bank details. Please use the new account for next month’s dues. No rush.",
+			"prompt":"Sort this payment update.", "correct":1,
+			"why":["A calm tone does not authorize a payment change. Confirm first.","Verify the change directly with the council through a known contact before paying. A calm message can still carry risk.","A payment change needs confirmation. If the council denies it, report the impersonation."]}
+		]
+	},
+	{
+		"title":"After the click", "next":"You have worked through the whole inbox. Use the evidence to justify your next decision.",
+		"mail":[
+			{"from":"Fair volunteer", "subject":"I followed that pass link",
+			"body":"The sign-in page looked strange. What should I do now?",
+			"prompt":"Which outcome will you investigate first?",
+			"items":["I closed the page immediately","I submitted my password"], "branch":true},
+			{"from":"Fair volunteer", "subject":"Page visited",
+			"body":"I closed the page. I entered nothing, downloaded nothing and approved no prompts.",
+			"prompt":"What can you report with confidence?",
+			"items":["My password was stolen","I visited the page and closed it"],
+			"correct":1, "why":["A visit alone does not show a password was sent. Report the actions you observed.","Report the link and the visit to trusted IT. Keep the page closed. A visit alone does not prove credential theft."]},
+			{"from":"Fair volunteer", "subject":"Password submitted",
+			"body":"I typed my campus password and pressed Sign in. The page went blank.",
+			"prompt":"How do you respond to the exposure?",
+			"items":["Use the real portal and alert IT","Delete the message and wait"],
+			"correct":0, "why":["Change the exposed password through the real service and anywhere it was reused. Ask trusted IT to review sessions.","Deleting mail cannot undo a submission. Treat that password as exposed and act through trusted channels."]},
+			{"from":"Library assistant", "subject":"A sign-in prompt I didn’t start",
+			"body":"Someone emailed asking me to approve a login on my phone. I’m not signing in.",
+			"prompt":"What do you tell them?",
+			"items":["Approve once to clear it","Deny the prompt and notify IT"],
+			"correct":1, "why":["Approval could let someone else in. Never approve a prompt you did not initiate.","Deny it, contact IT through a known route and check account activity. Report the prompt without guessing who sent it."]}
+		]
+	}
+]
+
 const PHISHING_TEACHING: Array[Dictionary] = [
 	{
 		"term":"The lure, the request and the pressure",

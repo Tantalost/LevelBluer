@@ -66,53 +66,130 @@ func test_consequence_feedback() -> void:
 func test_mini_feedback_contract() -> void:
 	var catalog = load("res://src/ui/screens/intel/lesson_catalog.gd")
 	var study = load("res://src/ui/screens/intel/lesson_study_content.gd")
-	var trust_items: int = 0
+	var trust_items: Dictionary = {}
 	for module_id: String in catalog.module_ids():
 		var bank: Dictionary = {}
 		for raw: Dictionary in root.get_node("ContentDB").get_module_questions(module_id):
 			bank[str(raw.id)] = raw
 		for index: int in catalog.lesson_count(module_id):
-			var mini: Array[Dictionary] = study.mini_quiz(module_id, index)
-			var lesson: Dictionary = study.build(module_id, index)
-			check(mini.size() == study.MINI_COUNT and str(mini[0].feedback) == str(lesson.feedback), "Lesson-authored feedback preserved: %s/%d" % [module_id, index])
+			# Cover every eligible question, irrespective of the five shuffled into a session.
+			var mini: Array[Dictionary] = study.mini_pool(module_id, index)
+			check(mini.size() == 20, "Complete mini pool: %s/%d" % [module_id, index])
 			for item: Dictionary in mini:
 				check(item.module_id == module_id and item.has("bkt") and item.correct.size() >= 1, "Mini item keeps key, module and BKT: " + str(item.id))
 				var wrong: String = study.quiz_feedback(item, false)
 				var right: String = study.quiz_feedback(item, true)
 				check(not success_wording(wrong), "Wrong answer has no success wording: %s -> %s" % [item.id, wrong])
 				check(not right.is_empty(), "Correct answer keeps feedback: " + str(item.id))
+				check(bank.has(item.id), "Canonical bank feedback available: " + str(item.id))
 				if bank.has(item.id):
 					var raw: Dictionary = bank[item.id]
 					var neutral: String = str(raw.get("explanation", "")).strip_edges()
 					if not neutral.is_empty():
 						check(right == neutral and wrong == neutral, "Neutral explanation used for both results: " + str(item.id))
 					if str(raw.type_id) == "trust_verdict":
-						trust_items += 1
-	check(trust_items == 15, "All 15 mini-quiz trust verdict items checked (%d)" % trust_items)
+						trust_items[item.id] = true
+		for raw: Dictionary in bank.values():
+			if raw.type_id == "trust_verdict":
+				check(trust_items.has(raw.id), "Trust verdict covered by a lesson: " + str(raw.id))
 	check(study.MINI_COUNT == 5 and study.MINI_PASS == 3, "Mini quiz stays 3/5")
 
-func test_mini_feedback_flow() -> void:
+func press_inbox(inbox: Control, id: String) -> bool:
+	var button: Button = inbox.find_child(id, true, false) as Button
+	if button == null or button.disabled or not button.is_visible_in_tree():
+		check(false, "Expected an available inbox action: " + id)
+		return false
+	button.pressed.emit()
+	return true
+
+func finish_inbox(screen: Control, capture_example: bool = false) -> bool:
+	var inbox: Control = screen._inbox
+	if not is_instance_valid(inbox):
+		check(false, "Module 1 starts in the school inbox")
+		return false
+	for step: int in inbox.case_data.mail.size():
+		var message: Dictionary = inbox.message
+		screen._on_continue()
+		check(inbox.progress.step == step and screen._submit_button.disabled, "Unsolved mail blocks Continue")
+		if message.has("inspect"):
+			if not press_inbox(inbox, "Inspect"): return false
+			check(inbox.progress.opened, "Inspection reveals the record")
+		if message.get("branch", false):
+			if not press_inbox(inbox, "Evidence1"): return false
+			check(inbox.progress.reverse and inbox.progress.step == step + 1, "The chosen outcome plays first")
+			continue
+		var correct: int = message.correct
+		var wrong: int = 1 if correct == 0 else 0
+		if not press_inbox(inbox, "Evidence%d" % wrong): return false
+		check(inbox.progress.miss == wrong and screen._submit_button.disabled, "Wrong evidence needs revision")
+		if not press_inbox(inbox, "Retry"): return false
+		if not press_inbox(inbox, "Evidence%d" % correct): return false
+		if message.has("second"):
+			check(inbox.progress.marked and not inbox.progress.done, "The first clue alone is insufficient")
+			if not press_inbox(inbox, "Evidence%d" % message.second): return false
+		check(inbox.progress.done and not screen._submit_button.disabled, "Evidence enables Continue")
+		if step == 0:
+			screen.can_go_back()
+			screen._select_topic(screen._lesson_index)
+			screen._open_lesson()
+			inbox = screen._inbox
+			check(inbox.progress.done and inbox.progress.step == step, "Return to the topic retains inbox progress")
+			if capture_example: await capture("lessons_visual_example")
+		screen._submit_button.pressed.emit()
+	if screen._lesson_index == 0:
+		check(is_instance_valid(screen._walkthrough), "First topic offers the walkthrough before the quiz")
+		screen._on_continue()
+	check(screen._phase == 1 and screen._read_passed, "Completed inbox leads to the mini quiz")
+	return screen._phase == 1
+
+func advance_briefing(sim: Control) -> bool:
+	# Advance the title with the same clock the player uses, without waiting in real time.
+	sim._update_intro(sim.title_slide_seconds * 2.0 + sim.title_hold_seconds + sim.title_close_seconds + 1.0)
+	if not sim._start_button.visible or sim._start_button.disabled:
+		check(false, "Briefing must finish before Start becomes available")
+		return false
+	return true
+
+func test_mini_feedback_flow(fixture: GDScript) -> void:
 	var verdict_explanation: String = ""
 	for raw: Dictionary in root.get_node("ContentDB").get_module_questions("mod_01"):
 		if str(raw.id) == "mod01_tv_03":
 			verdict_explanation = str(raw.get("explanation", "")).strip_edges()
 	check(not verdict_explanation.is_empty(), "mod01_tv_03 has a neutral explanation")
-	var learner: Node = load("res://src/autoload/player_manager.gd").new()
+	var learner: Node = fixture.new()
 	learner.lesson_progress = {"mod_01": 3}
+	# Restore a reproducible 2/2/1 attempt to test this verdict without assuming RNG order.
+	var study: GDScript = load("res://src/ui/screens/intel/lesson_study_content.gd")
+	var ids: Array[String] = ["mod01_tv_04","mod01_tv_03","mod01_sa_01","mod01_us_02","mod01_cc_02"]
+	var orders: Array[Array] = []
+	var pool: Array[Dictionary] = study.mini_pool("mod_01", 3)
+	for id: String in ids:
+		for item: Dictionary in pool:
+			if item.id == id: orders.append(range(item.options.size()))
+	if orders.size() != ids.size():
+		check(false, "The trust verdict fixture must use five active lesson questions")
+		learner.free()
+		return
+	learner.lesson_quiz_sessions["mod_01:3"] = {
+		"version": 1, "attempt_id": "verdict", "ids": ids,
+		"orders": orders, "seen": ids, "responses": []
+	}
 	var lesson: Control = load("res://src/ui/screens/intel/lesson_player_screen.tscn").instantiate()
 	lesson.account = learner
 	root.add_child(lesson)
 	lesson._load_module("mod_01")
 	lesson._select_topic(3)
 	lesson._open_lesson()
-	for page: int in 3:
-		lesson._on_continue()
+	if not await finish_inbox(lesson):
+		lesson.queue_free()
+		learner.free()
+		return
 	await settle()
 	check(lesson._phase == 1 and str(lesson._quiz_items[1].id) == "mod01_tv_03", "Mod 1 lesson 4 asks a trust verdict second")
 	answer_mini(lesson, true)
 	lesson._on_continue()
 	answer_mini(lesson, false)
-	check(lesson._status_label.text.begins_with("Not quite.") and not success_wording(lesson._status_label.text), "Wrong trust verdict shows no success wording: " + lesson._status_label.text)
+	check(lesson._status_label.text.begins_with("Not quite.") and lesson._status_label.text.contains(verdict_explanation) and not success_wording(lesson._status_label.text), "Wrong trust verdict explains the answer: " + lesson._status_label.text)
 	for remaining: int in 3:
 		lesson._on_continue()
 		answer_mini(lesson, remaining == 2)
@@ -121,19 +198,25 @@ func test_mini_feedback_flow() -> void:
 	for node: Node in lesson._content.find_children("*", "Label", true, false):
 		cards += (node as Label).text + "\n"
 	check(cards.contains("REVISIT QUESTION 2") and not success_wording(cards), "Revisit cards show no success wording")
-	var responses: String = var_to_str(learner.lesson_quiz_responses)
+	var responses: Dictionary = learner.lesson_quiz_responses.mod_01.duplicate()
 	var mastery: String = var_to_str(learner.mastery_matrix)
 	var steps: int = learner._unconfirmed_bkt_log.size()
 	check((learner.lesson_quiz_responses.get("mod_01", {}) as Dictionary).size() == 5 and steps == 5, "One BKT step per first response (responses=%d steps=%d)" % [(learner.lesson_quiz_responses.get("mod_01", {}) as Dictionary).size(), steps])
+	check(not learner.record_lesson_quiz_answer("mod_01",3,"mod01_tv_03",true), "Repeated verdict is ignored")
+	check(learner.lesson_quiz_responses.mod_01 == responses and var_to_str(learner.mastery_matrix) == mastery and learner._unconfirmed_bkt_log.size() == steps, "Repeated item adds no BKT update or evidence")
 	lesson._on_continue()
 	for question: int in 5:
 		if question > 0:
 			lesson._on_continue()
+		var current: Dictionary = lesson._quiz_items[question]
+		check(not responses.has(current.id), "Retry rotates to unseen questions")
 		answer_mini(lesson, true)
 		if question == 1:
-			check(lesson._status_label.text.begins_with("Correct.") and lesson._status_label.text.contains(verdict_explanation), "Correct trust verdict keeps its explanation")
+			check(lesson._status_label.text.begins_with("Correct.") and lesson._status_label.text.contains(study.quiz_feedback(current,true)), "Correct answer keeps the new question's explanation")
 	check(lesson._quiz_passed, "Retry can pass")
-	check(var_to_str(learner.lesson_quiz_responses) == responses and var_to_str(learner.mastery_matrix) == mastery and learner._unconfirmed_bkt_log.size() == steps, "Retry adds no BKT update or evidence")
+	check(learner.lesson_quiz_responses.mod_01.size() == 10 and learner._unconfirmed_bkt_log.size() == steps + 5, "One mastery update per new question on retry")
+	for id: String in responses:
+		check(learner.lesson_quiz_responses.mod_01[id] == responses[id], "First response preserved: " + id)
 	lesson.queue_free()
 	await process_frame
 	learner.free()
@@ -225,7 +308,7 @@ func capture(name: String) -> void:
 func _run() -> void:
 	root.get_node("SettingsService").text_speed = "instant"
 	var fixture: GDScript = GDScript.new()
-	fixture.source_code = "extends \"res://src/autoload/player_manager.gd\"\nfunc _ready() -> void:\n\tpass\nfunc _save_progress() -> void:\n\tpass\nfunc update_mastery(_skill: String, _correct: bool, _params: Dictionary = {}, _official: bool = true) -> void:\n\tpass\n"
+	fixture.source_code = "extends \"res://src/autoload/player_manager.gd\"\nfunc _ready() -> void:\n\tpass\nfunc _save_progress() -> void:\n\tpass\n"
 	check(fixture.reload() == OK,"Isolated fixture compiles")
 	var player: Node = fixture.new()
 	player.lesson_progress = {}
@@ -289,15 +372,18 @@ func _run() -> void:
 			screen._set_phase(1)
 			check(screen._phase == 0, "Cannot skip reading")
 			screen._open_lesson()
-			screen._on_continue()
-			check(screen._reading_page == 1, "Definition advances to visual example")
-			check(screen._content.has_node("VisualExample"), "Authored example has visual message presentation")
-			screen.can_go_back()
-			screen._select_topic(index)
-			screen._open_lesson()
-			check(screen._reading_page == 1, "Return to path and reselect retains reading position")
-			screen._on_continue()
-			screen._on_continue()
+			if id == "mod_01":
+				if not await finish_inbox(screen): continue
+			else:
+				screen._on_continue()
+				check(screen._reading_page == 1, "Definition advances to visual example")
+				check(screen._content.has_node("VisualExample"), "Authored example has visual message presentation")
+				screen.can_go_back()
+				screen._select_topic(index)
+				screen._open_lesson()
+				check(screen._reading_page == 1, "Return to path and reselect retains reading position")
+				screen._on_continue()
+				screen._on_continue()
 			screen._check_quiz()
 			check(not screen._quiz_passed, "Empty quiz cannot pass")
 			check(not screen._quiz_resolved, "Empty submission does not consume a question")
@@ -321,7 +407,13 @@ func _run() -> void:
 			check(screen._answer_effect._ink == screen.Feedback.SUCCESS and not screen._answer_effect._moving, "Correct quiz replaces error with green and stops shake")
 			screen._on_continue()
 			check(not screen._answer_effect._active, "Phase change clears quiz feedback")
-			var sim = screen._simulation
+			var sim: Control = screen._simulation
+			if not is_instance_valid(sim):
+				check(false, "No simulation after quiz: %s/%d" % [id,index])
+				continue
+			sim._start_simulation()
+			check(not sim._started and sim._pc == null, "Cannot bypass the intro")
+			if not advance_briefing(sim): continue
 			if id == "mod_01":
 				check(is_instance_valid(sim._briefing) and not sim._started and sim._pc == null, "Each Module 1 simulation waits at its mission briefing")
 				check(not str(content.simulation_briefing.mission).is_empty() and not str(content.simulation_briefing.why).is_empty(), "Briefing explains the task and its purpose")
@@ -341,7 +433,7 @@ func _run() -> void:
 				sim._start_simulation()
 				check(sim._started and sim._pc == first_pc and not screen._simulation_passed, "Start is idempotent and never awards completion")
 				check(sim._pc_mode and sim._pc.home.visible and not sim._pc.window.visible, "Each Module 1 simulation starts at the desktop")
-				check(sim._pc.shortcuts.size() == 6 and sim._pc.dock.size() == 6, "Desktop and taskbar offer six icon apps")
+				check(sim._pc.shortcuts.size() == 6 and sim._pc.communication_mode and sim._pc.dock.is_empty(), "Six desktop apps with Handler communications in place of the duplicate dock")
 				await settle()
 				await capture("pc_lesson_%d_home" % (index + 1))
 				sim._pc.shortcuts[0].pressed.emit()
@@ -372,6 +464,7 @@ func _run() -> void:
 				check(sim._pc.home.visible and sim._pc.active_app.is_empty(), "Close returns to desktop")
 			else:
 				check(not sim._pc_mode, "Other modules retain their existing simulations")
+				sim._start_button.pressed.emit()
 				check(sim._pc.home.visible and sim._pc.case_app == content.domain.app, "Case desktop presents the module's app")
 				sim._pc.shortcuts[0].pressed.emit()
 				check(sim._pc.window.visible and sim._opened and not sim._inspected, "Opening a case is separate from inspection")
@@ -398,17 +491,16 @@ func _run() -> void:
 			check(screen._can_complete(), "Both checks permit completion")
 			check(player.get_lesson_progress(id) == index, "No topic progress written before finish")
 			count += 1
+	check(count == 30, "All 30 topics reached completion")
 	player.lesson_progress.clear()
 	player.lesson_quiz_sessions.clear()
 	screen._load_module("mod_01", true)
 	screen._open_lesson()
 	await settle()
 	await capture("lessons_definition")
-	screen._on_continue()
-	await settle()
-	await capture("lessons_visual_example")
-	screen._on_continue()
-	screen._on_continue()
+	if not await finish_inbox(screen,true):
+		quit(1)
+		return
 	await settle()
 	await capture("lessons_mini_quiz")
 	var resting_position: Vector2 = screen._answer_effect._target.position
@@ -426,6 +518,10 @@ func _run() -> void:
 	await capture("lessons_quiz_correct")
 	screen._on_continue()
 	await settle()
+	if not is_instance_valid(screen._simulation) or not advance_briefing(screen._simulation):
+		check(false, "Reentry reaches the simulation briefing")
+		quit(1)
+		return
 	check(not screen._simulation._started, "Reentry shows the briefing again")
 	screen._simulation._start_button.pressed.emit()
 	await settle()
@@ -489,7 +585,9 @@ func _run() -> void:
 		await capture("lessons_path_%dx%d" % [dimensions.x, dimensions.y])
 		screen._open_lesson()
 		await settle()
-		check(root.get_visible_rect().encloses(screen._submit_button.get_global_rect()), "Lesson CTA visible at %s" % dimensions)
+		var choice: Button = screen._inbox.find_child("Evidence0",true,false) as Button
+		check(choice != null and choice.is_visible_in_tree() and root.get_visible_rect().encloses(choice.get_global_rect()), "First inbox action visible at %s" % dimensions)
+		check(not screen._submit_button.visible, "Continue waits for evidence")
 		await capture("lessons_fullscreen_%dx%d" % [dimensions.x, dimensions.y])
 		screen.can_go_back()
 	screen.queue_free()
@@ -500,7 +598,7 @@ func _run() -> void:
 	await process_frame
 	test_consequence_feedback()
 	test_mini_feedback_contract()
-	await test_mini_feedback_flow()
+	await test_mini_feedback_flow(fixture)
 	player.free()
 	print("[LESSONS WORKSPACE] topics=%d failures=%d" % [count, failures])
 	quit(0 if failures == 0 else 1)

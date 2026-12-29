@@ -3,8 +3,6 @@ extends "res://src/gameplay/decision/advisor_phone.gd"
 var _event_done: bool = false
 var _picked_event: String = ""
 var _picked_pin: String = ""
-var _minutes: LineEdit
-var _after: LineEdit
 var _board: PinBoard
 var _glitch: MemoryGlitch
 var _glitch_elapsed: float = -1.0
@@ -98,7 +96,8 @@ func configure_chapter(next_mode: String, snapshot: Dictionary) -> void:
 	stop()
 	super.configure_chapter(next_mode, snapshot)
 	if next_mode == "chat": _begin_chat_turn()
-	if next_mode == "read" and _event() == "notification": AudioManager.play_sfx("ui_notification")
+	if next_mode == "read" and _event() == "notification":
+		notify_phone({"id":"prize_arrival","app":"Mail","sender":"Prize Desk","preview":str(Chapter.MESSAGES[0].subject),"sticky":true})
 
 func _event() -> String:
 	return str(Chapter.STORY[int(state.get("beat",0))].get("event", ""))
@@ -118,20 +117,13 @@ func _process(delta: float) -> void:
 
 func _build_chat() -> void:
 	super._build_chat()
-	_chat_status.text = "Delivered · No reply\nJobert is offline · Last seen 08:13:50" if _chat_stage == "done" else "Jobert is offline"
+	if _chat_stage == "done": _chat_status.text = "Delivered · No reply\nJobert is offline · Last seen 08:13:50"
+
+func _chat_receipt() -> String:
+	return "Delivered"
 
 func _render() -> void:
-	if not is_instance_valid(_content): return
-	if mode == "chat" or _app == "home":
-		super._render()
-		return
-	UI.clear(_content)
-	if is_instance_valid(_chat_footer):
-		_chat_footer.get_parent().remove_child(_chat_footer)
-		_chat_footer.queue_free()
-	_chat_footer = null
-	_minutes = null
-	_after = null
+	if not _prepare_story_view(): return
 	_board = null
 	match mode:
 		"read": _story_email()
@@ -141,33 +133,40 @@ func _render() -> void:
 		"epilogue":
 			_ink("STORY EPILOGUE / THAT SAME MORNING")
 			_ink("John's scripted choice is not your answer. Your evidence is already saved.")
-			_ink("You won ₱1,000,000\nClaim within 10 minutes.\nConfirm your account password.")
-			_action("CLAIM PRIZE", _claim)
+			_handset_message(Chapter.MESSAGES[0],str(Chapter.MESSAGES[0].body),"08:14:00")
+			_mail_action("Claim prize", _claim)
 	if not _notice_text.is_empty() and not (mode == "board" and phase_ready()): _ink(_notice_text)
 	_refresh()
 	_metrics()
 	view_changed.emit()
 
+func _handset_time() -> String:
+	return "08:14"
+
 func _story_email() -> void:
 	match _event():
 		"notification":
-			_ink("MAIL · PRIZE DESK\nYou won ₱1,000,000")
-			_action("OPEN EMAIL", _complete_event)
+			_mail_alert()
 		"coffee":
 			_ink("CLUB CHAT / SAVED MESSAGE · CHAPTER 1")
-			_ink("John: I miss coffee. I need a side gig before my wallet gives up.")
+			var bubble: PanelContainer = UI.panel(_content, Color("6246cb"))
+			bubble.set_meta("outgoing", true)
+			var body: VBoxContainer = UI.column(bubble, 4)
+			_ink("John", body)
+			_ink("I miss coffee. I need a side gig before my wallet gives up.", body)
 			_ink("Visible to everyone in the group.")
-			_action("KEEP THIS RECORD", _complete_event)
+			_mail_action("Keep this record", _complete_event)
 		_:
-			_ink("PRIZE DESK · 08:14:00\nawards@prize-claim.example")
-			_ink(str(Chapter.MESSAGES[0].subject))
-			_ink(str(Chapter.MESSAGES[0].body))
-			_ink("[ CLAIM PRIZE ]")
-			_action("ASK JOBERT FIRST", _complete_event)
+			_handset_message(Chapter.MESSAGES[0],str(Chapter.MESSAGES[0].body)+"\n\n[ CLAIM PRIZE ]","08:14:00")
+			_mail_action("Ask Jobert first", _complete_event)
 	if _event_done: _ink("✓ Record kept / Continue")
+
+func _open_notification() -> void:
+	if _event() == "notification": _complete_event()
 
 func _complete_event() -> void:
 	if _locked or _event_done: return
+	_notifications.dismiss()
 	_event_done = true
 	_add("read", "prize")
 	phase_finished.emit()
@@ -307,69 +306,33 @@ func _connect_pins(a: String, b: String) -> void:
 		_notice_text = "That pair does not establish one of the three requested connections. One investigation mistake recorded for this pair; no coins deducted. Eric's last-seen gap is 15 seconds, not 10. Neither status proves authorship."
 	_render()
 
-func _field(value: String, placeholder: String, parent: Control = null) -> LineEdit:
-	var input: LineEdit = LineEdit.new()
-	input.text = value
-	input.placeholder_text = placeholder
-	input.accessibility_name = placeholder
-	input.expand_to_text_length = false
-	input.max_length = 100
-	input.add_theme_color_override("font_color",INK)
-	input.add_theme_color_override("font_uneditable_color",INK)
-	input.add_theme_color_override("font_placeholder_color",Color("607477"))
-	input.add_theme_stylebox_override("normal",UI.box(Color.WHITE,Color("8aa9a3"),12))
-	(_content if parent == null else parent).add_child(input)
-	return input
-
 func _case_note() -> void:
-	var columns: HBoxContainer = HBoxContainer.new()
-	columns.add_theme_constant_override("separation",24)
-	_content.add_child(columns)
-	var reference: PanelContainer = UI.panel(columns,Color("e8efed"))
-	reference.size_flags_horizontal = SIZE_EXPAND_FILL
-	reference.size_flags_stretch_ratio = 0.8
-	_ink("REFERENCE / THIS MORNING\n\n08:12:00\nSurvey confirmation reply\n\n08:13:45 · Eric last seen\n08:13:50 · Jobert last seen\n\n08:14:00\nPrize email received",reference)
-	var form: VBoxContainer = UI.column(columns,14)
-	form.size_flags_horizontal = SIZE_EXPAND_FILL
-	_ink("The prize email arrived ___ minutes after ___.",form)
-	_ink("How many minutes later?",form)
-	_minutes = _field(str(state.minutes_draft),"Enter the number of minutes",form)
-	_minutes.max_length = 32
-	_ink("Count from 08:12 to 08:14. Type how many minutes passed, not the clock time.",form)
-	_ink("What happened first?",form)
-	_after = _field(str(state.event_draft),"Name the earlier event",form)
-	_ink("Look for the survey reply in the reference on the left.",form)
-	_minutes.text_changed.connect(_save_note)
-	_after.text_changed.connect(_save_note)
-	_after.text_submitted.connect(func(_value: String) -> void: _check_note())
-	if phase_ready():
-		for input: LineEdit in [_minutes,_after]:
-			input.editable = false
-			input.add_theme_stylebox_override("read_only", UI.box(PHONE_PAPER.lerp(Color("33D17A"),0.16),Color("33D17A"),12))
-		_success("CASE NOTE SAVED\n2 minutes after the survey reply; 10 seconds after Jobert's last seen. Neither identifies the sender.",form)
-		_action("CONTINUE TO EXHIBIT", _finish_phase).reparent(form)
-	else: _action("SAVE CASE NOTE", _check_note).reparent(form)
+	var minutes: int = 2 if Chapter.note_matches(state.minutes_draft,"survey") else int(state.minutes_draft)
+	var event: int = -1
+	for i: int in 3:
+		if state.event_draft == Chapter.TIMELINE[i].label: event = i
+	if Chapter.note_matches("2",state.event_draft): event = 0
+	_open_puzzle({"minutes":minutes,"event":event,"records":Chapter.TIMELINE},_check_note)
+	puzzle.time_edited.connect(_save_note)
 
-func _save_note(_value: String) -> void:
-	if _locked or not is_instance_valid(_minutes) or phase_ready(): return
-	state.minutes_draft = _minutes.text
-	state.event_draft = _after.text
+func _save_note(minutes: String, event: String) -> void:
+	if _locked or mode != "case_note" or phase_ready(): return
+	state.minutes_draft = minutes
+	state.event_draft = event
 	evidence_changed.emit(state.duplicate(true))
 
-func _check_note() -> void:
+func _check_note(_id: String) -> void:
 	if _locked or mode != "case_note" or phase_ready(): return
-	_save_note("")
 	if not Chapter.note_matches(state.minutes_draft,state.event_draft):
 		Chapter.Rewards.block(state, Chapter.ID, "case_note")
 		evidence_changed.emit(state.duplicate(true))
-		_notice_text = "Try this: 08:12 → 08:13 is 1 minute, then 08:13 → 08:14 is 1 more. Type 2 in the first box and survey confirmation reply in the second. Jobert's last-seen time is a different clue."
-		_render()
+		puzzle.feedback("Use the survey reply, not a last-seen time." if not Chapter.note_matches("2",state.event_draft) else "Count the full minutes from 08:12 to 08:14.")
+		AudioManager.play_sfx("ui_error")
 		return
-	_notice_text = ""
 	_add("notes","prize")
 	_add("captures","prize")
 	AudioManager.play_sfx("ui_confirm")
-	_render()
+	puzzle.finish()
 
 func _claim() -> void:
 	if _locked or mode != "epilogue" or not state.get("sealed", false) or _glitch_elapsed >= 0 or state.get("claimed", false): return
@@ -388,12 +351,16 @@ func _claim() -> void:
 func _refresh() -> void:
 	super._refresh()
 	if state.is_empty(): return
-	# The shared navigation button is the only exit from the completed chat.
-	_nav.visible = mode == "chat" and phase_ready()
-	_status.visible = mode in ["read","chat"]
-	_status.text = "08:14  •  LTE  ▰"
-	_title.visible = mode not in Chapter.TASKS or get_viewport_rect().size.y * get_viewport().get_final_transform().get_scale().y >= 500
-	_title.text = {"read":"Mail / Prize Desk", "chat":"Jobert / Offline", "timeline":"Records / Timeline", "board":"Evidence / Pattern Board", "case_note":"Evidence / Case Note", "epilogue":"Prize Desk / Story Replay"}.get(mode,"Prize Desk")
+	if uses_handset():
+		_title.text = "Jobert · Offline" if mode == "chat" else "Prize Desk"
+		if mode == "read" and _event() == "coffee": _title.text = "Club Chat"
+		if mode == "read" and _event() == "notification":
+			_title.text = "Notifications"
+			_mail_back.hide()
+		return
+	_status.hide()
+	_title.visible = get_viewport_rect().size.y * get_viewport().get_final_transform().get_scale().y >= 500
+	_title.text = {"timeline":"Records / Timeline", "board":"Evidence / Pattern Board", "case_note":"Evidence / Case Note"}.get(mode,"Prize Desk")
 	_title.add_theme_color_override("font_color",INK)
 	if mode == "timeline" and phase_ready():
 		for node: Node in _content.find_children("*","Button",true,false):
@@ -442,8 +409,6 @@ func phase_ready() -> bool:
 
 func set_locked(value: bool) -> void:
 	super.set_locked(value)
-	for input: LineEdit in [_minutes,_after]:
-		if is_instance_valid(input): input.editable = not value and not phase_ready()
 	if value and is_instance_valid(_board):
 		_board.pending = ""
 		_picked_pin = ""

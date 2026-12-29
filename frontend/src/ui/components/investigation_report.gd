@@ -12,6 +12,19 @@ const Rules: GDScript = preload("res://src/gameplay/decision/investigation_repor
 const INK: Color = Color("101623")
 const CREAM: Color = Color("F3ECD6")
 const CYAN: Color = Color("4FE0D4")
+## Title, instruction or finding, launch cue and impact cue for each report.
+const OPENINGS: Dictionary = {
+	1: ["LOOSE THREADS", "Match each email to its sender and exact words.", "command_open", "command_snap"],
+	2: ["TEST REPLY", "Which inbox would receive your details?", "ui_notification", "command_send"],
+	3: ["BROKEN LINK", "Rebuild the route before you stop the login.", "command_open", "command_ready"],
+	4: ["UNVERIFIED DRAFT", "Which claims go beyond the records?", "command_type", "command_snap"],
+}
+const SUBMISSIONS: Dictionary = {
+	1: ["REPORT FILED", "Check each match against the original email.", "command_type", "ui_confirm"],
+	2: ["REPLY TRACED", "Reply-To points outside the school.", "command_send", "ui_success"],
+	3: ["LOGIN BLOCKED", "The real destination differs from the label.", "ui_transition", "command_snap"],
+	4: ["SOURCES ATTACHED", "The records show a pattern, not a sender.", "command_type", "ui_success"],
+}
 var definition: Dictionary = {}
 var snapshot: Dictionary = {}
 var selected: String = ""

@@ -142,7 +142,7 @@ const VOICE_TIMINGS: Dictionary = {
 }
 const TASKS: Dictionary = {
 	"sort":{"title":"01 / Sort the inbox", "voice":"v1794044485/M01_CH01_20_John.mp3", "tip":"Open a message, then drag or tap to sort.", "line":"Six messages. Which ones deserve another look?", "field":"sorted", "total":6, "next":"highlight"},
-	"highlight":{"title":"02 / Read between the lines", "voice":"v1794044484/M01_CH01_21_John.mp3", "tip":"Tap the request that feels wrong.", "line":"Something about these requests feels off.", "field":"flags", "total":3, "next":"notes"},
+	"highlight":{"title":"02 / Read between the lines", "voice":"v1794044484/M01_CH01_21_John.mp3", "tip":"Link the reward to the hidden pay, the deadline to the ban on checking, and the two personal details.", "line":"Something about these requests feels off.", "field":"flags", "total":3, "next":"notes"},
 	"notes":{"title":"03 / Trace the senders", "voice":"v1794044477/M01_CH01_23_John.mp3", "tip":"Check Mail → record the domain in Notepad.", "line":"Alright, what else feels wrong? Who actually sent these?", "field":"domains", "total":3, "next":"capture"},
 	"capture":{"title":"04 / Keep the context", "voice":"v1794044473/M01_CH01_25_John.mp3", "tip":"Frame the sender, subject and request.", "line":"I'd better keep a copy. The sender, the subject, the whole request.", "field":"captures", "total":3, "next":"seal"}
 }
@@ -229,6 +229,28 @@ const MESSAGES: Array[Dictionary] = [
 	{"id":"receipt", "sender":"Campus Print Desk", "address":"receipts@print.school.example", "subject":"Receipt for your print order", "body":"Your paid print order is ready for collection. This matches the order you made at the desk. No new payment or personal details are requested.", "suspicious":false},
 	{"id":"profile", "sender":"Survey Profile Desk", "address":"survey.profile@gmail.com", "subject":"Complete your reward profile", "body":"Welcome to the rewards list.", "suspicious":true, "flag":"spelling", "phrase":"To recieve your reward, send your full birth date and home address in your reply.", "voice":"v1794044478/M01_CH01_22C_John.mp3", "thought":"'Recieve' could just be bad grammar. But my birth date AND my home address? They haven't even explained why they need them."}
 ]
+static func pressure_clues(entry: Dictionary) -> Dictionary:
+	var phrase: String = entry.phrase
+	var body: String = entry.body
+	var clues: Dictionary = {"subject":entry.subject,"number":MESSAGES.find(entry)+1}
+	match entry.id:
+		"survey":
+			clues.question = "Which promise leaves the pay unclear?"
+			clues.parts = [body,phrase.get_slice(". ",0) + ".",phrase.get_slice(". ",1),entry.subject]
+			clues.pair = [1,2]
+			clues.retry = "Find the promise and the sentence that puts off naming a price."
+		"urgent":
+			clues.question = "How do they stop me from checking?"
+			clues.parts = [phrase.get_slice(". ",1).get_slice("; ",0),body,phrase.get_slice(". ",0)+".",phrase.get_slice("; ",1)]
+			clues.pair = [0,3]
+			clues.retry = "Look for isolation and a deadline. Both make it harder to check."
+		"profile":
+			clues.question = "Which two personal details do they want?"
+			clues.parts = [phrase.get_slice(" and ",1).get_slice(" in ",0),phrase.get_slice(", ",0),body,phrase.get_slice("send your ",1).get_slice(" and ",0)]
+			clues.pair = [0,3]
+			clues.retry = "The spelling is a weak clue. Look for two private facts."
+	return clues
+
 const STORY: Array[Dictionary] = [
 	{"mood":"momentum", "thought":true, "who":"John", "face":2, "voice":"v1794044509/M01_CH01_02_John.mp3", "bg":"school_gate_morning", "approach_art":"chapter1_john_rushing", "approach_sfx":"res://assets/audio/sfx/john_running_pavement.wav", "caption":"Five days before everything went wrong.", "line":"And here I was, late again. Come on, John. Just get through the gate before the bell."},
 	{"who":"Eric", "face":1, "voice":"v1794044508/M01_CH01_03_Eric.mp3", "bg":"hallway_day", "line":"John! You look like you ran the whole way. No coffee today?"},
