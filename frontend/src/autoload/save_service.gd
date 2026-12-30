@@ -208,6 +208,9 @@ func _on_fetch_completed(
 		PlayerManager.note_cloud_fetch_failed()
 		_finish_fetch(false)
 		return
+	if save_dict.get("developer_unlocks") is Dictionary:
+		AuthService.set_developer_unlocks(save_dict.get("developer_unlocks", {}))
+		save_dict.erase("developer_unlocks")
 	if PlayerManager.needs_cloud_reconcile():
 		PlayerManager.reconcile_cloud_snapshot(save_dict)
 		save_game()
@@ -353,6 +356,8 @@ func _on_sync_completed(
 		_retry_left = RETRY_SEC
 	elif ok:
 		var response: Variant = JSON.parse_string(body.get_string_from_utf8())
+		if response is Dictionary and response.get("developer_unlocks") is Dictionary:
+			AuthService.set_developer_unlocks(response.get("developer_unlocks", {}))
 		if response is Dictionary and response.get("story_paid") is Dictionary:
 			PlayerManager.accept_story_receipt(response.story_paid, uploaded_other)
 		if accepted_generation and response is Dictionary and response.get("acknowledged_events", []) is Array:

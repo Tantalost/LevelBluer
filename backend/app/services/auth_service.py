@@ -82,6 +82,7 @@ def _completed_module_ids(row: dict) -> list[str]:
 
 
 def _map_student(row: dict) -> StudentUserPayload:
+    from app.services.progress_service import fetch_developer_unlocks
     name = row.get("name") or " ".join(
         part for part in [row.get("first_name"), row.get("last_name")] if part
     ).strip()
@@ -119,6 +120,7 @@ def _map_student(row: dict) -> StudentUserPayload:
         ),
         preTestCompleted=bool(completed_ids),
         completedModuleIds=completed_ids,
+        developerUnlocks=fetch_developer_unlocks(str(row["id"])),
     )
 
 

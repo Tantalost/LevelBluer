@@ -191,7 +191,7 @@ def sync_student_progress(student_id: str, payload: ProgressSyncRequest) -> Prog
     # has to notice that, and the BKT row has to use the same pre-image.
     merged_matrix, fresh_student = _upsert_game_bkt(student_id, merged_matrix, fresh_student)
     dumped["mastery_matrix"] = merged_matrix
-    blob = {k: v for k, v in dumped.items() if k not in ("student", "learning_events")}
+    blob = {k: v for k, v in dumped.items() if k not in ("student", "learning_events", "developer_unlocks")}
     # Educational history is merged before the retention copy. A new posterior
     # must not decide whether stored answers survive, and schema defaults must
     # not look like a request to clear lesson completion.
@@ -202,7 +202,49 @@ def sync_student_progress(student_id: str, payload: ProgressSyncRequest) -> Prog
         _skills_retained_from_store(merged_matrix, incoming_matrix, incoming_assessed),
     )
     receipt = _upsert_save_blob(student_id, blob, stored_preimage, fresh_student)
-    return ProgressSyncResponse(acknowledged_events=acknowledged, story_paid=receipt)
+    return ProgressSyncResponse(
+        acknowledged_events=acknowledged,
+        story_paid=receipt,
+        developer_unlocks=fetch_developer_unlocks(student_id),
+    )
+
+
+def fetch_developer_unlocks(student_id: str) -> dict[str, dict]:
+    """Return server-managed gameplay unlock overrides per module_id.
+
+    Degrades gracefully to {} if the migration table is not yet deployed.
+    """
+    if not student_id:
+        return {}
+    try:
+        response = (
+            supabase.table("developer_gameplay_unlocks")
+            .select("module_id,pretest_unlocked,test_unlocked,unlocked_stages")
+            .eq("student_id", student_id)
+            .execute()
+        )
+    except Exception as exc:
+        code = str(getattr(exc, "code", "") or "")
+        text = str(exc)
+        if code in ("42P01", "PGRST205") or "developer_gameplay_unlocks" in text and ("does not exist" in text or "Could not find the table" in text):
+            return {}
+        logger.warning("developer_gameplay_unlocks read failed student_id=%s", student_id)
+        return {}
+    out: dict[str, dict] = {}
+    for row in (getattr(response, "data", None) or []):
+        if not isinstance(row, dict):
+            continue
+        module_id = str(row.get("module_id") or "")
+        if module_id not in ("mod_01", "mod_02", "mod_03", "mod_04", "mod_05"):
+            continue
+        raw_stages = row.get("unlocked_stages")
+        stages = [str(item) for item in raw_stages if isinstance(item, str) and item] if isinstance(raw_stages, list) else []
+        out[module_id] = {
+            "pretest": bool(row.get("pretest_unlocked")),
+            "test": bool(row.get("test_unlocked")),
+            "stages": stages,
+        }
+    return out
 
 
 def fetch_student_progress(student_id: str) -> dict | None:
@@ -951,6 +993,7 @@ def _upsert_save_blob(
     student: dict | None = None,
 ) -> dict:
     blob = dict(payload)
+    blob.pop("developer_unlocks", None)
     # Client module_pretests cannot grant or revoke completion. A present
     # student column, including {}, is copied into the save. A legacy row
     # with no column key keeps the flags already stored in the save.

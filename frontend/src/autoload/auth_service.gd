@@ -7,6 +7,7 @@ extends Node
 signal session_changed(signed_in: bool)
 signal progress_changed
 signal official_pretests_settled
+signal developer_unlocks_changed
 
 enum Result {
 	OK,
@@ -39,6 +40,7 @@ var _current_stage: int = 1
 var _mastery: Dictionary = {}
 var _pre_test_completed: bool = false
 var _completed_module_ids: Array = []
+var _developer_unlocks: Dictionary = {}
 var _pending_pretest: Dictionary = {}
 var _flushing_pretest: bool = false
 var _http: HTTPRequest
@@ -428,6 +430,7 @@ func sign_out() -> void:
 	_mastery = {}
 	_pre_test_completed = false
 	_completed_module_ids.clear()
+	_developer_unlocks.clear()
 	_pending_pretest.clear()
 	_user = {}
 	_points = 0
@@ -815,6 +818,7 @@ func _apply_user_profile(user: Dictionary, overwrite_name: bool = true) -> void:
 		_mastery = mastery_data
 	_set_completed_modules(user.get("completedModuleIds", user.get("completed_module_ids", _completed_module_ids)))
 	_pre_test_completed = bool(user.get("preTestCompleted", not _completed_module_ids.is_empty()))
+	set_developer_unlocks(user.get("developerUnlocks", user.get("developer_unlocks", _developer_unlocks)))
 
 
 func _apply_student_row(row: Dictionary) -> void:
@@ -1126,3 +1130,56 @@ func _set_completed_modules(value: Variant) -> void:
 				if not module_id.is_empty() and not next.has(module_id):
 					next.append(module_id)
 	_completed_module_ids = next
+
+
+func set_developer_unlocks(raw: Variant) -> void:
+	var next: Dictionary = {}
+	if typeof(raw) == TYPE_DICTIONARY:
+		var source: Dictionary = raw as Dictionary
+		for module_key in source.keys():
+			var module_id := str(module_key)
+			if module_id not in ["mod_01", "mod_02", "mod_03", "mod_04", "mod_05"]:
+				continue
+			var entry: Variant = source[module_key]
+			if typeof(entry) != TYPE_DICTIONARY:
+				continue
+			var entry_dict: Dictionary = entry as Dictionary
+			var stages: Array[String] = []
+			var raw_stages: Variant = entry_dict.get("stages", [])
+			if typeof(raw_stages) == TYPE_ARRAY:
+				for stage_item in raw_stages:
+					var stage_id := str(stage_item)
+					if not stage_id.is_empty() and stage_id not in stages:
+						stages.append(stage_id)
+			next[module_id] = {
+				"pretest": bool(entry_dict.get("pretest", false)),
+				"test": bool(entry_dict.get("test", false)),
+				"stages": stages,
+			}
+	_developer_unlocks = next
+	if not _user.is_empty():
+		_user["developerUnlocks"] = _developer_unlocks.duplicate(true)
+	developer_unlocks_changed.emit()
+
+
+func developer_unlocks() -> Dictionary:
+	return _developer_unlocks.duplicate(true)
+
+
+func has_developer_pretest_unlock(module_id: String) -> bool:
+	var entry: Dictionary = _developer_unlocks.get(module_id, {})
+	return bool(entry.get("pretest", false))
+
+
+func has_developer_test_unlock(module_id: String) -> bool:
+	var entry: Dictionary = _developer_unlocks.get(module_id, {})
+	return bool(entry.get("test", false))
+
+
+func has_developer_stage_unlock(chapter_id: String) -> bool:
+	if chapter_id.length() < 6:
+		return false
+	var module_id: String = chapter_id.left(6)
+	var entry: Dictionary = _developer_unlocks.get(module_id, {})
+	var stages: Variant = entry.get("stages", [])
+	return typeof(stages) == TYPE_ARRAY and (stages as Array).has(chapter_id)

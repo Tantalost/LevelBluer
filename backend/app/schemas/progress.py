@@ -24,3 +24,4 @@ class ProgressSyncResponse(BaseModel):
     ok: bool = True
     acknowledged_events: list[str] = Field(default_factory=list)
     story_paid: dict = Field(default_factory=dict)
+    developer_unlocks: dict[str, dict] = Field(default_factory=dict)

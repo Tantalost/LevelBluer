@@ -151,9 +151,11 @@ func story_access_reason(id: String) -> String:
 	if position < 0: return "IN DEVELOPMENT"
 	if AuthService.has_demo_access(): return ""
 	if not (chapter_progress.get(id, {}) as Dictionary).is_empty(): return ""
+	var module_id: String = "mod_%02d" % (position / 5 + 1)
+	if AuthService.has_developer_stage_unlock(id) and AuthService.has_module_pretest(module_id):
+		return ""
 	if position > 0 and not bool(chapter_progress.get(ids[position - 1], {}).get("completed", false)):
 		return "FINISH PREVIOUS STORY CHAPTER"
-	var module_id: String = "mod_%02d" % (position / 5 + 1)
 	var chapter: int = position % 5
 	if not can_access_lesson_module(module_id): return "CLEAR PREVIOUS LEARNING MODULE"
 	if chapter < 4:
@@ -725,7 +727,7 @@ func can_access_lesson(module_id: String, index: int) -> bool:
 
 func can_take_checkpoint(module_id: String) -> bool:
 	if not can_access_lesson_module(module_id): return false
-	if AuthService.has_demo_access(): return true
+	if AuthService.has_demo_access() or AuthService.has_developer_test_unlock(module_id): return true
 	for index: int in diagnostic_route(module_id).required_lessons:
 		if not lesson_completed(module_id, index): return false
 	return true
@@ -767,6 +769,8 @@ func can_access_lesson_module(module_id: String) -> bool:
 	var ids: Array[String] = LessonCatalog.module_ids()
 	var index: int = ids.find(module_id)
 	if AuthService.has_demo_access(): return index >= 0
+	if index >= 0 and (AuthService.has_developer_pretest_unlock(module_id) or AuthService.has_developer_test_unlock(module_id)):
+		return true
 	# Keep previously-started archives accessible without inventing quiz passes.
 	return index >= 0 and (index == 0 or get_lesson_progress(module_id) > 0 or pretest_baselines.has(module_id) or module_academically_cleared(ids[index - 1]))
 

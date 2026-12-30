@@ -50,6 +50,7 @@ class StudentUserPayload(BaseModel):
     mastery: MasteryPayload
     preTestCompleted: bool = False
     completedModuleIds: list[str] = Field(default_factory=list)
+    developerUnlocks: dict[str, dict] = Field(default_factory=dict)
 
 
 class LoginResponse(BaseModel):
