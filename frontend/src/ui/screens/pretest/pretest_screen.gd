@@ -310,12 +310,12 @@ func _go_to_lesson() -> void:
 	var ids: Array[String] = LessonCatalog.module_ids()
 	var index: int = ids.find(_module_id)
 	if PlayerManager.diagnostic_route(_module_id).route == "cleared" and index >= 0 and index + 1 < ids.size():
-		Router.replace(&"lesson_player", {"module_id":ids[index + 1]})
+		Router.replace(&"lesson_player", {"module_id":ids[index + 1], "module_opening":true})
 		return
 	_go_to_current_module()
 
 func _go_to_current_module() -> void:
-	Router.replace(&"lesson_player", {"module_id": _module_id, "review": false})
+	Router.replace(&"lesson_player", {"module_id": _module_id, "review": false, "module_opening":true})
 
 func _set_busy(busy: bool) -> void:
 	_loading = busy

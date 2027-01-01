@@ -405,9 +405,10 @@ func open_module_select_screen() -> void:
 	if _host == null:
 		push_error("Router: cannot open Module Select (host not registered)")
 		return
-	await _navigate(true, func() -> void:
+	var from_dashboard: bool = current_screen_id() == &"dashboard"
+	await _navigate(not from_dashboard, func() -> void:
 		_dismiss_missions_if_open()
-		_push_now(&"stage_select")
+		_push_now(&"stage_select", {"boot": current_screen_id() == &"dashboard"})
 	)
 
 
@@ -482,6 +483,29 @@ func push(screen_id: StringName, args: Dictionary = {}) -> void:
 	await _navigate(not _is_overlay(screen_id), func() -> void: _push_now(screen_id, args))
 
 
+## Only the Dashboard entry and the selected lesson use the journey artwork.
+## The source stays on the stack so Back can return to the same button.
+func push_lesson_page(screen_id: StringName, args: Dictionary, source: Control) -> void:
+	var swap: Callable = func() -> void:
+		_push_now(screen_id, args)
+		if current_screen_id() == screen_id:
+			_stack.back().set_meta(&"lesson_source", source)
+	await _travel_lesson(source, swap)
+
+
+func _travel_lesson(source: Control, swap: Callable, backwards: bool = false) -> void:
+	if _busy or _host == null: return
+	if SettingsService.reduced_motion or not is_instance_valid(source):
+		await _navigate(false, swap)
+		return
+	_busy = true
+	var art: Control = LessonsScreen.Passage.new(source)
+	var skipped: bool = await TransitionManager.lesson_passage(art, swap, backwards)
+	if skipped and current_screen_id() == &"lessons":
+		(_stack.back() as LessonsScreen).settle_entry()
+	_busy = false
+
+
 ## Clears the whole stack and starts fresh. Use this for login -> dashboard,
 ## where backing up into the login form would be wrong.
 func replace_all(screen_id: StringName, args: Dictionary = {}) -> void:
@@ -497,11 +521,65 @@ func student_home_screen() -> StringName:
 ## Drops the current screen and opens `screen_id` in its place. Back then
 ## returns to whatever was under the current screen, not to this one.
 func replace(screen_id: StringName, args: Dictionary = {}) -> void:
+	# Keep the same return target when the completed pretest yields to the map.
+	if current_screen_id() == &"pretest" and screen_id == &"lesson_player" and _stack.back().has_meta(&"lesson_source"):
+		var source: Control = _stack.back().get_meta(&"lesson_source")
+		# A cleared module can lead to another required check-in. Resolve that
+		# before swapping, since pushes from on_enter cannot run while busy.
+		var journey: LessonsScreen = _stack[-2] as LessonsScreen
+		var target: StringName = journey.module_entry(str(args.get("module_id", "")))
+		await _travel_lesson(source, func() -> void:
+			_replace_now(target, args)
+			if current_screen_id() == target:
+				_stack.back().set_meta(&"lesson_source", source)
+		)
+		return
+	# Older chapter and intro exits request a new selector. Unwind the existing
+	# phone instead, preserving its scroll-free inbox, selection and Dashboard.
+	if screen_id in [&"stage_select", &"module_stages"] and _from_phone():
+		await pop()
+		return
 	await _navigate(not _is_overlay(screen_id), func() -> void: _replace_now(screen_id, args))
 
 
+func open_phone_message(screen_id: StringName, args: Dictionary, row: Button) -> void:
+	if _busy or current_screen_id() != &"stage_select": return
+	if screen_id not in [&"survey_chapter", &"confrontation", &"module_intro"]: return
+	_busy = true
+	var selector: BaseScreen = _stack.back()
+	_push_now(screen_id, args)
+	if current_screen_id() == screen_id:
+		var scene: BaseScreen = _stack.back()
+		scene.set_meta(&"phone_row", row)
+		selector.show()
+		await TransitionManager.zoom_message(selector, row, scene, false)
+		selector.hide()
+	_busy = false
+
+
+func _from_phone() -> bool:
+	return _stack.size() > 1 and _stack[-2].screen_id == &"stage_select" and _stack.back().has_meta(&"phone_row")
+
+
 func pop() -> void:
-	if _stack.size() <= 1:
+	if _busy or _stack.size() <= 1:
+		return
+	if _stack.back().has_meta(&"lesson_source"):
+		var source: Control = _stack.back().get_meta(&"lesson_source")
+		await _travel_lesson(source, _pop_now, true)
+		return
+	if _from_phone():
+		_busy = true
+		var scene: BaseScreen = _stack.back()
+		var row: Button = scene.get_meta(&"phone_row")
+		var selector: BaseScreen = _stack[-2]
+		selector.on_resume()
+		await TransitionManager.zoom_message(selector, row, scene, true)
+		_pop_now(false)
+		_busy = false
+		return
+	if current_screen_id() == &"stage_select" and _stack[-2].screen_id == &"dashboard":
+		await _navigate(false, _pop_now)
 		return
 	await _navigate(not _is_overlay(current_screen_id()), func() -> void: _pop_now(), true)
 
@@ -619,7 +697,7 @@ func _replace_all_now(screen_id: StringName, args: Dictionary = {}) -> void:
 	screen_changed.emit(screen_id)
 
 
-func _pop_now() -> void:
+func _pop_now(resume: bool = true) -> void:
 	if _stack.size() <= 1:
 		return
 	var leaving: BaseScreen = _stack.pop_back()
@@ -630,7 +708,7 @@ func _pop_now() -> void:
 	if _stack.is_empty():
 		return
 	var arriving: BaseScreen = _stack.back()
-	arriving.on_resume()
+	if resume: arriving.on_resume()
 	screen_changed.emit(arriving.screen_id)
 
 

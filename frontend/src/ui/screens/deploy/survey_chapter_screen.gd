@@ -71,6 +71,7 @@ var _speaker: Label
 var _line: RichTextLabel
 var _advance_button: Button
 var _caption_black: ColorRect
+var _from_inbox: bool = false
 var _memory_overlay: ColorRect
 var _flashback: bool = false
 var _caption: Label
@@ -906,6 +907,7 @@ func _button(caption: String, callback: Callable) -> Button:
 	return button
 
 func on_enter(args: Dictionary) -> void:
+	_from_inbox = bool(args.get("from_inbox", false))
 	_resume_reveal = false
 	_played_opening = false
 	_resume_guide = false
@@ -1271,6 +1273,9 @@ func _show_sentence() -> void:
 	_line.visible_characters = -1
 	var was_caption: bool = _caption_black.visible
 	var caption: bool = _is_caption_sentence()
+	# Let the message open onto the chapter location under its first time caption.
+	var opening: bool = _from_inbox and caption and state.phase == "day" and state.beat == 0
+	_caption_black.color = Color("050B18", 0.60) if opening else Color.BLACK
 	_caption_black.visible = caption
 	_caption.visible = caption or _flashback
 	_caption_next.visible = caption or _flashback
@@ -1288,10 +1293,11 @@ func _show_sentence() -> void:
 		_perk_button.hide()
 		_cast_stage.hide()
 		_caption.text = text
-		_caption.modulate.a = 0.0
-		_typing = create_tween()
-		_typing.tween_property(_caption, "modulate:a", 1.0, 0.2 if SettingsService.reduced_motion else 0.65)
-		_typing.finished.connect(func() -> void: _typing = null)
+		_caption.modulate.a = 1.0 if opening else 0.0
+		if not opening:
+			_typing = create_tween()
+			_typing.tween_property(_caption, "modulate:a", 1.0, 0.2 if SettingsService.reduced_motion else 0.65)
+			_typing.finished.connect(func() -> void: _typing = null)
 		_update_advance()
 		_update_story_presentation()
 		return

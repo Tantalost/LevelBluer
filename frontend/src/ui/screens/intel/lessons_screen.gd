@@ -11,13 +11,19 @@ const GREEN: Color = Color("33D17A")
 const CAST: Array[String] = ["John","Amani","Stephanie","Sir Rham","Mika"]
 const SHEETS: Array[String] = ["chapter1_john","story_amani_poses","story_liza_poses","","story_mika_poses"]
 const POSES: Array[int] = [0,4,3,3,1]
+const QUESTIONS: Array[String] = [
+	"Which email is after your password?",
+	"Why does this text need your code?",
+	"Would you trust the voice on the call?",
+	"Is that really a school coordinator?",
+	"Would you open the free gift file?",
+]
 const SYMBOLS: Array[IntelPixelIcon.Kind] = [IntelPixelIcon.Kind.ENVELOPE,IntelPixelIcon.Kind.CHAT,IntelPixelIcon.Kind.PHONE,IntelPixelIcon.Kind.BADGE,IntelPixelIcon.Kind.FOLDER]
 
 var account: Object
 var _modules: Array[Dictionary] = []
 var _cards: Array[Button] = []
 var _selected_index: int = 0
-var _pending_open: bool = false
 var _transition: Tween
 var _entry_pending: bool = false
 var _stage: Control
@@ -34,10 +40,11 @@ var _heading: Label
 var _tile: Action
 var _checkpoint: Action
 var _details: Action
-var _detail: PanelContainer
-var _baseline: Label
-var _description: Label
-var _details_scroll: ScrollContainer
+var _detail: Control
+var _detail_hint: String
+var _pretest_result: String
+var _checkpoint_goal: String
+var _required: Array = []
 var _unit: float = 1.0
 
 # The same angled edge ties the five tabs, title strip and action buttons together.
@@ -59,6 +66,102 @@ static func line(canvas: Control, copy: String, area: Rect2, pixels: int, color:
 	if center: point.x += (area.size.x-width)*0.5
 	point.y += (area.size.y-font.get_height(pixels))*0.5+font.get_ascent(pixels)
 	canvas.draw_string(font,point.round(),copy,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels,color)
+
+# Temporary artwork on TransitionManager's input veil. Both directions sample
+# the same motion. The navigation callback runs when the artwork fills the view.
+class Passage extends Control:
+	var progress: float = 0.0:
+		set(value):
+			progress = value
+			queue_redraw()
+	var origin: Rect2
+	var icon: IntelPixelIcon
+	var shear: float
+
+	func _init(source: Control) -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+		origin = source.get_global_rect()
+		if source is IntelPixelIcon:
+			icon = IntelPixelIcon.new()
+			icon.kind = source.kind
+			icon.ink_override = NAVY
+			icon.size = Vector2.ONE * 128
+			add_child(icon)
+		elif source is HudGeoButton:
+			shear = source.shear
+
+	func _draw() -> void:
+		if size.x <= 0 or size.y <= 0: return
+		if icon == null:
+			_draw_ribbon()
+		else:
+			_draw_signal()
+
+	func _draw_ribbon() -> void:
+		var spread: float = smoothstep(0.0, 0.49, progress)
+		var slide: float = smoothstep(0.5, 1.0, progress)
+		var full: Rect2 = Rect2(-size.x * 0.34, -8, size.x * 1.68, size.y + 16)
+		var area: Rect2 = Rect2(origin.position.lerp(full.position, spread), origin.size.lerp(full.size, spread))
+		area.position.x += size.x * 1.42 * slide
+		var cut: float = lerpf(minf(shear, origin.size.x * 0.35), size.x * 0.27, spread)
+		var tip: float = lerpf(origin.size.y, cut, spread)
+		var p: Vector2 = area.position
+		var q: Vector2 = area.end
+		var edge: PackedVector2Array = [
+			Vector2(p.x + cut * 0.5 * spread, p.y + area.size.y * 0.5), Vector2(p.x + cut, p.y),
+			Vector2(q.x, p.y), Vector2(q.x - tip, q.y), Vector2(p.x + cut * (1.0 - spread), q.y)
+		]
+		draw_colored_polygon(edge, BLUE)
+		edge.append(edge[0])
+		draw_polyline(edge, CYAN, 3.0 + 12.0 * spread)
+		# Echo the halftone and parallel edges of the live Journey backdrop.
+		var unit: float = area.size.y / 42.0
+		for row: int in 9:
+			for col: int in 15 - row:
+				var pos: Vector2 = Vector2(q.x - tip * 0.39 - unit * (col + row * 0.5), p.y + unit * (row + 1))
+				var dot: float = unit * (0.37 - (row + col) * 0.021)
+				draw_circle(pos, dot, Color("1643C0"), 8)
+				draw_circle(area.get_center() * 2.0 - pos, dot, Color("1643C0"), 8)
+		for i: int in 3:
+			var stripe: float = area.size.x * (0.019 + 0.023 * i)
+			var band: Rect2 = Rect2(p.x + stripe, p.y, cut + 4.0 + 7.0 * spread, area.size.y)
+			LessonsScreen.ribbon(self, band, cut, ICE if i == 0 else Color("1643C0"))
+		var panel: Rect2 = area.grow_individual(-tip, 0, -tip, 0)
+		var pixels: int = roundi(minf(size.y * 0.19, area.size.y * 0.46))
+		var shadow: Rect2 = Rect2(panel.position + Vector2(0.46, 0.38) * unit, panel.size)
+		LessonsScreen.line(self, "LESSONS", shadow, pixels, Color("103CCB"), true)
+		LessonsScreen.line(self, "LESSONS", panel, pixels, CREAM, true)
+
+	func _draw_signal() -> void:
+		var expand: float = smoothstep(0.0, 0.49, progress)
+		var reveal: float = smoothstep(0.50, 1.0, progress)
+		var point: Vector2 = origin.get_center().lerp(size * 0.5, expand)
+		var radius: float = size.length() * 0.52
+		var outside: float = radius * expand
+		var inside: float = radius * reveal
+		if reveal == 0.0:
+			if outside > 0.0: draw_circle(point, outside, NAVY)
+		else:
+			# An expanding aperture uncovers the live map or module opening.
+			var thickness: float = radius + 4.0 - inside
+			draw_arc(point, inside + thickness * 0.5, 0.0, TAU, 128, NAVY, thickness)
+		var rim: float = outside if reveal == 0.0 else inside
+		if rim > 1.0:
+			draw_arc(point, rim, 0, TAU, 96, CYAN, 5.0)
+		var unit: float = minf(size.y, size.x * 0.57)
+		var disc: float = lerpf(origin.size.y * 0.5, unit * 0.165, expand) * (1.0 - smoothstep(0.5, 0.69, progress))
+		icon.visible = disc > 3
+		if not icon.visible: return
+		draw_circle(point, disc, CYAN)
+		var spin: float = progress * PI
+		for i: int in 6:
+			var angle: float = spin + i * TAU / 6.0
+			draw_arc(point, disc * 1.22, angle, angle + 0.76, 16, BLUE, disc * 0.055)
+			draw_circle(point + Vector2.from_angle(-spin + i * TAU / 6.0) * disc * 1.46, disc * 0.045, CREAM)
+		# The icon atlas reserves empty pixel rows below each glyph.
+		var baseline: float = 2.5 if icon.kind in [IntelPixelIcon.Kind.ENVELOPE, IntelPixelIcon.Kind.BADGE] else 1.0 if icon.kind == IntelPixelIcon.Kind.FOLDER else 2.0
+		icon.scale = Vector2.ONE * disc * 1.22 / icon.size.x
+		icon.position = point - Vector2(64, 64 - baseline * 8 * expand) * icon.scale
 
 class JourneyBackdrop extends Control:
 	var number: String = "01"
@@ -262,15 +365,10 @@ func _ready() -> void:
 	_checkpoint = _action("Checkpoint","CHECKPOINT",func() -> void: _open_checkpoint(_selected_index))
 	_checkpoint.fill = Color("1443BA")
 	_details = _action("Details","DETAILS",_toggle_detail)
-	_detail = UI.panel(_stage,NAVY)
+	_detail = Control.new()
 	_detail.name = "ModuleDetail"
-	_detail.add_theme_stylebox_override("panel",UI.box(NAVY,CYAN,22))
-	var info: VBoxContainer = UI.scroll_column(_detail)
-	_details_scroll = info.get_parent() as ScrollContainer
-	_baseline = UI.label("",26,ICE)
-	_description = UI.label("",26,CREAM)
-	info.add_child(_baseline)
-	info.add_child(_description)
+	_detail.draw.connect(_draw_detail)
+	_stage.add_child(_detail)
 	_detail.hide()
 	_stage.resized.connect(_stage_resized)
 	# A physical resize at the same aspect can leave the logical stage unchanged.
@@ -363,6 +461,7 @@ func _layout() -> void:
 		tab.symbol.size = Vector2.ONE*48*u
 		tab.symbol.position = Vector2(tab.size.x-tab_height*0.29-56*u,(tab_height-tab.symbol.size.y)*0.5)
 	_poster.size = Vector2.ONE*poster_height*1.2
+	_poster.pivot_offset = Vector2(_poster.size.x*0.72,0)
 	_poster.position = Vector2(center-_poster.size.x*0.5,top+4*u)
 	for rect: TextureRect in [_shadow,_portrait]:
 		if rect.texture == null: continue
@@ -380,8 +479,7 @@ func _layout() -> void:
 	_feature.queue_redraw()
 	_detail.position = Vector2(right,start)
 	_detail.size = Vector2(width,h-bottom-gap-start)
-	for label: Label in [_baseline,_description]:
-		label.add_theme_font_size_override("font_size",maxi(26,roundi(touch/3)))
+	_detail.queue_redraw()
 	_place(_tile,right,h-bottom,width*0.413,bottom)
 	_place(_checkpoint,right+width*0.413+gap,h-bottom,width*0.355,bottom)
 	_place(_details,right+width*0.768+gap*2,h-bottom,width*0.232-gap*2,bottom)
@@ -405,11 +503,13 @@ func on_enter(_args: Dictionary) -> void:
 
 func on_resume() -> void:
 	_journey_backdrop.set_process(true)
-	_refresh_list_ui(not _pending_open)
-	if _pending_open:
-		_pending_open = false
-		if AuthService.has_module_pretest(_module_id(_selected_index)):
-			_on_open_pressed()
+	# Pretest results explicitly route to the player. Returning here only refreshes access.
+	_refresh_list_ui(true)
+
+func settle_entry() -> void:
+	_entry_pending = false
+	_stop_transition()
+	_layout()
 
 func _refresh_list_ui(show_unlock: bool = false) -> void:
 	var unlocked_index: int = -1
@@ -462,7 +562,8 @@ func _select(index: int, animate: bool = true) -> void:
 	var id: String = _module_id(index)
 	var locked: bool = not _is_unlocked(index)
 	var passed: bool = account.has_lesson_post_quiz(id)
-	var cleared: bool = account.diagnostic_route(id).route=="cleared"
+	var route: Dictionary = account.diagnostic_route(id)
+	var cleared: bool = route.route=="cleared"
 	for i: int in _cards.size():
 		var tab: ModuleTab = _cards[i] as ModuleTab
 		tab.selected = index==i
@@ -483,23 +584,12 @@ func _select(index: int, animate: bool = true) -> void:
 	elif _needs_pretest(index): entry = "START PRETEST"
 	elif _is_complete(index) or passed or cleared: entry = "REVIEW"
 	_tile.disabled = locked
-	_tile.describe(entry+("  >" if not locked else ""))
+	_tile.describe(entry)
 	_checkpoint.disabled = locked or not account.can_take_checkpoint(id)
 	var status: String = "Locked" if _checkpoint.disabled else ("Passed" if passed else ("Optional" if cleared else "Ready"))
 	_checkpoint.describe("CHECKPOINT",status)
 	_checkpoint.fill = Color("153B37") if passed else Color("1443BA")
-	var baseline: Dictionary = account.pretest_baseline(id)
-	_baseline.text = "PRETEST\nTake the pretest to find your starting point."
-	if not baseline.is_empty():
-		_baseline.text = "PRETEST   /   %d OF %d   (%d%%)\nYour starting score before these lessons." % [baseline.correct,baseline.total,roundi(100.0*float(baseline.correct)/float(baseline.total))]
-	elif AuthService.has_module_pretest(id):
-		_baseline.text = "PRETEST\nCompleted. Starting score unavailable."
-	elif AuthService.has_demo_access():
-		_baseline.text = "DEMO ACCESS\nPretest optional. No diagnostic score recorded."
-	elif locked:
-		_baseline.text = _feature.requirement
-	_description.text = "%s\n%s.\n\n%s\n\nCHECKPOINT   /   %s\n20 of 25 correct to pass." % [
-		str(_modules[index].title).to_upper(),_modules[index].desc,account.learning_route_summary(id),status.to_upper()]
+	_describe_detail(id,route,locked,passed)
 	_set_reveal(0.0 if locked else 1.0)
 	_sync_portrait()
 	if changed and animate and not SettingsService.reduced_motion: _sweep(false)
@@ -515,7 +605,7 @@ func _sweep(entering: bool, newly_unlocked: bool = false) -> void:
 		_transition.tween_method(_set_reveal,0.0,1.0,duration).set_delay(0.12).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_transition.tween_property(_journey_backdrop,"shift",0.0,0.28).from(-100.0).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	var start: Vector2 = _poster.position
-	_transition.tween_property(_poster,"position",start,0.32).from(start+Vector2(210,-28)*_unit).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
+	_transition.tween_property(_poster,"position",start,0.32).from(start+Vector2(210,-28)*_unit).set_delay(0.12 if entering else 0.0).set_trans(Tween.TRANS_QUART).set_ease(Tween.EASE_OUT)
 	_transition.tween_property(_poster,"modulate:a",1.0,0.14).from(0.0)
 	_transition.tween_property(_feature,"position:x",_feature.position.x,0.26).from(_feature.position.x+124*_unit).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	if entering:
@@ -533,10 +623,69 @@ func _stop_transition() -> void:
 	_poster.modulate.a = 1.0
 	_journey_backdrop.shift = 0.0
 
+func _describe_detail(id: String, route: Dictionary, locked: bool, passed: bool) -> void:
+	var demo: bool = AuthService.has_demo_access()
+	_required = [] if locked else (range(_feature.progress.size()) if demo else route.required_lessons)
+	_checkpoint_goal = "Best  %d / 25" % account.lesson_post_quiz_scores[id] if passed else "20 / 25 TO PASS"
+	_pretest_result = "Optional" if demo else "Not taken"
+	if int(route.get("total",0)) > 0 and route.has("correct"):
+		_pretest_result = "%d / %d   (%d%%)" % [route.correct,route.total,roundi(100.0*route.correct/route.total)]
+	elif AuthService.has_module_pretest(id): _pretest_result = "Done • No score"
+	_detail_hint = "Finish each quiz and simulation."
+	if locked: _detail_hint = _feature.requirement
+	elif demo: _detail_hint = "Demo opens all lessons. Progress is earned."
+	elif passed: _detail_hint = "Checkpoint passed! Replay any lesson."
+	elif route.route == "cleared": _detail_hint = "Pretest cleared! All lessons are optional."
+	elif not _checkpoint.disabled: _detail_hint = "Ready for the checkpoint? Test your skills."
+	elif _needs_pretest(_selected_index): _detail_hint = "Take the pretest to find your starting point."
+	elif route.route == "targeted":
+		var remaining: PackedStringArray = []
+		for i: int in _required:
+			if not _feature.progress[i]: remaining.append("%02d" % (i+1))
+		_detail_hint = "Still needed  /  " + " + ".join(remaining)
+	_detail.accessibility_name = "%s. %s. %d of 6 lessons complete. %s. Pretest %s. Checkpoint %s. %s" % [
+		_feature.subject, _feature.summary, _feature.progress.count(true), _detail_hint, _pretest_result, _checkpoint.note, _checkpoint_goal]
+
+func _draw_detail() -> void:
+	var w: float = _detail.size.x
+	var h: float = _detail.size.y
+	var title: String = str(_modules[_selected_index].title).to_upper()
+	var small: int = maxi(_feature.min_text,roundi(29*_unit))
+	# Leave a diagonal window onto the active portrait or locked silhouette.
+	_detail.draw_colored_polygon(PackedVector2Array([Vector2.ZERO,Vector2(w*0.67,0),Vector2(w*0.57,h*0.34),Vector2(0,h*0.34)]),NAVY)
+	ribbon(_detail,Rect2(0,0,w*0.50,h*0.095),14*_unit,CYAN)
+	line(_detail,"MODULE %02d  /  %s" % [_selected_index+1,_feature.student],Rect2(w*0.035,0,w*0.43,h*0.095),small,NAVY,true)
+	line(_detail,title,Rect2(w*0.035,h*0.10,w*0.55,h*0.14),roundi(52*_unit),CREAM)
+	line(_detail,_feature.subject,Rect2(w*0.035,h*0.23,w*0.50,h*0.09),small,ICE)
+	_detail.draw_rect(Rect2(0,h*0.34,w,h*0.66),NAVY)
+	ribbon(_detail,Rect2(0,h*0.34,w,h*0.11),14*_unit,BLUE)
+	line(_detail,QUESTIONS[_selected_index],Rect2(w*0.035,h*0.34,w*0.93,h*0.11),roundi(34*_unit),Color.WHITE,true)
+
+	var count: int = _feature.progress.count(true)
+	line(_detail,"%d / 6 DONE" % count,Rect2(w*0.03,h*0.46,w*0.27,h*0.16),small,CREAM)
+	for i: int in _feature.progress.size():
+		var cell: Rect2 = Rect2(w*(0.32+i*0.11),h*0.485,w*0.105,h*0.11)
+		var done: bool = _feature.progress[i]
+		var active: bool = i in _required
+		var fill: Color = GREEN if done else (CYAN if active else Color("173058"))
+		ribbon(_detail,cell,11*_unit,fill)
+		if done:
+			_detail.draw_polyline(PackedVector2Array([cell.position+cell.size*Vector2(0.28,0.49),cell.position+cell.size*Vector2(0.44,0.69),cell.position+cell.size*Vector2(0.74,0.29)]),NAVY,6*_unit,true)
+		else:
+			line(_detail,"%02d" % (i+1),cell,roundi(32*_unit),NAVY if active else ICE,true)
+	line(_detail,_detail_hint,Rect2(w*0.03,h*0.62,w*0.94,h*0.095),small,ICE,true)
+	for i: int in 2:
+		var x: float = w*(0.01+i*0.49)
+		ribbon(_detail,Rect2(x,h*0.75,w*0.48,h*0.24),18*_unit,Color("102040") if i==0 else Color("153B37"))
+		var label: String = "PRETEST" if i==0 else "CHECKPOINT / "+_checkpoint.note.to_upper()
+		line(_detail,label,Rect2(x+w*0.04,h*0.765,w*0.40,h*0.09),small,ICE,true)
+		line(_detail,_pretest_result if i==0 else _checkpoint_goal,Rect2(x+w*0.04,h*0.85,w*0.40,h*0.12),roundi(34*_unit),CREAM,true)
+
 func _toggle_detail() -> void:
 	_detail.visible = not _detail.visible
 	_details.describe("CLOSE" if _detail.visible else "DETAILS")
-	_details_scroll.scroll_vertical = 0
+	_poster.scale = Vector2.ONE * (0.60 if _detail.visible else 1.0)
+	_detail.queue_redraw()
 	_feature.visible = not _detail.visible
 
 func can_go_back() -> bool:
@@ -566,12 +715,14 @@ func _open_checkpoint(index: int) -> void:
 	if _is_unlocked(index) and account.can_take_checkpoint(_module_id(index)):
 		Router.push(&"lesson_player", {"module_id": _module_id(index), "review": true, "post_quiz": true})
 
+func module_entry(module_id: String) -> StringName:
+	var index: int = LessonCatalog.module_ids().find(module_id)
+	return &"pretest" if index >= 0 and _needs_pretest(index) else &"lesson_player"
+
 func _on_open_pressed() -> void:
 	if _tile.disabled or not _is_unlocked(_selected_index):
 		return
 	var id: String = _module_id(_selected_index)
-	if _needs_pretest(_selected_index):
-		_pending_open = true
-		Router.push(&"pretest", {"module_id": id})
-	else:
-		Router.push(&"lesson_player", {"module_id": id, "review": _is_complete(_selected_index)})
+	var symbol: IntelPixelIcon = (_cards[_selected_index] as ModuleTab).symbol
+	var args: Dictionary = {"module_id": id, "review": _is_complete(_selected_index), "module_opening": true}
+	Router.push_lesson_page(module_entry(id), args, symbol)

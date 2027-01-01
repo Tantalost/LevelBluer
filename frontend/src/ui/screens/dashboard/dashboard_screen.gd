@@ -116,7 +116,7 @@ func _ready() -> void:
 	_setup_mode_workspace()
 	%Companion.dialogue_started.connect(_consume_greeting)
 	_store_button.pressed.connect(func() -> void: Router.push(&"store"))
-	_lessons_button.pressed.connect(func() -> void: Router.push(&"lessons"))
+	_lessons_button.pressed.connect(func() -> void: Router.push_lesson_page(&"lessons", {}, _lessons_button))
 	_codex_button.pressed.connect(func() -> void: Router.push(&"codex"))
 	_progress_button.pressed.connect(func() -> void: Router.push(&"progress"))
 	_inbox_button.pressed.connect(func() -> void: push_warning("Inbox screen not built yet"))
@@ -610,7 +610,7 @@ func _on_tutorial_dismissed() -> void:
 		_tutorial_gate.visible = false
 	_lock_chrome(false)
 	%Companion.set_interaction_enabled(AuthService.has_pre_test_completed())
-	Router.push(&"lessons")
+	Router.push_lesson_page(&"lessons", {}, _lessons_button)
 
 
 func _lock_chrome(locked: bool) -> void:

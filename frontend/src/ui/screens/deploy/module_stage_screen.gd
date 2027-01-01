@@ -443,7 +443,7 @@ func _build_chapters() -> void:
 		var completed: bool = PlayerManager.chapter_progress.get(id, {}).get("completed", false)
 		var unlocked: bool = PlayerManager.story_unlocked(id)
 		var selected: bool = index == _selected
-		var caption: String = MODULE_FIVE_TITLES[index] if _module_index == 4 else MODULE_FOUR_TITLES[index] if _module_index == 3 else MODULE_THREE_TITLES[index] if _module_index == 2 else MODULE_TWO_TITLES[index] if _module_index == 1 else "The Survey" if index == 0 else ("The Advisor Email" if index == 1 else ("The Payout" if index == 2 else ("The Prize" if index == 3 else "Confrontation")))
+		var caption: String = chapter_title(_module_index, index)
 		var status: String = "AVAILABLE" if unlocked else PlayerManager.story_access_reason(id)
 		var row: Button = UI.button("", _select_chapter.bind(index))
 		row.accessibility_name = "Chapter %d. %s. %s" % [index + 1, caption, "Completed." if completed else status]
@@ -522,7 +522,7 @@ func _build_chapters() -> void:
 	_chapter_preview.module_four = _module_index == 3
 	_chapter_preview.module_three = _module_index == 2
 	_chapter_preview.authored = PlayerManager.story_definition(chapter_id) != null
-	_chapter_preview.chapter_title = MODULE_FIVE_TITLES[_selected] if _module_index == 4 else MODULE_FOUR_TITLES[_selected] if _module_index == 3 else MODULE_THREE_TITLES[_selected] if _module_index == 2 else MODULE_TWO_TITLES[_selected] if _module_index == 1 else ""
+	_chapter_preview.chapter_title = chapter_title(_module_index, _selected) if _module_index != 0 else ""
 	_chapter_preview.sealed = complete
 	_chapter_preview.started = not progress.is_empty()
 	_chapter_preview.unlocked = PlayerManager.story_unlocked(chapter_id)
@@ -556,21 +556,32 @@ func _chapter_id(number: int) -> String:
 	return "mod_%02d_ch_%02d" % [_module_index + 1, number]
 
 func _selected_chapter_art() -> Texture2D:
-	if _module_index == 4:
-		var definition: GDScript = PlayerManager.story_definition(_chapter_id(_selected + 1))
+	return chapter_art(_module_index, _selected)
+
+static func chapter_title(module_index: int, index: int) -> String:
+	match module_index:
+		1: return MODULE_TWO_TITLES[index]
+		2: return MODULE_THREE_TITLES[index]
+		3: return MODULE_FOUR_TITLES[index]
+		4: return MODULE_FIVE_TITLES[index]
+		_: return ["The Survey", "The Advisor Email", "The Payout", "The Prize", "Confrontation"][index]
+
+static func chapter_art(module_index: int, index: int) -> Texture2D:
+	if module_index == 4:
+		var definition: GDScript = PlayerManager.story_definition("mod_%02d_ch_%02d" % [module_index + 1, index + 1])
 		if definition != null and definition.get("BACKGROUND_ASSET") is String:
 			return AssetManager.get_texture(str(definition.get("BACKGROUND_ASSET")))
 		return AssetManager.get_texture("module5_mystery_title_v1")
-	if _module_index == 3: return AssetManager.get_texture("story_bg_mod4_faculty_workroom_v1" if _selected == 0 else "story_bg_mod4_admin_reception_v1" if _selected == 1 else "story_bg_mod4_consultation_room_v1" if _selected == 2 else "story_bg_mod4_records_office_v1" if _selected == 3 else "story_bg_mod4_briefing_room_v1")
-	if _module_index == 2:
+	if module_index == 3: return AssetManager.get_texture("story_bg_mod4_faculty_workroom_v1" if index == 0 else "story_bg_mod4_admin_reception_v1" if index == 1 else "story_bg_mod4_consultation_room_v1" if index == 2 else "story_bg_mod4_records_office_v1" if index == 3 else "story_bg_mod4_briefing_room_v1")
+	if module_index == 2:
 		var artwork: PackedStringArray = ["story_bg_mod3_briefing_classroom_v1", "story_bg_mod3_library_research_v1", "story_bg_mod3_rain_courtyard_v1", "story_bg_mod3_quiet_study_room_v1", "module3_mystery_title_v1"]
-		return AssetManager.get_texture(artwork[clampi(_selected, 0, artwork.size() - 1)])
-	if _module_index == 1:
-		var cover: Texture2D = AssetManager.get_texture("module2_chapter_%02d_cover_v1" % (_selected + 1))
+		return AssetManager.get_texture(artwork[clampi(index, 0, artwork.size() - 1)])
+	if module_index == 1:
+		var cover: Texture2D = AssetManager.get_texture("module2_chapter_%02d_cover_v1" % (index + 1))
 		if cover != null: return cover
-		return AssetManager.get_texture("story_bg_club_corridor_afternoon" if _selected == 2 else "story_bg_event_room_day")
+		return AssetManager.get_texture("story_bg_club_corridor_afternoon" if index == 2 else "story_bg_event_room_day")
 	var covers: PackedStringArray = ["story_bg_john_desk_night", "story_chapter2_cover", "story_chapter3_cover", "story_chapter4_cover", "opening_collector_meeting_v2"]
-	return AssetManager.get_texture(covers[clampi(_selected, 0, covers.size()-1)])
+	return AssetManager.get_texture(covers[clampi(index, 0, covers.size()-1)])
 
 func _select_chapter(index: int) -> void:
 	if _briefing_tween != null: _briefing_tween.kill()

@@ -7,6 +7,8 @@ const Inbox: GDScript = preload("res://src/ui/screens/intel/lesson_inbox.gd")
 const Desktop = preload("res://src/ui/screens/intel/lesson_desktop_sim.gd")
 const Feedback = preload("res://src/ui/screens/intel/study_feedback.gd")
 const Web = preload("res://src/ui/screens/intel/lesson_web.gd")
+const Opening: GDScript = preload("res://src/ui/screens/intel/lesson_opening.gd")
+var _opening: SafeAreaContainer
 const PostQuiz = preload("res://src/ui/screens/intel/lesson_post_quiz.gd")
 const Remediation: GDScript = preload("res://src/gameplay/decision/stage_remediation.gd")
 var _remediation_stage: int = 0
@@ -182,6 +184,7 @@ func _owner_valid() -> bool:
 
 func _session_changed(_signed_in: bool) -> void:
 	if _owner_valid(): return
+	_close_opening(false)
 	_close_context_clue()
 	_session_expired = true
 	if is_instance_valid(_inbox): _inbox.hide()
@@ -243,8 +246,26 @@ func on_enter(args: Dictionary) -> void:
 		_begin_tutorial_coach()
 	elif bool(args.get("post_quiz", false)):
 		_open_post_quiz()
+	elif (args.get("module_opening",false) and not args.get("review",false)
+			and account.get_lesson_progress(module_id) == 0 and not account.module_academically_cleared(module_id)):
+		_opening = SafeAreaContainer.new()
+		_opening.name = "ModuleOpening"
+		_opening.extra_margin = 16
+		_opening.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		add_child(_opening)
+		var intro: Opening = Opening.new()
+		intro.module = LessonCatalog.module_by_id(module_id)
+		intro.finished.connect(_close_opening,CONNECT_ONE_SHOT)
+		_opening.add_child(intro)
 	else:
 		_web.reveal_web()
+
+func _close_opening(reveal: bool = true) -> void:
+	if not is_instance_valid(_opening): return
+	_opening.hide()
+	_opening.queue_free()
+	_opening = null
+	if reveal and _owner_valid(): _web.reveal_web()
 
 func on_resume() -> void:
 	if not _owner_valid():
@@ -365,6 +386,9 @@ func _open_step(index: int, step: int) -> void:
 	_open_lesson()
 
 func can_go_back() -> bool:
+	if is_instance_valid(_opening):
+		_close_opening()
+		return false
 	if is_instance_valid(_context_popup):
 		_close_context_clue()
 		return false
@@ -1307,6 +1331,7 @@ func _show_tutorial_lesson_done() -> void:
 		_tutorial_overlay.show_lesson_done()
 
 func on_exit() -> void:
+	_close_opening(false)
 	_close_context_clue()
 	AudioManager.set_lesson_simulation(self,false)
 	if is_instance_valid(_simulation): _simulation.set_activity_paused(true)
