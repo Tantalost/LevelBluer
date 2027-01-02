@@ -19,7 +19,6 @@ class MasteryPayload(BaseModel):
 
 
 class BuildingLevelsPayload(BaseModel):
-    tower: int = 1
     glade: int = 1
     forge: int = 1
 

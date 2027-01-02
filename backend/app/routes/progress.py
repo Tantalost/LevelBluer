@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Header, HTTPException, status
 from fastapi.responses import JSONResponse
 
-from app.schemas.progress import ProgressSyncRequest, ProgressSyncResponse
+from app.schemas.progress import ProgressSyncRequest, ProgressSyncResponse, clean_snapshot
 from app.services.auth_service import ensure_student_access, fetch_student_by_id, verify_token
 from app.services.progress_service import ProgressReadError, fetch_developer_unlocks, fetch_student_progress, sync_student_progress
 
@@ -44,4 +44,4 @@ def get_progress(authorization: str | None = Header(default=None)) -> JSONRespon
         ) from exc
     if payload is None:
         return JSONResponse(content=None)
-    return JSONResponse(content={**payload, "developer_unlocks": fetch_developer_unlocks(student_id)})
+    return JSONResponse(content={**clean_snapshot(payload), "developer_unlocks": fetch_developer_unlocks(student_id)})

@@ -106,7 +106,6 @@ def _map_student(row: dict) -> StudentUserPayload:
         materials=int(row.get("upgrade_materials") or 0),
         highestUnlockedStage=int(row.get("highest_unlocked_stage") or 1),
         buildingLevels=BuildingLevelsPayload(
-            tower=int(row.get("tower_level") or 1),
             glade=int(row.get("glade_level") or 1),
             forge=int(row.get("forge_level") or 1),
         ),

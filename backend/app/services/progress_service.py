@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from fastapi import HTTPException, status
 
 from app.data.pretest_questions import parse_module_pretests
-from app.schemas.progress import ProgressSyncRequest, ProgressSyncResponse
+from app.schemas.progress import ProgressSyncRequest, ProgressSyncResponse, clean_snapshot
 from app.services.auth_service import _supabase_error, ensure_student_access, fetch_student_by_id
 from app.services.bkt_service import MASTERY_COLUMNS, P_L0, clamp_pl
 from app.services.database_diagnostics import is_lock_timeout, log_operational_event
@@ -33,7 +33,6 @@ STUDENT_SYNC_KEYS = (
     "upgrade_materials",
     "points",
     "sessions",
-    "tower_level",
     "glade_level",
     "forge_level",
     "pre",
@@ -1010,7 +1009,7 @@ def _upsert_save_blob(
             blob["module_pretests"] = stored_flags
         else:
             blob.pop("module_pretests", None)
-    blob = settle_story_rewards(blob, existing)
+    blob = clean_snapshot(settle_story_rewards(blob, existing))
     response = _required_write(
         student_id, "player_saves.compare_and_set",
         lambda: supabase.rpc("levelblue_compare_save", {
