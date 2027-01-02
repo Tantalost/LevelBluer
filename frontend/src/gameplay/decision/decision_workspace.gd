@@ -831,7 +831,7 @@ func _focus_first_choice() -> void:
 		_choice_buttons[0].grab_focus()
 
 ## story_lines: the threat's own opening dialogue, already resolved by the
-## caller (see stage_one_live.gd's _show_threat()) — this never calls
+## caller — this never calls
 ## DecisionScenarios.dialogue_lines() itself, so it stays account-agnostic
 ## and never needs to know about story memory, exactly like show_story()
 ## and show_consequence() already take their lines as a parameter.
@@ -871,7 +871,7 @@ func show_threat(threat: Dictionary, story_lines: Array[Dictionary], number: int
 ## DecisionScenarios.story_event_lines) appended after the consequence and
 ## explanation, inside this SAME screen — never a separate step, so the
 ## existing CONTINUE gate that already holds RISKY/CRITICAL before
-## breach/TD/Game Over covers them for free.
+## outcome overlay covers them for free.
 func show_consequence(outcome: String, consequence: String, explanation: String, header: String, continue_text: String = "CONTINUE", banner_override: String = "", story_lines: Array[Dictionary] = []) -> void:
 	_reset(&"consequence", header, continue_text)
 	var ink := DecisionOverlay.outcome_color(outcome)
@@ -1026,7 +1026,7 @@ func set_call(call_data: Dictionary) -> void:
 	_call_panel.configure(call_data)
 	_call_panel.show()
 
-## Presentation only — see stage_one_live.gd's advance_call_duration(). A
+## Presentation only. A
 ## separate clock from the decision countdown; never one clock for both.
 func update_call_duration(elapsed_seconds: float) -> void:
 	_call_panel.update_duration(elapsed_seconds)

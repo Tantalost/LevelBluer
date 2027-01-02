@@ -90,25 +90,26 @@ func _run() -> void:
 	root.add_child(screen)
 	await settle()
 	screen.on_enter({})
-	check(screen._reduced_motion_toggle != null and screen._timer_assist_select.item_count == 3 and screen._text_speed_select.item_count == 4, "Settings expose motion, timer assist, and text speed")
+	check(screen._fields.reduced_motion.get_child_count() == 2 and screen._fields.timed_decision_assist.get_child_count() == 3 and screen._fields.text_speed.get_child_count() == 4, "Settings expose motion, timer assist, and text speed")
 	var scroll: ScrollContainer = screen.get_node("SafeAreaContainer/ScreenLayout/ScrollContainer")
 	for dimensions: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
 		root.size = dimensions
+		screen._select(1)
 		await settle()
 		for bottom: bool in [false, true]:
 			scroll.scroll_vertical = 100000 if bottom else 0
 			await settle()
-			check(root.get_visible_rect().encloses(screen._feedback_button.get_global_rect()), "Feedback fits landscape header")
-			check(root.get_visible_rect().encloses(screen._logout_button.get_global_rect()), "Logout fits landscape footer")
-			check(screen._feedback_button.get_global_rect().end.y <= scroll.get_global_rect().position.y, "Feedback never scrolls with settings")
-			check(screen._logout_button.get_global_rect().position.y >= scroll.get_global_rect().end.y, "Logout never scrolls with settings")
+			check(root.get_visible_rect().encloses(screen._rail.get_global_rect()), "Tabs fit the viewport")
+			check(screen._footer.get_global_rect().position.y >= scroll.get_global_rect().end.y, "Actions stay below options")
+			check(root.get_visible_rect().encloses(screen._footer.get_global_rect()), "Cancel and Confirm remain visible")
 			check(scroll.size.y >= 200, "Settings retain usable scroll area")
 			if "--render" in OS.get_cmdline_user_args():
 				await RenderingServer.frame_post_draw
 				root.get_texture().get_image().save_png("res://.godot/settings-%dx%d-%s.png" % [dimensions.x, dimensions.y, "bottom" if bottom else "top"])
-		check(screen._text_speed_select.get_popup().has_theme_stylebox_override("panel"), "Accessibility dropdown matches the game theme")
-		check(screen._logout_button.focus_mode == Control.FOCUS_ALL, "Footer logout supports keyboard/controller focus")
-		check(screen._sfx_toggle.text == ("ON" if settings.sound_enabled else "OFF"), "Toggle copy agrees with loaded preference")
+		screen._select(2)
+		await settle()
+		check(screen._fields.text_speed.is_visible_in_tree() and not screen._fields.sound_enabled.is_visible_in_tree(), "Only accessibility options are visible")
+		check(screen._fields.sound_enabled.get_child(1).button_pressed == settings.sound_enabled, "Toggle agrees with loaded preference")
 	screen.on_exit()
 	screen.queue_free()
 	await settle()

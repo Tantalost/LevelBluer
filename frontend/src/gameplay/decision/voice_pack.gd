@@ -156,6 +156,8 @@ static func unchecked() -> Array[String]:
 ## One directory listing instead of a file check per clip, so per-frame refreshes stay cheap.
 static func _stored() -> Dictionary:
 	var names: Dictionary = {}
+	if not DirAccess.dir_exists_absolute(VoicePlayer.cache_dir):
+		return names
 	for file: String in DirAccess.get_files_at(VoicePlayer.cache_dir):
 		names[file] = true
 	return names

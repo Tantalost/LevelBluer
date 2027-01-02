@@ -25,7 +25,7 @@ class DecisionScenarioDataTest(unittest.TestCase):
         self.assertEqual(stage["title"], expected_title)
         self.assertTrue(stage["opening"])
         self.assertTrue(stage["ending"])
-        for line in [*stage["opening"], *stage["ending"], *stage["resume_breach"]]:
+        for line in [*stage["opening"], *stage["ending"]]:
             self.assertIn("speaker", line)
             self.assertTrue(str(line["text"]).strip())
 
@@ -43,7 +43,7 @@ class DecisionScenarioDataTest(unittest.TestCase):
             self.assertTrue(threat["explanation"].strip())
             self.assertTrue(threat["story"])
             self.assertTrue(threat["evidence"])
-            self.assertGreater(int(threat["breach_gold"]), 0)
+            self.assertNotIn("breach_gold", threat)
             choices = threat["choices"]
             self.assertEqual(len(choices), 3)
             outcomes = [choice["outcome"] for choice in choices]
@@ -68,7 +68,7 @@ class DecisionScenarioDataTest(unittest.TestCase):
             self.assertTrue(threat["explanation"].strip())
             self.assertTrue(threat["story"])
             self.assertTrue(threat["evidence"])
-            self.assertGreater(int(threat["breach_gold"]), 0)
+            self.assertNotIn("breach_gold", threat)
             choices = threat["choices"]
             self.assertEqual(len(choices), choice_count)
             outcomes = [choice["outcome"] for choice in choices]
@@ -88,8 +88,8 @@ class DecisionScenarioDataTest(unittest.TestCase):
         data = _load()
         module_1_stages = [s for s in data["stages"] if s["module_id"] == "mod_01"]
         self.assertEqual(len(module_1_stages), 9)
-        self._assert_stage_shape(self._stage(1), "The First Warning")
-        self._assert_stage_shape(self._stage(2), "They Know Who We Are")
+        self._assert_stage_shape(self._stage(1), "Before the Bell")
+        self._assert_stage_shape(self._stage(2), "They Know Our Project")
         self._assert_stage_shape(self._stage(3), "Someone Got In")
         self._assert_stage_shape(self._stage(4), "The Impostor Inside")
         self._assert_stage_shape(self._stage(5), "The Second Key")
@@ -101,9 +101,9 @@ class DecisionScenarioDataTest(unittest.TestCase):
     def test_module_1_stage_9_is_the_final_story_stage_with_a_finale(self):
         stage9 = self._stage(9)
         finale = stage9.get("finale", {})
-        self.assertTrue(finale.get("enabled"))
-        self.assertEqual(finale.get("type"), "tower_defense")
-        self.assertEqual(finale.get("enemy_hp_multiplier"), 1.0)
+        self.assertNotIn("deploy_label", finale)
+        self.assertNotIn("type", finale)
+        self.assertNotIn("enemy_hp_multiplier", finale)
         self.assertTrue(finale.get("ending"))
         self.assertTrue(finale.get("closing"))
         summary = finale.get("case_summary", {})
@@ -118,48 +118,48 @@ class DecisionScenarioDataTest(unittest.TestCase):
     def test_stage_2_has_three_threats_with_one_of_each_outcome(self):
         stage = self._stage(2)
         self._assert_three_threats_one_of_each_outcome(stage)
-        self.assertEqual(stage["breach_hp_multiplier"], 0.65)
+        self.assertNotIn("breach_hp_multiplier", stage)
 
     def test_stage_3_has_three_threats_with_one_of_each_outcome(self):
         stage = self._stage(3)
         self._assert_three_threats_one_of_each_outcome(stage)
-        self.assertEqual(stage["breach_hp_multiplier"], 0.7)
+        self.assertNotIn("breach_hp_multiplier", stage)
 
     def test_stage_4_has_three_threats_with_one_of_each_outcome(self):
         stage = self._stage(4)
         self._assert_three_threats_one_of_each_outcome(stage)
-        self.assertEqual(stage["breach_hp_multiplier"], 0.75)
+        self.assertNotIn("breach_hp_multiplier", stage)
 
     def test_stage_5_has_three_threats_with_one_of_each_outcome(self):
         stage = self._stage(5)
         self._assert_three_threats_one_of_each_outcome(stage)
-        self.assertEqual(stage["breach_hp_multiplier"], 0.8)
+        self.assertNotIn("breach_hp_multiplier", stage)
 
     def test_stage_6_has_three_threats_with_one_of_each_outcome(self):
         stage = self._stage(6)
         self._assert_three_threats_one_of_each_outcome(stage)
-        self.assertEqual(stage["breach_hp_multiplier"], 0.85)
+        self.assertNotIn("breach_hp_multiplier", stage)
 
     def test_stage_7_has_three_threats_with_one_of_each_outcome(self):
         stage = self._stage(7)
         self._assert_three_threats_one_of_each_outcome(stage)
-        self.assertEqual(stage["breach_hp_multiplier"], 0.9)
+        self.assertNotIn("breach_hp_multiplier", stage)
 
     def test_stage_8_has_three_threats_with_one_of_each_outcome(self):
         stage = self._stage(8)
         self._assert_three_threats_one_of_each_outcome(stage)
-        self.assertEqual(stage["breach_hp_multiplier"], 0.95)
+        self.assertNotIn("breach_hp_multiplier", stage)
 
     def test_stage_9_has_three_threats_with_one_of_each_outcome(self):
         stage = self._stage(9)
         self._assert_three_threats_one_of_each_outcome(stage)
-        self.assertEqual(stage["breach_hp_multiplier"], 1.0)
+        self.assertNotIn("breach_hp_multiplier", stage)
 
     def test_threat_topics_match_the_brief(self):
         threats = self._stage(1)["threats"]
-        self.assertIn("Suspension", threats[0]["title"])
-        self.assertIn("Invoice", threats[1]["title"])
-        self.assertIn("Password Reset", threats[2]["title"])
+        self.assertEqual(threats[0]["title"], "A Warning Before Class")
+        self.assertEqual(threats[1]["title"], "The Helpful Reply")
+        self.assertEqual(threats[2]["title"], "A Reminder You Can Check")
         self.assertEqual(threats[0]["choices"][0]["outcome"], "CRITICAL")
         self.assertEqual(threats[0]["choices"][1]["outcome"], "SAFE")
         self.assertEqual(threats[0]["choices"][2]["outcome"], "RISKY")
@@ -169,9 +169,9 @@ class DecisionScenarioDataTest(unittest.TestCase):
 
     def test_stage_2_threat_topics_match_the_brief(self):
         threats = self._stage(2)["threats"]
-        self.assertIn("Meeting Follow-Up", threats[0]["title"])
-        self.assertIn("HR Benefits Update", threats[1]["title"])
-        self.assertIn("Manager Access Request", threats[2]["title"])
+        self.assertEqual(threats[0]["title"], "Notes for Our Poster")
+        self.assertEqual(threats[1]["title"], "The Fair Registration")
+        self.assertEqual(threats[2]["title"], "Who Gets Our Folder?")
         for threat in threats:
             self.assertEqual(threat["choices"][0]["outcome"], "CRITICAL")
             self.assertEqual(threat["choices"][1]["outcome"], "SAFE")
@@ -179,9 +179,9 @@ class DecisionScenarioDataTest(unittest.TestCase):
 
     def test_stage_3_threat_topics_match_the_brief(self):
         threats = self._stage(3)["threats"]
-        self.assertIn("Compromised Colleague", threats[0]["title"])
-        self.assertIn("Session Left Open", threats[1]["title"])
-        self.assertIn("Second Invite", threats[2]["title"])
+        self.assertEqual(threats[0]["title"], "But That's Your Address")
+        self.assertEqual(threats[1]["title"], "Still Signed In")
+        self.assertEqual(threats[2]["title"], "The Invite Is Still There")
         for threat in threats:
             self.assertEqual(threat["choices"][0]["outcome"], "CRITICAL")
             self.assertEqual(threat["choices"][1]["outcome"], "SAFE")
@@ -189,9 +189,9 @@ class DecisionScenarioDataTest(unittest.TestCase):
 
     def test_stage_4_threat_topics_match_the_brief(self):
         threats = self._stage(4)["threats"]
-        self.assertIn("Payroll Change", threats[0]["title"])
-        self.assertIn("Confidential Folder Access", threats[1]["title"])
-        self.assertIn("Emergency Security Request", threats[2]["title"])
+        self.assertEqual(threats[0]["title"], "The Payment Has Moved")
+        self.assertEqual(threats[1]["title"], "A Title Is Not Permission")
+        self.assertEqual(threats[2]["title"], "Security Says Hurry")
         for threat in threats:
             self.assertEqual(threat["choices"][0]["outcome"], "CRITICAL")
             self.assertEqual(threat["choices"][1]["outcome"], "SAFE")
@@ -199,9 +199,9 @@ class DecisionScenarioDataTest(unittest.TestCase):
 
     def test_stage_5_threat_topics_match_the_brief(self):
         threats = self._stage(5)["threats"]
-        self.assertIn("Unexpected MFA Prompt", threats[0]["title"])
-        self.assertIn("Password Reset Isn't Enough", threats[1]["title"])
-        self.assertIn("Session Expired", threats[2]["title"])
+        self.assertEqual(threats[0]["title"], "I Didn't Sign In")
+        self.assertEqual(threats[1]["title"], "Still Signed In")
+        self.assertEqual(threats[2]["title"], "Logged Out Again?")
         for threat in threats:
             self.assertEqual(threat["choices"][0]["outcome"], "CRITICAL")
             self.assertEqual(threat["choices"][1]["outcome"], "SAFE")
@@ -209,9 +209,9 @@ class DecisionScenarioDataTest(unittest.TestCase):
 
     def test_stage_6_threat_topics_match_the_brief(self):
         threats = self._stage(6)["threats"]
-        self.assertIn("Shared Proposal", threats[0]["title"])
-        self.assertIn("Collaboration App Access", threats[1]["title"])
-        self.assertIn("Secure Document QR", threats[2]["title"])
+        self.assertEqual(threats[0]["title"], "The Chart Attachment")
+        self.assertEqual(threats[1]["title"], "A Slideshow Wants My Inbox")
+        self.assertEqual(threats[2]["title"], "The Rehearsal QR")
         for threat in threats:
             self.assertEqual(threat["choices"][0]["outcome"], "CRITICAL")
             self.assertEqual(threat["choices"][1]["outcome"], "SAFE")
@@ -234,9 +234,9 @@ class DecisionScenarioDataTest(unittest.TestCase):
 
     def test_stage_7_threat_topics_match_the_brief(self):
         threats = self._stage(7)["threats"]
-        self.assertIn("Updated Bank Details", threats[0]["title"])
-        self.assertIn("Purchase Order", threats[1]["title"])
-        self.assertIn("Executive Payment Request", threats[2]["title"])
+        self.assertEqual(threats[0]["title"], "Same Thread, New Payee")
+        self.assertEqual(threats[1]["title"], "One Letter, Different Shop")
+        self.assertEqual(threats[2]["title"], "Don't Interrupt My Meeting")
         for threat in threats:
             self.assertEqual(threat["choices"][0]["outcome"], "CRITICAL")
             self.assertEqual(threat["choices"][1]["outcome"], "SAFE")
@@ -259,9 +259,9 @@ class DecisionScenarioDataTest(unittest.TestCase):
 
     def test_stage_8_threat_topics_match_the_brief(self):
         threats = self._stage(8)["threats"]
-        self.assertIn("Emergency Security Update", threats[0]["title"])
-        self.assertIn("Compromised Employee", threats[1]["title"])
-        self.assertIn("The Attacker's Exit", threats[2]["title"])
+        self.assertEqual(threats[0]["title"], "Everyone Got the Update")
+        self.assertEqual(threats[1]["title"], "The Upload Can Wait")
+        self.assertEqual(threats[2]["title"], "More Than One Door")
         for threat in threats:
             self.assertEqual(threat["choices"][0]["outcome"], "CRITICAL")
             self.assertEqual(threat["choices"][1]["outcome"], "SAFE")
@@ -284,9 +284,9 @@ class DecisionScenarioDataTest(unittest.TestCase):
 
     def test_stage_9_threat_topics_match_the_brief(self):
         threats = self._stage(9)["threats"]
-        self.assertIn("Active Session", threats[0]["title"])
-        self.assertIn("Hidden Forwarding Rule", threats[1]["title"])
-        self.assertIn("Final Connection", threats[2]["title"])
+        self.assertEqual(threats[0]["title"], "Still Signed In")
+        self.assertEqual(threats[1]["title"], "The Quiet Copy")
+        self.assertEqual(threats[2]["title"], "Save the Project, Not the Connection")
         for threat in threats:
             self.assertEqual(threat["choices"][0]["outcome"], "CRITICAL")
             self.assertEqual(threat["choices"][1]["outcome"], "SAFE")
@@ -385,14 +385,14 @@ class DecisionScenarioDataTest(unittest.TestCase):
         stage = self._stage(1, module_id="mod_02")
         self.assertEqual(stage["title"], "First Login")
         self.assertEqual(stage["bkt_skill"], "smishing")
-        self.assertEqual(stage["breach_hp_multiplier"], 0.45)
+        self.assertNotIn("breach_hp_multiplier", stage)
         self.assertEqual(stage["visual_theme"], "college")
         self.assertTrue(stage["laptop"]["pages"])
         self.assertTrue(stage["laptop"]["contacts"])
         self.assertIn("Post-assessment", stage["opening"][0]["text"])
         self.assertTrue(stage["opening"])
         self.assertTrue(stage["ending"])
-        for line in [*stage["opening"], *stage["ending"], *stage["resume_breach"]]:
+        for line in [*stage["opening"], *stage["ending"]]:
             self.assertIn("speaker", line)
             self.assertTrue(str(line["text"]).strip())
 
@@ -407,18 +407,17 @@ class DecisionScenarioDataTest(unittest.TestCase):
                 if item["phone_app"] != "mail":
                     self.assertIn(item["id"], [card["evidence_id"] for card in stage["laptop"][item["phone_app"]]])
 
-    def test_college_practice_requires_both_entrances_and_gradual_waves(self):
+    def test_module_2_stage_1_ends_with_a_case_summary_without_combat(self):
         stage = self._stage(1, module_id="mod_02")
-        routes = stage["map_routes"]
-        self.assertEqual(len(routes), 2)
-        self.assertNotEqual(routes[0][0], routes[1][0])
-        self.assertEqual(routes[0][-1], routes[1][-1])
-        self.assertTrue(stage["finale"]["enabled"])
-        waves = stage["finale"]["waves"]
-        self.assertEqual(len(waves), 2)
-        self.assertLess(waves[0]["enemy_count"], waves[1]["enemy_count"])
-        for wave in [*waves, *stage["breach_waves"]]:
-            self.assertEqual(set(wave["spawn_routes"]), {0, 1})
+        self.assertNotIn("map_routes", stage)
+        self.assertNotIn("breach_waves", stage)
+        finale = stage["finale"]
+        self.assertNotIn("waves", finale)
+        self.assertNotIn("gold", finale)
+        self.assertNotIn("deploy_label", finale)
+        self.assertTrue(finale["ending"])
+        self.assertTrue(finale["case_summary"]["items"])
+        self.assertTrue(finale["closing"])
 
     def test_module_2_stage_1_threat_topics_match_the_brief(self):
         threats = self._stage(1, module_id="mod_02")["threats"]
@@ -442,7 +441,7 @@ class DecisionScenarioDataTest(unittest.TestCase):
         stage = self._stage(2, module_id="mod_02")
         self.assertEqual(stage["title"], "Expected Delivery")
         self.assertEqual(stage["bkt_skill"], "smishing")
-        self.assertEqual(stage["breach_hp_multiplier"], 0.45)
+        self.assertNotIn("breach_hp_multiplier", stage)
         self.assertEqual(stage["content_version"], 2)
         self.assertEqual(stage["visual_theme"], "college")
         self.assertEqual(stage["clear_title"], "STAGE 2 COMPLETE")
@@ -481,33 +480,17 @@ class DecisionScenarioDataTest(unittest.TestCase):
         self.assertIn("PHP 0", fee_fields[0]["value"])
         self.assertIn("HOME-6381", fee_fields[1]["value"])
 
-    def test_module_2_stage_2_map_adds_pressure_without_a_large_budget_jump(self):
-        previous = self._stage(1, module_id="mod_02")
+    def test_module_2_stage_2_ends_with_a_case_summary_without_combat(self):
         stage = self._stage(2, module_id="mod_02")
-        self.assertEqual(len(stage["map_routes"]), 2)
-        self.assertEqual(stage["finale"]["gold"], previous["finale"]["gold"])
-        expanded = []
-        for route in stage["map_routes"]:
-            cells = [tuple(route[0])]
-            self.assertGreater(len(route), len(previous["map_routes"][0]))
-            for start, end in zip(route, route[1:]):
-                self.assertNotEqual(start, end)
-                self.assertTrue(start[0] == end[0] or start[1] == end[1])
-                dx = (end[0] > start[0]) - (end[0] < start[0])
-                dy = (end[1] > start[1]) - (end[1] < start[1])
-                while cells[-1] != tuple(end):
-                    x, y = cells[-1][0] + dx, cells[-1][1] + dy
-                    self.assertTrue(0 <= x < 13 and 0 <= y < 7)
-                    cells.append((x, y))
-            self.assertEqual(len(cells), len(set(cells)))
-            expanded.append(cells)
-        self.assertNotEqual(expanded[0][0], expanded[1][0])
-        self.assertEqual(expanded[0][-1], expanded[1][-1])
-        self.assertEqual(set(expanded[0]) & set(expanded[1]), {(x, 3) for x in range(8, 13)})
-        for old, new in zip(previous["finale"]["waves"], stage["finale"]["waves"]):
-            self.assertEqual(new["enemy_count"], old["enemy_count"] + 1)
-            self.assertGreaterEqual(new["spawn_delay"], old["spawn_delay"] - 0.11)
-            self.assertEqual(set(new["spawn_routes"]), {0, 1})
+        self.assertNotIn("map_routes", stage)
+        self.assertNotIn("breach_waves", stage)
+        finale = stage["finale"]
+        self.assertNotIn("waves", finale)
+        self.assertNotIn("gold", finale)
+        self.assertNotIn("deploy_label", finale)
+        self.assertTrue(finale["ending"])
+        self.assertTrue(finale["case_summary"]["items"])
+        self.assertTrue(finale["closing"])
 
     def test_module_2_stage_2_choices_avoid_trivial_wording(self):
         trivial_patterns = [
@@ -541,7 +524,7 @@ class DecisionScenarioDataTest(unittest.TestCase):
         stage = self._stage(3, module_id="mod_02")
         self.assertEqual(stage["title"], "Someone You Know")
         self.assertEqual(stage["bkt_skill"], "smishing")
-        self.assertEqual(stage["breach_hp_multiplier"], 0.45)
+        self.assertNotIn("breach_hp_multiplier", stage)
         self.assertEqual(stage["content_version"], 2)
         self.assertEqual(stage["visual_theme"], "college")
         self.assertEqual(stage["clear_title"], "STAGE 3 COMPLETE")
@@ -587,33 +570,17 @@ class DecisionScenarioDataTest(unittest.TestCase):
         self.assertIn("permission", family["fields"][0]["value"])
         self.assertIn("at home", family["fields"][1]["value"])
 
-    def test_module_2_stage_3_introduces_unequal_routes_with_modest_wave_growth(self):
-        previous = self._stage(2, module_id="mod_02")
+    def test_module_2_stage_3_ends_with_a_case_summary_without_combat(self):
         stage = self._stage(3, module_id="mod_02")
-        self.assertEqual(len(stage["map_routes"]), 2)
-        expanded = []
-        for route in stage["map_routes"]:
-            cells = [tuple(route[0])]
-            for start, end in zip(route, route[1:]):
-                self.assertNotEqual(start, end)
-                self.assertTrue(start[0] == end[0] or start[1] == end[1])
-                dx = (end[0] > start[0]) - (end[0] < start[0])
-                dy = (end[1] > start[1]) - (end[1] < start[1])
-                while cells[-1] != tuple(end):
-                    x, y = cells[-1][0] + dx, cells[-1][1] + dy
-                    self.assertTrue(0 <= x < 13 and 0 <= y < 7)
-                    cells.append((x, y))
-            self.assertEqual(len(cells), len(set(cells)))
-            expanded.append(cells)
-        self.assertEqual(len(expanded[1]), len(expanded[0]) + 2)
-        self.assertNotEqual(expanded[0][0], expanded[1][0])
-        self.assertEqual(expanded[0][-1], expanded[1][-1])
-        self.assertEqual(set(expanded[0]) & set(expanded[1]), {(x, 3) for x in range(9, 13)})
-        self.assertEqual(stage["finale"]["gold"], previous["finale"]["gold"])
-        for old, new in zip(previous["finale"]["waves"], stage["finale"]["waves"]):
-            self.assertEqual(new["enemy_count"], old["enemy_count"] + 1)
-            self.assertEqual(new["spawn_delay"], old["spawn_delay"])
-            self.assertEqual(set(new["spawn_routes"]), {0, 1})
+        self.assertNotIn("map_routes", stage)
+        self.assertNotIn("breach_waves", stage)
+        finale = stage["finale"]
+        self.assertNotIn("waves", finale)
+        self.assertNotIn("gold", finale)
+        self.assertNotIn("deploy_label", finale)
+        self.assertTrue(finale["ending"])
+        self.assertTrue(finale["case_summary"]["items"])
+        self.assertTrue(finale["closing"])
 
     def test_module_2_stage_3_choices_avoid_trivial_wording(self):
         trivial_patterns = [
@@ -649,7 +616,7 @@ class DecisionScenarioDataTest(unittest.TestCase):
         stage = self._stage(4, module_id="mod_02")
         self.assertEqual(stage["title"], "The Code")
         self.assertEqual(stage["bkt_skill"], "smishing")
-        self.assertEqual(stage["breach_hp_multiplier"], 0.45)
+        self.assertNotIn("breach_hp_multiplier", stage)
         self.assertEqual(stage["content_version"], 2)
         self.assertEqual(stage["visual_theme"], "college")
         self.assertEqual(stage["clear_title"], "STAGE 4 COMPLETE")
@@ -738,45 +705,23 @@ class DecisionScenarioDataTest(unittest.TestCase):
         self.assertIn("protective hold", third["investigation"]["items"][2]["analysis"])
         self.assertNotIn("BlueTech", json.dumps(stage))
 
-    def test_module_2_stage_4_adds_winding_routes_and_one_heavy_packet(self):
+    def test_module_2_stage_4_ends_with_a_case_summary_without_combat(self):
         stage = self._stage(4, module_id="mod_02")
-        previous = self._stage(3, module_id="mod_02")
-        routes = stage["map_routes"]
-        self.assertEqual(len(routes), 2)
-        expanded = []
-        for route in routes:
-            cells = [tuple(route[0])]
-            for start, end in zip(route, route[1:]):
-                self.assertNotEqual(start, end)
-                self.assertTrue(start[0] == end[0] or start[1] == end[1])
-                dx = (end[0] > start[0]) - (end[0] < start[0])
-                dy = (end[1] > start[1]) - (end[1] < start[1])
-                while cells[-1] != tuple(end):
-                    x, y = cells[-1][0] + dx, cells[-1][1] + dy
-                    self.assertTrue(0 <= x < 13 and 0 <= y < 7)
-                    cells.append((x, y))
-            self.assertEqual(len(cells), len(set(cells)))
-            expanded.append(cells)
-        self.assertEqual([len(route) for route in expanded], [17, 17])
-        self.assertNotEqual(expanded[0][0], expanded[1][0])
-        self.assertEqual(set(expanded[0]) & set(expanded[1]), {(x, 3) for x in range(10, 13)})
+        self.assertNotIn("map_routes", stage)
+        self.assertNotIn("breach_waves", stage)
         finale = stage["finale"]
-        self.assertTrue(finale["enabled"])
-        self.assertEqual(finale["gold"], previous["finale"]["gold"])
-        self.assertEqual(finale["enemy_hp_multiplier"], previous["finale"]["enemy_hp_multiplier"])
-        for old, new in zip(previous["finale"]["waves"], finale["waves"]):
-            self.assertEqual(new["enemy_count"], old["enemy_count"] + 1)
-            self.assertEqual(new["spawn_delay"], old["spawn_delay"])
-            self.assertEqual(set(new["spawn_routes"]), {0, 1})
-        self.assertNotIn("heavy", finale["waves"][0]["enemy_mix"])
-        self.assertEqual(finale["waves"][1]["enemy_mix"].count("heavy"), 1)
-        self.assertEqual(len(finale["waves"][1]["enemy_mix"]), finale["waves"][1]["enemy_count"])
+        self.assertNotIn("waves", finale)
+        self.assertNotIn("gold", finale)
+        self.assertNotIn("deploy_label", finale)
+        self.assertTrue(finale["ending"])
+        self.assertTrue(finale["case_summary"]["items"])
+        self.assertTrue(finale["closing"])
 
     def test_module_2_stage_5_is_locked_out_with_four_choice_incidents(self):
         stage = self._stage(5, module_id="mod_02")
         self.assertEqual(stage["title"], "Locked Out")
         self.assertEqual(stage["bkt_skill"], "smishing")
-        self.assertEqual(stage["breach_hp_multiplier"], 0.45)
+        self.assertNotIn("breach_hp_multiplier", stage)
         self.assertEqual(stage["content_version"], 2)
         self.assertEqual(stage["visual_theme"], "college")
         self.assertEqual(stage["clear_title"], "STAGE 5 COMPLETE")
@@ -890,50 +835,23 @@ class DecisionScenarioDataTest(unittest.TestCase):
         self.assertIn("13:12 before the hold", third[1]["fields"][1]["value"])
         self.assertIn("remains restricted", third[2]["fields"][0]["value"])
 
-    def test_module_2_stage_5_map_adds_bends_without_a_budget_or_health_spike(self):
+    def test_module_2_stage_5_ends_with_a_case_summary_without_combat(self):
         stage = self._stage(5, module_id="mod_02")
-        previous = self._stage(4, module_id="mod_02")
-        self.assertEqual(len(stage["map_routes"]), 2)
-        expanded = []
-        for route, old in zip(stage["map_routes"], previous["map_routes"]):
-            self.assertGreater(len(route), len(old))
-            cells = [tuple(route[0])]
-            for start, end in zip(route, route[1:]):
-                self.assertNotEqual(start, end)
-                self.assertTrue(start[0] == end[0] or start[1] == end[1])
-                dx = (end[0] > start[0]) - (end[0] < start[0])
-                dy = (end[1] > start[1]) - (end[1] < start[1])
-                while cells[-1] != tuple(end):
-                    x, y = cells[-1][0] + dx, cells[-1][1] + dy
-                    self.assertTrue(0 <= x < 13 and 0 <= y < 7)
-                    cells.append((x, y))
-            self.assertEqual(len(cells), len(set(cells)))
-            expanded.append(cells)
-        self.assertEqual([len(route) for route in expanded], [17, 17])
-        self.assertNotEqual(expanded[0][0], expanded[1][0])
-        self.assertEqual(set(expanded[0]) & set(expanded[1]), {(x, 3) for x in range(10, 13)})
+        self.assertNotIn("map_routes", stage)
+        self.assertNotIn("breach_waves", stage)
         finale = stage["finale"]
-        self.assertTrue(finale["enabled"])
-        self.assertEqual(finale["gold"], previous["finale"]["gold"])
-        self.assertEqual(finale["enemy_hp_multiplier"], previous["finale"]["enemy_hp_multiplier"])
-        for old, new in zip(previous["finale"]["waves"], finale["waves"]):
-            self.assertEqual(new["enemy_count"], old["enemy_count"] + 1)
-            self.assertGreaterEqual(new["spawn_delay"], old["spawn_delay"])
-            self.assertEqual(set(new["spawn_routes"]), {0, 1})
-        self.assertEqual(finale["waves"][0]["spawn_delay"], 1.7)
-        self.assertEqual(finale["waves"][1]["spawn_delay"], 1.9)
-        mixed = finale["waves"][1]
-        self.assertEqual(len(mixed["enemy_mix"]), mixed["enemy_count"])
-        heavy_indices = [i for i, kind in enumerate(mixed["enemy_mix"]) if kind == "heavy"]
-        self.assertEqual(len(heavy_indices), 2)
-        self.assertGreater(heavy_indices[1] - heavy_indices[0], 3)
-        self.assertNotEqual(mixed["spawn_routes"][heavy_indices[0] % 4], mixed["spawn_routes"][heavy_indices[1] % 4])
+        self.assertNotIn("waves", finale)
+        self.assertNotIn("gold", finale)
+        self.assertNotIn("deploy_label", finale)
+        self.assertTrue(finale["ending"])
+        self.assertTrue(finale["case_summary"]["items"])
+        self.assertTrue(finale["closing"])
 
     def test_module_2_stage_6_is_no_signal_with_four_choice_incidents(self):
         stage = self._stage(6, module_id="mod_02")
         self.assertEqual(stage["title"], "No Signal")
         self.assertEqual(stage["bkt_skill"], "smishing")
-        self.assertEqual(stage["breach_hp_multiplier"], 0.45)
+        self.assertNotIn("breach_hp_multiplier", stage)
         self.assertEqual(stage["content_version"], 2)
         self.assertEqual(stage["visual_theme"], "college")
         self.assertEqual(stage["clear_title"], "STAGE 6 COMPLETE")
@@ -1044,46 +962,23 @@ class DecisionScenarioDataTest(unittest.TestCase):
         self.assertIn("test an ordinary call and SMS", third[1]["fields"][1]["value"])
         self.assertIn("no remote-control app", third[1]["fields"][0]["value"])
 
-    def test_module_2_stage_6_extends_lower_route_and_merges_later_with_modest_wave_growth(self):
+    def test_module_2_stage_6_ends_with_a_case_summary_without_combat(self):
         stage = self._stage(6, module_id="mod_02")
-        previous = self._stage(5, module_id="mod_02")
-        self.assertEqual(len(stage["map_routes"]), 2)
-        expanded = []
-        for route in stage["map_routes"]:
-            cells = [tuple(route[0])]
-            for start, end in zip(route, route[1:]):
-                self.assertNotEqual(start, end)
-                self.assertTrue(start[0] == end[0] or start[1] == end[1])
-                dx = (end[0] > start[0]) - (end[0] < start[0])
-                dy = (end[1] > start[1]) - (end[1] < start[1])
-                while cells[-1] != tuple(end):
-                    x, y = cells[-1][0] + dx, cells[-1][1] + dy
-                    self.assertTrue(0 <= x < 13 and 0 <= y < 7)
-                    cells.append((x, y))
-            self.assertEqual(len(cells), len(set(cells)))
-            expanded.append(cells)
-        self.assertEqual([len(route) for route in expanded], [17, 19])
-        self.assertNotEqual(expanded[0][0], expanded[1][0])
-        self.assertEqual(set(expanded[0]) & set(expanded[1]), {(11, 3), (12, 3)})
+        self.assertNotIn("map_routes", stage)
+        self.assertNotIn("breach_waves", stage)
         finale = stage["finale"]
-        self.assertTrue(finale["enabled"])
-        self.assertEqual(finale["gold"], previous["finale"]["gold"])
-        self.assertEqual(finale["enemy_hp_multiplier"], previous["finale"]["enemy_hp_multiplier"])
-        for old, new in zip(previous["finale"]["waves"], finale["waves"]):
-            self.assertEqual(new["enemy_count"], old["enemy_count"] + 1)
-            self.assertGreaterEqual(new["spawn_delay"], old["spawn_delay"])
-            self.assertEqual(set(new["spawn_routes"]), {0, 1})
-        mixed = finale["waves"][1]
-        self.assertEqual(len(mixed["enemy_mix"]), mixed["enemy_count"])
-        heavy_indices = [i for i, kind in enumerate(mixed["enemy_mix"]) if kind == "heavy"]
-        self.assertEqual(len(heavy_indices), 2)
-        self.assertNotEqual(mixed["spawn_routes"][heavy_indices[0] % 4], mixed["spawn_routes"][heavy_indices[1] % 4])
+        self.assertNotIn("waves", finale)
+        self.assertNotIn("gold", finale)
+        self.assertNotIn("deploy_label", finale)
+        self.assertTrue(finale["ending"])
+        self.assertTrue(finale["case_summary"]["items"])
+        self.assertTrue(finale["closing"])
 
     def test_module_2_stage_7_is_not_just_leah_with_four_choice_incidents(self):
         stage = self._stage(7, module_id="mod_02")
         self.assertEqual(stage["title"], "Not Just Leah")
         self.assertEqual(stage["bkt_skill"], "smishing")
-        self.assertEqual(stage["breach_hp_multiplier"], 0.45)
+        self.assertNotIn("breach_hp_multiplier", stage)
         self.assertEqual(stage["content_version"], 2)
         self.assertEqual(stage["visual_theme"], "college")
         self.assertEqual(stage["clear_title"], "STAGE 7 COMPLETE")
@@ -1210,48 +1105,24 @@ class DecisionScenarioDataTest(unittest.TestCase):
         self.assertIn("no live suspicious links", third[3]["fields"][1]["value"])
         self.assertIn("Two carrier-confirmed line incidents plus one message-only report", third[2]["fields"][1]["value"])
 
-    def test_module_2_stage_7_adds_upper_detour_and_switching_groups(self):
+    def test_module_2_stage_7_ends_with_a_case_summary_without_combat(self):
         stage = self._stage(7, module_id="mod_02")
-        previous = self._stage(6, module_id="mod_02")
-        self.assertEqual(len(stage["map_routes"]), 2)
-        expanded = []
-        for route in stage["map_routes"]:
-            cells = [tuple(route[0])]
-            for start, end in zip(route, route[1:]):
-                self.assertNotEqual(start, end)
-                self.assertTrue(start[0] == end[0] or start[1] == end[1])
-                dx = (end[0] > start[0]) - (end[0] < start[0])
-                dy = (end[1] > start[1]) - (end[1] < start[1])
-                while cells[-1] != tuple(end):
-                    x, y = cells[-1][0] + dx, cells[-1][1] + dy
-                    self.assertTrue(0 <= x < 13 and 0 <= y < 7)
-                    cells.append((x, y))
-            self.assertEqual(len(cells), len(set(cells)))
-            expanded.append(cells)
-        self.assertEqual([len(route) for route in expanded], [19, 19])
-        self.assertNotEqual(expanded[0][0], expanded[1][0])
-        self.assertEqual(set(expanded[0]) & set(expanded[1]), {(11, 3), (12, 3)})
+        self.assertNotIn("map_routes", stage)
+        self.assertNotIn("breach_waves", stage)
         finale = stage["finale"]
-        self.assertTrue(finale["enabled"])
-        self.assertEqual(finale["gold"], previous["finale"]["gold"])
-        self.assertEqual(finale["enemy_hp_multiplier"], previous["finale"]["enemy_hp_multiplier"])
-        for old, new in zip(previous["finale"]["waves"], finale["waves"]):
-            self.assertEqual(new["enemy_count"], old["enemy_count"] + 1)
-            self.assertGreaterEqual(new["spawn_delay"], old["spawn_delay"])
-            self.assertEqual(set(new["spawn_routes"]), {0, 1})
-        mixed = finale["waves"][1]
-        self.assertEqual(mixed["spawn_routes"], [1, 1, 1, 0, 0, 0])
-        self.assertEqual(len(mixed["enemy_mix"]), mixed["enemy_count"])
-        heavy_indices = [i for i, kind in enumerate(mixed["enemy_mix"]) if kind == "heavy"]
-        self.assertEqual(len(heavy_indices), 2)
-        self.assertNotEqual(mixed["spawn_routes"][heavy_indices[0] % 6], mixed["spawn_routes"][heavy_indices[1] % 6])
+        self.assertNotIn("waves", finale)
+        self.assertNotIn("gold", finale)
+        self.assertNotIn("deploy_label", finale)
+        self.assertTrue(finale["ending"])
+        self.assertTrue(finale["case_summary"]["items"])
+        self.assertTrue(finale["closing"])
 
     def test_module_2_stage_8_is_close_to_home_with_four_choice_incidents(self):
         stage = self._stage(8, module_id="mod_02")
         self.assertEqual(stage["title"], "Close to Home")
         self.assertEqual(stage["content_version"], 2)
         self.assertEqual(stage["bkt_skill"], "smishing")
-        self.assertEqual(stage["breach_hp_multiplier"], 0.45)
+        self.assertNotIn("breach_hp_multiplier", stage)
         self.assertEqual(stage["visual_theme"], "college")
         self.assertEqual(stage["clear_title"], "STAGE 8 COMPLETE")
         self.assertEqual(stage["clear_subtitle"], "CLOSE TO HOME")
@@ -1350,8 +1221,8 @@ class DecisionScenarioDataTest(unittest.TestCase):
 
     def test_module_2_stage_8_safe_playthrough_still_requires_practice_and_pending_case(self):
         stage = self._stage(8, module_id="mod_02")
-        self.assertTrue(stage["finale"]["enabled"])
-        self.assertEqual(stage["finale"]["type"], "tower_defense")
+        self.assertNotIn("deploy_label", stage["finale"])
+        self.assertNotIn("type", stage["finale"])
         closing = " ".join(line["text"] for line in stage["finale"]["closing"])
         self.assertIn("No one has approved", closing)
         self.assertIn("CAMPUS HELP", closing)
@@ -1372,43 +1243,17 @@ class DecisionScenarioDataTest(unittest.TestCase):
         self.assertEqual(stage["threats"][1]["investigation"]["items"][-1]["id"], "support")
         self.assertEqual(stage["threats"][2]["investigation"]["items"][-1]["id"], "plan")
 
-    def test_module_2_stage_8_extends_lower_route_with_gradual_overlapping_pressure(self):
+    def test_module_2_stage_8_ends_with_a_case_summary_without_combat(self):
         stage = self._stage(8, module_id="mod_02")
-        previous = self._stage(7, module_id="mod_02")
-        self.assertEqual(len(stage["map_routes"]), 2)
-        self.assertEqual(stage["map_routes"][0], previous["map_routes"][0])
-        expanded = []
-        for route in stage["map_routes"]:
-            cells = [tuple(route[0])]
-            for start, end in zip(route, route[1:]):
-                self.assertNotEqual(start, end)
-                self.assertTrue(start[0] == end[0] or start[1] == end[1])
-                dx = (end[0] > start[0]) - (end[0] < start[0])
-                dy = (end[1] > start[1]) - (end[1] < start[1])
-                while cells[-1] != tuple(end):
-                    x, y = cells[-1][0] + dx, cells[-1][1] + dy
-                    self.assertTrue(0 <= x < 13 and 0 <= y < 7)
-                    cells.append((x, y))
-            self.assertEqual(len(cells), len(set(cells)))
-            expanded.append(cells)
-        self.assertEqual([len(route) for route in expanded], [19, 21])
-        self.assertEqual(set(expanded[0]) & set(expanded[1]), {(11, 3), (12, 3)})
-        self.assertNotEqual(expanded[0][0], expanded[1][0])
-        for position in [(10, 1), (10, 3), (11, 5)]:
-            self.assertNotIn(position, expanded[0] + expanded[1])
+        self.assertNotIn("map_routes", stage)
+        self.assertNotIn("breach_waves", stage)
         finale = stage["finale"]
-        self.assertEqual(finale["gold"], previous["finale"]["gold"])
-        self.assertEqual(finale["enemy_hp_multiplier"], previous["finale"]["enemy_hp_multiplier"])
-        for old, new in zip(previous["finale"]["waves"], finale["waves"]):
-            self.assertEqual(new["enemy_count"], old["enemy_count"] + 1)
-            self.assertGreaterEqual(new["spawn_delay"], old["spawn_delay"])
-            self.assertEqual(set(new["spawn_routes"]), {0, 1})
-        mixed = finale["waves"][1]
-        self.assertEqual(len(mixed["enemy_mix"]), mixed["enemy_count"])
-        heavy = [i for i, kind in enumerate(mixed["enemy_mix"]) if kind == "heavy"]
-        self.assertEqual(len(heavy), 2)
-        self.assertEqual(mixed["enemy_mix"].count("fast"), 4)
-        self.assertNotEqual(mixed["spawn_routes"][heavy[0] % 6], mixed["spawn_routes"][heavy[1] % 6])
+        self.assertNotIn("waves", finale)
+        self.assertNotIn("gold", finale)
+        self.assertNotIn("deploy_label", finale)
+        self.assertTrue(finale["ending"])
+        self.assertTrue(finale["case_summary"]["items"])
+        self.assertTrue(finale["closing"])
 
     def test_module_2_stage_9_is_college_support_verification_with_required_practice(self):
         stage = self._stage(9, module_id="mod_02")
@@ -1416,15 +1261,15 @@ class DecisionScenarioDataTest(unittest.TestCase):
         self.assertEqual(stage["content_version"], 2)
         self.assertEqual(stage["visual_theme"], "college")
         self.assertEqual(stage["bkt_skill"], "smishing")
-        self.assertEqual(stage["breach_hp_multiplier"], 0.45)
+        self.assertNotIn("breach_hp_multiplier", stage)
         self.assertEqual(stage["clear_title"], "STAGE 9 COMPLETE")
         self.assertEqual(stage["clear_subtitle"], "TRUST NO NUMBER")
         self.assertEqual(stage["next_stage_title"], "Stage 10 — Final Checkpoint")
         self._assert_module2_four_choice_threats(stage)
         finale = stage["finale"]
-        self.assertTrue(finale["enabled"])
-        self.assertEqual(finale["type"], "tower_defense")
-        self.assertEqual(finale["enemy_hp_multiplier"], 0.45)
+        self.assertNotIn("deploy_label", stage["finale"])
+        self.assertNotIn("type", stage["finale"])
+        self.assertNotIn("enemy_hp_multiplier", finale)
         self.assertEqual(finale["affected_system"], "LAPTOP / INDEPENDENT SUPPORT PRACTICE")
         self.assertEqual(finale["complete_banner"], "SUPPORT VERIFICATION COMPLETE")
         self.assertTrue(finale["ending"])
@@ -1544,43 +1389,17 @@ class DecisionScenarioDataTest(unittest.TestCase):
         self.assertEqual(stage["threats"][1]["investigation"]["items"][-1]["id"], "support")
         self.assertEqual(stage["threats"][2]["investigation"]["items"][-1]["id"], "plan")
 
-    def test_module_2_stage_9_extends_upper_route_with_gradual_mixed_pressure(self):
+    def test_module_2_stage_9_ends_with_a_case_summary_without_combat(self):
         stage = self._stage(9, module_id="mod_02")
-        previous = self._stage(8, module_id="mod_02")
-        self.assertEqual(len(stage["map_routes"]), 2)
-        self.assertEqual(stage["map_routes"][1], previous["map_routes"][1])
-        expanded = []
-        for route in stage["map_routes"]:
-            cells = [tuple(route[0])]
-            for start, end in zip(route, route[1:]):
-                self.assertNotEqual(start, end)
-                self.assertTrue(start[0] == end[0] or start[1] == end[1])
-                dx = (end[0] > start[0]) - (end[0] < start[0])
-                dy = (end[1] > start[1]) - (end[1] < start[1])
-                while cells[-1] != tuple(end):
-                    x, y = cells[-1][0] + dx, cells[-1][1] + dy
-                    self.assertTrue(0 <= x < 13 and 0 <= y < 7)
-                    cells.append((x, y))
-            self.assertEqual(len(cells), len(set(cells)))
-            expanded.append(cells)
-        self.assertEqual([len(route) for route in expanded], [21, 21])
-        self.assertEqual(set(expanded[0]) & set(expanded[1]), {(11, 3), (12, 3)})
-        self.assertNotEqual(expanded[0][0], expanded[1][0])
-        for position in [(10, 1), (10, 3), (11, 5)]:
-            self.assertNotIn(position, expanded[0] + expanded[1])
+        self.assertNotIn("map_routes", stage)
+        self.assertNotIn("breach_waves", stage)
         finale = stage["finale"]
-        self.assertEqual(finale["gold"], previous["finale"]["gold"])
-        self.assertEqual(finale["enemy_hp_multiplier"], previous["finale"]["enemy_hp_multiplier"])
-        for old_wave, new_wave in zip(previous["finale"]["waves"], finale["waves"]):
-            self.assertEqual(new_wave["enemy_count"], old_wave["enemy_count"] + 1)
-            self.assertGreaterEqual(new_wave["spawn_delay"], old_wave["spawn_delay"])
-            self.assertEqual(set(new_wave["spawn_routes"]), {0, 1})
-        mixed = finale["waves"][1]
-        self.assertEqual(len(mixed["enemy_mix"]), mixed["enemy_count"])
-        heavy = [i for i, kind in enumerate(mixed["enemy_mix"]) if kind == "heavy"]
-        self.assertEqual(len(heavy), 2)
-        self.assertEqual(mixed["enemy_mix"].count("fast"), 4)
-        self.assertNotEqual(mixed["spawn_routes"][heavy[0] % 6], mixed["spawn_routes"][heavy[1] % 6])
+        self.assertNotIn("waves", finale)
+        self.assertNotIn("gold", finale)
+        self.assertNotIn("deploy_label", finale)
+        self.assertTrue(finale["ending"])
+        self.assertTrue(finale["case_summary"]["items"])
+        self.assertTrue(finale["closing"])
 
     def test_module_2_stage_10_is_an_assessment_not_an_extra_story_grade(self):
         stage = self._stage(10, module_id="mod_02")
@@ -1593,8 +1412,8 @@ class DecisionScenarioDataTest(unittest.TestCase):
         config = stage["assessment"]
         self.assertEqual(config["exam_question_count"], 15)
         self.assertEqual(config["exam_required_score"], 0.75)
-        self.assertEqual(config["questions_per_wave"], 5)
-        self.assertEqual(config["incident_chance"], 0)
+        self.assertNotIn("questions_per_wave", config)
+        self.assertNotIn("incident_chance", config)
 
     def test_module_2_stage_10_continues_presentation_story_and_concludes_college(self):
         stage = self._stage(10, module_id="mod_02")
@@ -1677,48 +1496,22 @@ class DecisionScenarioDataTest(unittest.TestCase):
         self.assertFalse(case["questions"][1]["answer"])
         self.assertIn("outside", case["questions"][-1]["scenario"]["body"])
 
-    def test_module_2_stage_10_final_routes_merge_only_at_laptop(self):
+    def test_module_2_checkpoint_has_no_combat_routes(self):
         stage = self._stage(10, module_id="mod_02")
-        self.assertEqual(len(stage["map_routes"]), 2)
-        expanded = []
-        for route in stage["map_routes"]:
-            cells = [tuple(route[0])]
-            for start, end in zip(route, route[1:]):
-                self.assertNotEqual(start, end)
-                self.assertTrue(start[0] == end[0] or start[1] == end[1])
-                dx = (end[0] > start[0]) - (end[0] < start[0])
-                dy = (end[1] > start[1]) - (end[1] < start[1])
-                while cells[-1] != tuple(end):
-                    x, y = cells[-1][0] + dx, cells[-1][1] + dy
-                    self.assertTrue(0 <= x < 13 and 0 <= y < 7)
-                    cells.append((x, y))
-            self.assertEqual(len(cells), len(set(cells)))
-            expanded.append(cells)
-        self.assertEqual([len(r) for r in expanded], [23, 23])
-        self.assertEqual(set(expanded[0]) & set(expanded[1]), {(12, 3)})
-        self.assertNotEqual(expanded[0][0], expanded[1][0])
-        for cell in [(10, 1), (11, 3), (11, 5)]:
-            self.assertNotIn(cell, expanded[0] + expanded[1])
+        self.assertNotIn("map_routes", stage)
+        self.assertNotIn("enemy_hp_multiplier", stage)
+        self.assertNotIn("starting_gold", stage["assessment"])
 
-    def test_module_2_stage_10_three_waves_build_gradually_on_stage_9(self):
+    def test_module_2_checkpoint_preserves_all_three_question_sets(self):
         stage = self._stage(10, module_id="mod_02")
-        previous = self._stage(9, module_id="mod_02")["finale"]
-        self.assertEqual(stage["assessment"]["starting_gold"], previous["gold"])
-        self.assertEqual(stage["enemy_hp_multiplier"], previous["enemy_hp_multiplier"])
-        waves = stage["assessment"]["waves"]
-        self.assertEqual([w["enemy_count"] for w in waves], [10, 12, 14])
-        self.assertEqual([w["enemy_mix"].count("heavy") for w in waves], [0, 1, 2])
-        self.assertEqual([w["enemy_mix"].count("fast") for w in waves], [0, 2, 4])
-        for w in waves:
-            self.assertEqual(set(w["spawn_routes"]), {0, 1})
-            self.assertGreaterEqual(w["spawn_delay"], 1.8)
-            self.assertEqual(w["health_multiplier"], 1)
+        self.assertNotIn("waves", stage["assessment"])
+        self.assertEqual([len(row["questions"]) for row in stage["rounds"]], [5, 5, 5])
 
     def test_module_3_stage_1_is_unknown_caller_with_four_choice_incidents(self):
         stage = self._stage(1, module_id="mod_03")
         self.assertEqual(stage["title"], "Unknown Caller")
         self.assertEqual(stage["bkt_skill"], "vishing")
-        self.assertEqual(stage["breach_hp_multiplier"], 0.65)
+        self.assertNotIn("breach_hp_multiplier", stage)
         self.assertEqual(stage["clear_title"], "STAGE 1 COMPLETE")
         self.assertEqual(stage["clear_subtitle"], "UNKNOWN CALLER")
         self.assertIn("Stage 2", stage["next_stage_title"])
@@ -1904,7 +1697,7 @@ class DecisionScenarioDataTest(unittest.TestCase):
         decision_ids = {
             threat["id"]
             for stage in _load()["stages"]
-            for threat in stage["threats"]
+            for threat in stage.get("threats", [])
         }
         self.assertTrue(trace_ids.isdisjoint(decision_ids))
 

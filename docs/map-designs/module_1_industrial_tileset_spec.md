@@ -1,3 +1,5 @@
+> Historical design only. The mobile app now uses [story chapters and investigation perks](../module_select_design.md). These instructions no longer apply to builds or deployments.
+
 # Module 1 industrial tileset specification
 
 This document freezes the reusable visual rules established by the Module 1,

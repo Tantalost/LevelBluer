@@ -1232,11 +1232,9 @@ func _render_remediation() -> void:
 			_content.add_child(UI.label("Ready to try the stage again?", 30, UI.TEAL))
 			_content.add_child(UI.label("%d / %d first responses correct. You also worked through any corrections." % [first_correct, int(session.question_count)], 26))
 			_content.add_child(UI.label("Your BKT estimate uses new first responses, not lesson views or repeated corrections. Practice completion is not a guarantee of mastery.", 24, UI.MUTED))
-			var retry_note: String = "Stage 10 restarts all 15 questions and 3 defense waves. Your recorded exam result is unchanged; review does not award a pass."
-			if _remediation_stage != 10:
-				retry_note = "Stage %d restarts at its opening with 3 story HP. Completed stages and lesson progress stay saved." % _remediation_stage
+			var retry_note: String = "Review complete. Your recorded result stays the same."
 			_content.add_child(UI.label(retry_note, 26))
-			_submit_button.text = "RETRY STAGE %d" % _remediation_stage
+			_submit_button.text = "BACK TO LESSONS"
 	_fit_readability.call_deferred()
 
 func _choose_review_answer(index: int) -> void:
@@ -1251,7 +1249,7 @@ func _continue_remediation() -> void:
 	if not _owner_valid(): return
 	var session: Dictionary = Remediation.latest(account, _module_id, _remediation_stage)
 	if _review_step == "done":
-		Router.retry_after_remediation(_module_id, _remediation_stage)
+		Router.open_lessons()
 		return
 	if _review_step == "read" or _review_feedback:
 		_review_step = "question"

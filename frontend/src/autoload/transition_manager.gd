@@ -82,7 +82,6 @@ func _kill_tween() -> void:
 # expands from its inbox row, so a skip cannot also advance the first line.
 var _travel: Tween
 var _skip_armed: bool = false
-var _skipped: bool = false
 
 func _skip_travel(event: InputEvent) -> void:
 	if not _travel or not _travel.is_running(): return
@@ -92,12 +91,10 @@ func _skip_travel(event: InputEvent) -> void:
 		if event.is_pressed():
 			_skip_armed = true
 		elif _skip_armed:
-			_skipped = true
-			_travel.custom_step(1.0)
+			_travel.custom_step(2.0)
 
 func _begin_travel() -> void:
 	_skip_armed = false
-	_skipped = false
 	_veil.mouse_filter = Control.MOUSE_FILTER_STOP
 	_veil.color.a = 0.0
 	_veil.show()
@@ -108,19 +105,13 @@ func _end_travel() -> void:
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_veil.hide()
 
-func lesson_passage(art: Control, swap: Callable, reverse: bool) -> bool:
+func travel_desk(frame: Callable, reverse: bool, duration: float) -> void:
 	_begin_travel()
-	_veil.add_child(art)
-	art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var duration: float = 0.28 if reverse else 0.36
-	_travel.tween_property(art, "progress", 0.5, duration).from(1.0 if reverse else 0.0)
-	_travel.tween_callback(swap)
-	_travel.tween_property(art, "progress", 0.0 if reverse else 1.0, duration)
+	var start: float = 1.0 if reverse else 0.0
+	frame.call(start)
+	_travel.tween_method(frame, start, 1.0 - start, duration * (0.72 if reverse else 1.0))
 	await _travel.finished
-	art.hide()
-	art.queue_free()
 	_end_travel()
-	return _skipped
 
 func zoom_message(selector: Control, row: Control, scene: Control, reverse: bool) -> void:
 	if SettingsService.reduced_motion: return

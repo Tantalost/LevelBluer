@@ -1,134 +1,42 @@
 {
-	"1": {
-		"name": "Diagnostic Protocol",
-		"type": "diagnostic",
-		"map_scene": "res://src/gameplay/maps/map_basic.tscn",
-		"starting_gold": 2,
-		"incident_chance": 0.25,
-		"questions_per_wave": 3,
-		"waves": [
-			{"enemy_count": 6, "spawn_delay": 1.15, "health_multiplier": 1.05, "enemy_type": "basic", "enemy_mix": ["basic", "fast"]},
-			{"enemy_count": 10, "spawn_delay": 0.9, "health_multiplier": 1.2, "enemy_type": "fast", "enemy_mix": ["basic", "fast", "heavy"]},
-			{"enemy_count": 1, "spawn_delay": 1.0, "health_multiplier": 1.0, "enemy_type": "boss"}
-		]
-	},
-	"2": {
-		"name": "Adaptive Gauntlet",
-		"type": "formative",
-		"map_scene": "res://src/gameplay/maps/map_switchback.tscn",
-		"starting_gold": 5,
-		"incident_chance": 0.35,
-		"questions_per_wave": 3,
-		"waves": [
-			{"enemy_count": 7, "spawn_delay": 1.05, "health_multiplier": 1.1, "enemy_type": "basic", "enemy_mix": ["basic", "fast"]},
-			{"enemy_count": 12, "spawn_delay": 0.82, "health_multiplier": 1.3, "enemy_type": "fast", "enemy_mix": ["basic", "fast", "heavy"]},
-			{"enemy_count": 1, "spawn_delay": 1.0, "health_multiplier": 1.15, "enemy_type": "boss"}
-		]
-	},
-	"3": {
-		"name": "Packet Filter Drill",
-		"type": "formative",
-		"map_scene": "res://src/gameplay/maps/map_spiral.tscn",
-		"starting_gold": 6,
-		"incident_chance": 0.45,
-		"questions_per_wave": 3,
-		"waves": [
-			{"enemy_count": 8, "spawn_delay": 1.0, "health_multiplier": 1.15, "enemy_type": "basic", "enemy_mix": ["basic", "fast"]},
-			{"enemy_count": 14, "spawn_delay": 0.78, "health_multiplier": 1.35, "enemy_type": "heavy", "enemy_mix": ["basic", "fast", "heavy"]},
-			{"enemy_count": 1, "spawn_delay": 1.0, "health_multiplier": 1.25, "enemy_type": "boss"}
-		]
-	},
-	"4": {
-		"name": "Firewall Lane",
-		"type": "formative",
-		"map_scene": "res://src/gameplay/maps/map_choke.tscn",
-		"starting_gold": 7,
-		"incident_chance": 0.55,
-		"questions_per_wave": 3,
-		"waves": [
-			{"enemy_count": 9, "spawn_delay": 0.95, "health_multiplier": 1.2, "enemy_type": "basic", "enemy_mix": ["basic", "fast"]},
-			{"enemy_count": 15, "spawn_delay": 0.74, "health_multiplier": 1.4, "enemy_type": "heavy", "enemy_mix": ["basic", "fast", "heavy"]},
-			{"enemy_count": 1, "spawn_delay": 1.0, "health_multiplier": 1.35, "enemy_type": "boss"}
-		]
-	},
-	"5": {
-		"name": "Cipher Run",
-		"type": "formative",
-		"map_scene": "res://src/gameplay/maps/map_perimeter.tscn",
-		"starting_gold": 8,
-		"incident_chance": 0.6,
-		"questions_per_wave": 3,
-		"waves": [
-			{"enemy_count": 10, "spawn_delay": 0.9, "health_multiplier": 1.25, "enemy_type": "fast", "enemy_mix": ["basic", "fast"]},
-			{"enemy_count": 16, "spawn_delay": 0.7, "health_multiplier": 1.45, "enemy_type": "heavy", "enemy_mix": ["basic", "fast", "heavy"]},
-			{"enemy_count": 1, "spawn_delay": 1.0, "health_multiplier": 1.45, "enemy_type": "boss"}
-		]
-	},
-	"6": {
-		"name": "Subnet Storm",
-		"type": "formative",
-		"map_scene": "res://src/gameplay/maps/map_zigzag.tscn",
-		"starting_gold": 9,
-		"incident_chance": 0.7,
-		"questions_per_wave": 3,
-		"waves": [
-			{"enemy_count": 11, "spawn_delay": 0.85, "health_multiplier": 1.3, "enemy_type": "basic", "enemy_mix": ["basic", "fast"]},
-			{"enemy_count": 18, "spawn_delay": 0.66, "health_multiplier": 1.5, "enemy_type": "heavy", "enemy_mix": ["basic", "fast", "heavy"]},
-			{"enemy_count": 1, "spawn_delay": 1.0, "health_multiplier": 1.55, "enemy_type": "boss"}
-		]
-	},
-	"7": {
-		"name": "Deep Packet Sweep",
-		"type": "formative",
-		"map_scene": "res://src/gameplay/maps/map_loop.tscn",
-		"starting_gold": 10,
-		"incident_chance": 0.75,
-		"questions_per_wave": 3,
-		"waves": [
-			{"enemy_count": 12, "spawn_delay": 0.8, "health_multiplier": 1.35, "enemy_type": "basic", "enemy_mix": ["basic", "fast"]},
-			{"enemy_count": 20, "spawn_delay": 0.62, "health_multiplier": 1.55, "enemy_type": "heavy", "enemy_mix": ["basic", "fast", "heavy"]},
-			{"enemy_count": 1, "spawn_delay": 1.0, "health_multiplier": 1.7, "enemy_type": "boss"}
-		]
-	},
-	"8": {
-		"name": "Zero-Day Surge",
-		"type": "formative",
-		"map_scene": "res://src/gameplay/maps/map_islands.tscn",
-		"starting_gold": 12,
-		"incident_chance": 0.85,
-		"questions_per_wave": 3,
-		"waves": [
-			{"enemy_count": 13, "spawn_delay": 0.75, "health_multiplier": 1.4, "enemy_type": "fast", "enemy_mix": ["basic", "fast", "heavy"]},
-			{"enemy_count": 22, "spawn_delay": 0.58, "health_multiplier": 1.6, "enemy_type": "heavy", "enemy_mix": ["basic", "fast", "heavy"]},
-			{"enemy_count": 1, "spawn_delay": 1.0, "health_multiplier": 1.8, "enemy_type": "boss"}
-		]
-	},
-	"9": {
-		"name": "Lateral Movement",
-		"type": "formative",
-		"map_scene": "res://src/gameplay/maps/map_gauntlet.tscn",
-		"starting_gold": 14,
-		"incident_chance": 0.9,
-		"questions_per_wave": 3,
-		"waves": [
-			{"enemy_count": 14, "spawn_delay": 0.7, "health_multiplier": 1.45, "enemy_type": "fast", "enemy_mix": ["basic", "fast", "heavy"]},
-			{"enemy_count": 24, "spawn_delay": 0.54, "health_multiplier": 1.65, "enemy_type": "heavy", "enemy_mix": ["basic", "fast", "heavy"]},
-			{"enemy_count": 1, "spawn_delay": 1.0, "health_multiplier": 1.95, "enemy_type": "boss"}
-		]
-	},
-	"10": {
-		"name": "Module 1 Post-Assessment",
-		"type": "summative",
-		"map_scene": "res://src/gameplay/maps/map_maze.tscn",
-		"starting_gold": 20,
-		"exam_question_count": 15,
-		"exam_required_score": 0.75,
-		"questions_per_wave": 5,
-		"incident_chance": 0.55,
-		"waves": [
-			{"enemy_count": 15, "spawn_delay": 0.68, "health_multiplier": 1.5, "enemy_type": "fast", "enemy_mix": ["basic", "fast", "heavy"]},
-			{"enemy_count": 26, "spawn_delay": 0.5, "health_multiplier": 1.7, "enemy_type": "heavy", "enemy_mix": ["basic", "fast", "heavy"]},
-			{"enemy_count": 1, "spawn_delay": 1.0, "health_multiplier": 2.1, "enemy_type": "boss"}
-		]
-	}
+  "1": {
+    "type": "diagnostic",
+    "question_count": 9
+  },
+  "2": {
+    "type": "formative",
+    "question_count": 9
+  },
+  "3": {
+    "type": "formative",
+    "question_count": 9
+  },
+  "4": {
+    "type": "formative",
+    "question_count": 9
+  },
+  "5": {
+    "type": "formative",
+    "question_count": 9
+  },
+  "6": {
+    "type": "formative",
+    "question_count": 9
+  },
+  "7": {
+    "type": "formative",
+    "question_count": 9
+  },
+  "8": {
+    "type": "formative",
+    "question_count": 9
+  },
+  "9": {
+    "type": "formative",
+    "question_count": 9
+  },
+  "10": {
+    "type": "summative",
+    "question_count": 15
+  }
 }

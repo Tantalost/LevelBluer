@@ -6,7 +6,7 @@ The existing Profile route now shares the readable dark/teal study-screen shell 
 
 - Identity card: existing avatar, reusable rank insignia, rank points and the next rank target.
 - Next assignment: a suggestion from actual stage access and lesson progress, opening the existing Deploy, Lessons, Codex or Progress route. It never launches a locked stage or bypasses a pre-test.
-- Field Record and Tower Armory shortcuts: exact authored-stage/lesson totals and current credits.
+- Field Record and Perk Collection show progress and available credits. Open Perk Collection to choose story investigation tools.
 - Personal intelligence: highest and lowest assessed BKT estimates, including awaiting-sync labels. Absent mastery is not presented as zero.
 - Four service milestones derived from recorded lesson and stage completion. They award no new rewards.
 - Expandable personal record: name, section, email, reported status, sessions, threat points, reported system levels and available test information.

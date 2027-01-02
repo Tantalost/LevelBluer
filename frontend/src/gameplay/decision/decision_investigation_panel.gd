@@ -6,7 +6,7 @@ extends VBoxContainer
 ##
 ## Authored inspection mode reveals details; the original mode analyzes a
 ## single selected conclusion. No drag/drop or Case Board. Never grades BKT, never
-## triggers Tower Defense/Game Over, never clears an incident, never selects
+## triggers a loss, never clears an incident, never selects
 ## or biases SAFE/RISKY/CRITICAL — it only gates when the operational
 ## decision's choices become actionable. Investigation asks "what does the
 ## evidence actually prove?"; the decision that follows asks "what should we
@@ -204,7 +204,7 @@ func _select(index: int) -> void:
 	_analyze_button.grab_focus.call_deferred()
 
 
-## No BKT, no Tower Defense, no Game Over, no outcome selection — this only
+## No BKT, no Game Over, no outcome selection — this only
 ## ever reads the authored "valid"/"analysis" fields back to the player.
 func _analyze() -> void:
 	if _confirmed or _selected_index < 0:

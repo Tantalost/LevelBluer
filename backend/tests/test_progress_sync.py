@@ -270,6 +270,15 @@ class FakeRpc:
             return _Result(data=_emulate_write_mastery(store, self._params))
         if self._name == "levelblue_record_pretest_result":
             return _Result(data=_emulate_record_pretest(store, self._params))
+        if self._name == "levelblue_compare_save":
+            current = store.save_rows[0]["payload"] if store.save_rows else None
+            if current != self._params["p_expected"]:
+                return _Result(data=False)
+            store.table("player_saves").upsert({
+                "student_id": self._params["p_student_id"],
+                "payload": self._params["p_payload"],
+            }, on_conflict="student_id").execute()
+            return _Result(data=True)
         return _Result(data=None)
 
 
@@ -383,6 +392,26 @@ def _payload() -> ProgressSyncRequest:
 
 
 class ProgressSyncFailureTest(unittest.TestCase):
+    def test_retired_progress_is_removed_without_changing_expected_row(self):
+        fake = FakeSupabase()
+        retired = {"unlocked_towers": ["scanner"], "tech_ranks": {"base": {"capacity": 3}},
+                   "tower_level": 4, "has_stateful_inspection": True}
+        original = {**retired, "credits": 79, "chapter_progress": {"mod_01_ch_01": {"completed": True}}}
+        fake.save_rows = [{"payload": copy.deepcopy(original)}]
+        request = ProgressSyncRequest(**retired, credits=79, lesson_post_quiz_scores={"mod_01": 21},
+                                      chapter_progress={"mod_01_ch_01": {"completed": True}})
+        self.assertTrue(retired.keys().isdisjoint(request.model_dump()))
+        with patch("app.services.progress_service.fetch_student_by_id", return_value={"id": "stu-1"}), \
+             patch("app.services.progress_service.supabase", fake):
+            self.assertTrue(sync_student_progress("stu-1", request).ok)
+        params = next(value for name, value in fake.rpcs if name == "levelblue_compare_save")
+        self.assertEqual(params["p_expected"], original)
+        saved = params["p_payload"]
+        self.assertTrue(retired.keys().isdisjoint(saved))
+        self.assertEqual(saved["credits"], 79)
+        self.assertEqual(saved["lesson_post_quiz_scores"], {"mod_01": 21})
+        self.assertEqual(saved["chapter_progress"], request.chapter_progress)
+
     def _run(self, fake: FakeSupabase):
         with (
             patch(
@@ -448,7 +477,8 @@ class ProgressSyncFailureTest(unittest.TestCase):
     def test_mastery_is_one_atomic_call_with_the_read_as_expected(self):
         fake = FakeSupabase()
         self.assertTrue(self._run(fake).ok)
-        self.assertEqual(fake.rpcs, [("levelblue_write_mastery", {
+        self.assertEqual([name for name, _ in fake.rpcs], ["levelblue_write_mastery", "levelblue_compare_save"])
+        self.assertEqual(fake.rpcs[:1], [("levelblue_write_mastery", {
             "p_student": "stu-1",
             "p_mastery": {"mastery_phishing": 0.42, "mastery_smishing": 0.55},
             "p_expected": {"mastery_phishing": None, "mastery_smishing": None},

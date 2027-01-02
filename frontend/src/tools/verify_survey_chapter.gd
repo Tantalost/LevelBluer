@@ -286,13 +286,21 @@ func play_clip(path: String) -> void:
 	screen.on_enter({"test":true})
 	check(screen.state.phase == "highlight" and screen.state.sorted.size() == 6, "Mid-investigation checkpoint resumes")
 	check(screen.visible, "Re-entered checkpoint is visible")
+	if screen._revealing: screen._finish_investigation_reveal()
+	await settle()
 	for id: String in Chapter.suspicious_ids():
 		screen._phone._select(id)
-		screen._phone.mark_flag()
+		check(is_instance_valid(screen._phone.puzzle), "Pressure puzzle opens for "+id)
+		if screen._revealing: screen._finish_investigation_reveal()
+		if is_instance_valid(screen._phone.guide): screen._phone.guide.continued.emit()
+		if is_instance_valid(screen._phone.puzzle): screen._phone.puzzle.confirmed.emit("request")
+		await settle()
 		screen._phone.mark_flag()
 	check(screen.state.flags.size() == 3, "Duplicate flags do not count twice")
 	await settle()
 	await capture("highlight")
+	if screen._revealing: screen._finish_investigation_reveal()
+	await settle()
 	screen._phone._finish_phase()
 	for id: String in Chapter.suspicious_ids():
 		screen._phone._select(id)
@@ -368,9 +376,11 @@ func play_clip(path: String) -> void:
 	screen._phone._finish_phase()
 	check(screen.state.phase == "seal", "Evidence review gates sealing")
 	await settle()
+	if screen._revealing: screen._finish_investigation_reveal()
 	await capture("seal")
 	check(screen._report.footer.get_global_rect().end.y <= root.get_visible_rect().end.y + 2, "Integrated report footer stays on-screen")
 	screen._report_submit()
+	if screen._revealing: screen._finish_investigation_reveal()
 	check(screen.state.report.latest.score == 0, "Empty report earns zero without blocking completion")
 	var report_before_retry: Dictionary = screen.state.duplicate(true)
 	var balance_before_retry: int = player.credits
@@ -552,6 +562,10 @@ func play_clip(path: String) -> void:
 			check((button as Control).get_global_rect().size.y * root.get_final_transform().get_scale().y >= 44, "Primary result buttons retain mobile touch targets")
 		check(not screen._result_audio.playing, "Reopening completed results never repeats celebration music")
 	# The dramatic version is presentation-only and restarts safely after Settings.
+	# This title runs between the last story line and the first investigation task.
+	screen.state = Chapter.fresh()
+	screen.state.phase = "day"
+	screen.state.beat = Chapter.STORY.size() - 1
 	settings.reduced_motion = false
 	screen._start_investigation_reveal()
 	await create_timer(1.7).timeout

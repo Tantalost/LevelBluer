@@ -16,10 +16,6 @@ var questions: Dictionary = {}
 ## PvP-only bank. Never merged into `questions`, stage pools, or lessons.
 var pvp_questions: Array[Dictionary] = []
 var stages: Dictionary = {}
-var enemies: Dictionary = {}
-var towers: Dictionary = {}
-var tech_tree: Dictionary = {}
-var incidents: Array = []
 var lessons: Dictionary = {}
 var _module_question_ids: Dictionary = {}
 var _stage_pools: Dictionary = {}
@@ -45,10 +41,6 @@ func _ready() -> void:
 	_setup_school_feed.call_deferred()
 	_load_question_bank()
 	_load_json_dict("res://data/stages.json", stages)
-	_load_json_dict("res://data/enemies.json", enemies)
-	_load_json_dict("res://data/towers.json", towers)
-	_load_json_dict("res://data/tech_tree.json", tech_tree)
-	_load_json_array("res://data/incidents.json", incidents)
 	_load_json_dict("res://data/lessons.json", lessons)
 	_assign_stage_pools()
 	load_pvp_bank()
@@ -56,10 +48,6 @@ func _ready() -> void:
 		"[ContentDB] Parsed skills=", questions.size(),
 		" questions=", _question_count(),
 		" stages=", stages.size(),
-		" enemies=", enemies.size(),
-		" towers=", towers.size(),
-		" tech=", tech_tree.size(),
-		" incidents=", incidents.size(),
 		" lessons=", lessons.size()
 	)
 
@@ -69,14 +57,6 @@ func load_all() -> void:
 		_load_question_bank()
 	if stages.is_empty():
 		_load_json_dict("res://data/stages.json", stages)
-	if enemies.is_empty():
-		_load_json_dict("res://data/enemies.json", enemies)
-	if towers.is_empty():
-		_load_json_dict("res://data/towers.json", towers)
-	if tech_tree.is_empty():
-		_load_json_dict("res://data/tech_tree.json", tech_tree)
-	if incidents.is_empty():
-		_load_json_array("res://data/incidents.json", incidents)
 	if lessons.is_empty():
 		_load_json_dict("res://data/lessons.json", lessons)
 	_assign_stage_pools()
@@ -237,145 +217,6 @@ func get_stage(stage_id: String) -> Dictionary:
 	return config.duplicate(true)
 
 
-func get_enemy(type_id: String) -> Dictionary:
-	var key: String = type_id if enemies.has(type_id) else "basic"
-	if not enemies.has(key):
-		return {}
-	var stored: Variant = enemies[key]
-	if typeof(stored) != TYPE_DICTIONARY:
-		return {}
-	return _normalize_enemy(stored as Dictionary)
-
-
-func get_tower(type_id: String) -> Dictionary:
-	if type_id.is_empty() or not towers.has(type_id):
-		return {}
-	var stored: Variant = towers[type_id]
-	if typeof(stored) != TYPE_DICTIONARY:
-		return {}
-	return _normalize_tower(stored as Dictionary)
-
-
-func get_tech_tower(tower_id: String) -> Dictionary:
-	if tower_id.is_empty() or not tech_tree.has(tower_id):
-		return {}
-	var stored: Variant = tech_tree[tower_id]
-	if typeof(stored) != TYPE_DICTIONARY:
-		return {}
-	return stored as Dictionary
-
-
-func default_capacity(tower_id: String) -> int:
-	var entry: Dictionary = get_tech_tower(tower_id)
-	var stored: Variant = entry.get("default_capacity", 1)
-	if typeof(stored) == TYPE_INT or typeof(stored) == TYPE_FLOAT:
-		return maxi(0, int(stored))
-	return 1
-
-
-func tech_track_ids(tower_id: String) -> Array[String]:
-	var ids: Array[String] = []
-	var tracks: Dictionary = _tech_tracks(tower_id)
-	var keys: Array = tracks.keys()
-	keys.sort()
-	var preferred: Array[String] = ["stats", "capacity", "skill", "evolution"]
-	for i in preferred.size():
-		var track_id: String = preferred[i]
-		if tracks.has(track_id):
-			ids.append(track_id)
-	for i in keys.size():
-		var track_id: String = str(keys[i])
-		if track_id.is_empty() or ids.has(track_id):
-			continue
-		ids.append(track_id)
-	return ids
-
-
-func tech_track(tower_id: String, track_id: String) -> Dictionary:
-	if track_id.is_empty():
-		return {}
-	var tracks: Dictionary = _tech_tracks(tower_id)
-	if not tracks.has(track_id):
-		return {}
-	var stored: Variant = tracks[track_id]
-	if typeof(stored) != TYPE_DICTIONARY:
-		return {}
-	return stored as Dictionary
-
-
-func tech_max_rank(tower_id: String, track_id: String) -> int:
-	var track: Dictionary = tech_track(tower_id, track_id)
-	var stored: Variant = track.get("max_rank", 0)
-	if typeof(stored) == TYPE_INT or typeof(stored) == TYPE_FLOAT:
-		return maxi(0, int(stored))
-	return _tech_ranks(tower_id, track_id).size()
-
-
-func tech_rank_entry(tower_id: String, track_id: String, rank: int) -> Dictionary:
-	if rank <= 0:
-		return {}
-	var ranks: Array = _tech_ranks(tower_id, track_id)
-	var index: int = rank - 1
-	if index < 0 or index >= ranks.size():
-		return {}
-	var stored: Variant = ranks[index]
-	if typeof(stored) != TYPE_DICTIONARY:
-		return {}
-	return stored as Dictionary
-
-
-func tech_rank_cost(tower_id: String, track_id: String, rank: int) -> int:
-	var entry: Dictionary = tech_rank_entry(tower_id, track_id, rank)
-	if entry.is_empty():
-		return -1
-	return maxi(0, int(entry.get("cost", 0)))
-
-
-func tech_stats_bonus(tower_id: String, ranks: int) -> Dictionary:
-	var damage_bonus: int = 0
-	var fire_rate_bonus: float = 0.0
-	var clamped: int = clampi(ranks, 0, tech_max_rank(tower_id, "stats"))
-	for rank in range(1, clamped + 1):
-		var entry: Dictionary = tech_rank_entry(tower_id, "stats", rank)
-		damage_bonus += int(entry.get("damage", 0))
-		fire_rate_bonus += float(entry.get("fire_rate", 0.0))
-	return {
-		"damage": damage_bonus,
-		"fire_rate": fire_rate_bonus,
-	}
-
-
-func _tech_tracks(tower_id: String) -> Dictionary:
-	var entry: Dictionary = get_tech_tower(tower_id)
-	var stored: Variant = entry.get("tracks", {})
-	if typeof(stored) != TYPE_DICTIONARY:
-		return {}
-	return stored as Dictionary
-
-
-func _tech_ranks(tower_id: String, track_id: String) -> Array:
-	var track: Dictionary = tech_track(tower_id, track_id)
-	var stored: Variant = track.get("ranks", [])
-	if typeof(stored) != TYPE_ARRAY:
-		return []
-	return stored as Array
-
-
-func get_incidents() -> Array:
-	var result: Array = []
-	for i in incidents.size():
-		var row: Variant = incidents[i]
-		if typeof(row) != TYPE_DICTIONARY:
-			continue
-		var event: Dictionary = row as Dictionary
-		result.append({
-			"text": str(event.get("text", "")),
-			"correct": str(event.get("correct", "")),
-			"wrong": str(event.get("wrong", "")),
-		})
-	return result
-
-
 func get_lesson(lesson_id: String) -> Dictionary:
 	if lesson_id.is_empty() or not lessons.has(lesson_id):
 		return {}
@@ -399,120 +240,6 @@ func get_all_lesson_ids() -> Array[String]:
 		if not lesson_id.is_empty():
 			ids.append(lesson_id)
 	return ids
-
-
-func get_all_tower_ids() -> Array[String]:
-	return _sorted_string_ids(towers.keys())
-
-
-func get_all_enemy_ids() -> Array[String]:
-	return _sorted_string_ids(enemies.keys())
-
-
-func _sorted_string_ids(raw_keys: Array) -> Array[String]:
-	var ids: Array[String] = []
-	for i in raw_keys.size():
-		var entry_id: String = str(raw_keys[i])
-		if not entry_id.is_empty():
-			ids.append(entry_id)
-	ids.sort()
-	return ids
-
-
-func _normalize_enemy(raw: Dictionary) -> Dictionary:
-	var hp_raw: Variant = raw.get("hp", raw.get("base_health", 3))
-	var hp: int = 3
-	if typeof(hp_raw) == TYPE_INT or typeof(hp_raw) == TYPE_FLOAT:
-		hp = maxi(1, int(hp_raw))
-	var speed_raw: Variant = raw.get("speed", 50.0)
-	var speed: float = 50.0
-	if typeof(speed_raw) == TYPE_INT or typeof(speed_raw) == TYPE_FLOAT:
-		speed = float(speed_raw)
-	var bounty_raw: Variant = raw.get("bounty", 1)
-	var bounty: int = 1
-	if typeof(bounty_raw) == TYPE_INT or typeof(bounty_raw) == TYPE_FLOAT:
-		bounty = maxi(0, int(bounty_raw))
-	var scale_raw: Variant = raw.get("scale", 1.0)
-	var visual_scale: float = 1.0
-	if typeof(scale_raw) == TYPE_INT or typeof(scale_raw) == TYPE_FLOAT:
-		visual_scale = maxf(0.5, float(scale_raw))
-	return {
-		"hp": hp,
-		"base_health": hp,
-		"speed": speed,
-		"color": _palette_color(str(raw.get("color", "RED")), Palette.RED),
-		"bounty": bounty,
-		"scale": visual_scale,
-	}
-
-
-func _normalize_tower(raw: Dictionary) -> Dictionary:
-	var damage_raw: Variant = raw.get("damage", 1)
-	var damage: int = 1
-	if typeof(damage_raw) == TYPE_INT or typeof(damage_raw) == TYPE_FLOAT:
-		damage = maxi(0, int(damage_raw))
-	var fire_rate_raw: Variant = raw.get("fire_rate", 1.0)
-	var fire_rate: float = 1.0
-	if typeof(fire_rate_raw) == TYPE_INT or typeof(fire_rate_raw) == TYPE_FLOAT:
-		fire_rate = float(fire_rate_raw)
-	var splash_raw: Variant = raw.get("splash_radius", raw.get("explosion_radius", 0.0))
-	var splash_radius: float = 0.0
-	if typeof(splash_raw) == TYPE_INT or typeof(splash_raw) == TYPE_FLOAT:
-		splash_radius = float(splash_raw)
-	var slow_factor_raw: Variant = raw.get("slow_factor", 1.0)
-	var slow_factor: float = 1.0
-	if typeof(slow_factor_raw) == TYPE_INT or typeof(slow_factor_raw) == TYPE_FLOAT:
-		slow_factor = float(slow_factor_raw)
-	var slow_duration_raw: Variant = raw.get("slow_duration", 0.0)
-	var slow_duration: float = 0.0
-	if typeof(slow_duration_raw) == TYPE_INT or typeof(slow_duration_raw) == TYPE_FLOAT:
-		slow_duration = float(slow_duration_raw)
-	var zone_slow_raw: Variant = raw.get("zone_slow", 1.0)
-	var zone_slow: float = 1.0
-	if typeof(zone_slow_raw) == TYPE_INT or typeof(zone_slow_raw) == TYPE_FLOAT:
-		zone_slow = float(zone_slow_raw)
-	var cost_raw: Variant = raw.get("cost", 0)
-	var cost: int = 0
-	if typeof(cost_raw) == TYPE_INT or typeof(cost_raw) == TYPE_FLOAT:
-		cost = maxi(0, int(cost_raw))
-	return {
-		"name": str(raw.get("name", "")),
-		"role": str(raw.get("role", "DPS")),
-		"damage": damage,
-		"fire_rate": fire_rate,
-		"color": _palette_color(str(raw.get("color", "CYAN")), Palette.CYAN),
-		"cost": cost,
-		"req_skill": str(raw.get("req_skill", "")),
-		"splash_radius": splash_radius,
-		"explosion_radius": splash_radius,
-		"slow_factor": slow_factor,
-		"slow_duration": slow_duration,
-		"zone_slow": zone_slow,
-	}
-
-
-func _palette_color(color_name: String, fallback: Color) -> Color:
-	match color_name.strip_edges().to_upper():
-		"RED":
-			return Palette.RED
-		"YELLOW":
-			return Palette.YELLOW
-		"ORANGE":
-			return Palette.ORANGE
-		"GREEN":
-			return Palette.GREEN
-		"CYAN":
-			return Palette.CYAN
-		"BLUE":
-			return Palette.BLUE_400
-		"PURPLE":
-			return Palette.PURPLE
-		"MAGENTA":
-			return Palette.MAGENTA
-		"GOLD":
-			return Palette.GOLD
-		_:
-			return fallback
 
 
 func _load_question_bank() -> void:
@@ -686,12 +413,7 @@ func _stage_question_target(stage_n: int, baseline: int) -> int:
 	var config: Dictionary = stored as Dictionary
 	if str(config.get("type", "")) == "summative":
 		return baseline
-	var waves_stored: Variant = config.get("waves", [])
-	var wave_count: int = 1
-	if typeof(waves_stored) == TYPE_ARRAY:
-		wave_count = maxi(1, (waves_stored as Array).size())
-	var questions_per_wave: int = maxi(1, int(config.get("questions_per_wave", 1)))
-	return maxi(baseline, wave_count * questions_per_wave)
+	return maxi(baseline, int(config.get("question_count", baseline)))
 
 
 func _content_question_key(question: Dictionary) -> String:
@@ -736,18 +458,6 @@ func _load_json_dict(file_path: String, target_dict: Dictionary) -> void:
 			push_error("ContentDB: Root is not a Dictionary in " + file_path)
 		return
 	target_dict.merge(data as Dictionary, true)
-
-
-func _load_json_array(file_path: String, target_array: Array) -> void:
-	var data: Variant = _parse_json_file(file_path)
-	if typeof(data) != TYPE_ARRAY:
-		if data != null:
-			push_error("ContentDB: Root is not an Array in " + file_path)
-		return
-	target_array.clear()
-	var raw: Array = data as Array
-	for i in raw.size():
-		target_array.append(raw[i])
 
 
 func _parse_json_file(file_path: String) -> Variant:

@@ -94,6 +94,33 @@ func save_game(sync_cloud: bool = true, defer_cloud: bool = false) -> void:
 	_sync_to_cloud()
 
 
+# Only remove known obsolete fields. Preserve unknown fields from newer clients.
+func _strip_retired_fields(data: Dictionary) -> bool:
+	var changed: bool = false
+	for key: String in ["unlocked_towers", "tech_ranks", "has_stateful_inspection", "tower_level"]:
+		if data.erase(key):
+			changed = true
+	if data.get("student") is Dictionary and (data.student as Dictionary).erase("tower_level"):
+		changed = true
+	return changed
+
+
+func _migrate_snapshot(path: String, data: Dictionary) -> void:
+	var target: String = ProjectSettings.globalize_path(path)
+	var temporary: String = target + ".migrating"
+	var file: FileAccess = FileAccess.open(temporary, FileAccess.WRITE)
+	if file == null:
+		push_warning("[SaveService] Migration deferred. Could not create temporary file.")
+		return
+	file.store_string(JSON.stringify(data, "", true, true))
+	file.flush()
+	var result: Error = file.get_error()
+	file.close()
+	if result != OK or DirAccess.rename_absolute(temporary, target) != OK:
+		DirAccess.remove_absolute(temporary)
+		push_warning("[SaveService] Could not migrate save. Retrying on next load.")
+
+
 func load_game(mark_upload_ready: bool = true) -> bool:
 	var path: String = _resolve_save_path()
 	if not FileAccess.file_exists(path):
@@ -118,6 +145,8 @@ func load_game(mark_upload_ready: bool = true) -> bool:
 	if not _looks_like_save(parsed):
 		push_error("[SaveService] Save file is not a player snapshot: " + path)
 		return false
+	if _strip_retired_fields(parsed):
+		_migrate_snapshot(path, parsed)
 	PlayerManager.apply_save_data(parsed)
 	if mark_upload_ready:
 		PlayerManager.note_existing_local_save()
@@ -240,6 +269,7 @@ func _extract_save_dict(json_string: String) -> Dictionary:
 	var save_dict: Dictionary = payload as Dictionary
 	if not _looks_like_save(save_dict):
 		return {}
+	_strip_retired_fields(save_dict)
 	return save_dict
 
 

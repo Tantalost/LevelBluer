@@ -167,12 +167,15 @@ func _test_entry_points() -> void:
 	var settings: Control = load("res://src/ui/screens/settings/settings_screen.tscn").instantiate()
 	root.add_child(settings)
 	settings.on_enter({})
-	var scroll: ScrollContainer = settings.get_node("SafeAreaContainer/ScreenLayout/ScrollContainer") as ScrollContainer
+	var scroll: ScrollContainer = settings._scroll
+	settings._select(3)
 	await settle()
-	scroll.scroll_vertical = 10000
+	check(settings._logout_button.is_visible_in_tree() and scroll.get_global_rect().encloses(settings._logout_button.get_global_rect()), "Logout reachable under Account")
+	settings._select(4)
 	await settle()
-	check(root.get_visible_rect().encloses(settings._feedback_button.get_global_rect()) and settings._feedback_button.get_global_rect().end.y <= scroll.get_global_rect().position.y, "Settings feedback stays in the fixed header while scrolling")
-	check(root.get_visible_rect().encloses(settings._logout_button.get_global_rect()) and settings._logout_button.get_global_rect().position.y >= scroll.get_global_rect().end.y, "Logout stays in the fixed footer while scrolling")
+	scroll.ensure_control_visible(settings._feedback_button)
+	await settle()
+	check(settings._feedback_button.is_visible_in_tree() and scroll.get_global_rect().encloses(settings._feedback_button.get_global_rect()), "Feedback reachable under Extras")
 	if "--render" in OS.get_cmdline_user_args():
 		await RenderingServer.frame_post_draw
 		root.get_texture().get_image().save_png("res://.godot/feedback_settings_entry.png")
@@ -181,28 +184,11 @@ func _test_entry_points() -> void:
 	root.get_node("Router").request_back()
 	await settle()
 	check(not settings.has_node("StudentFeedback"), "System back closes modal, not the underlying screen")
-	settings.free()
-	var overlay: CanvasLayer = load("res://src/ui/screens/victory/base_defeat_overlay.gd").new()
-	root.add_child(overlay)
-	for won: bool in [false, true]:
-		overlay.configure({"module_id": "mod_01", "stage": 3, "won": won})
-		overlay.finish_reveal()
-		await settle()
-		check(overlay._feedback_button.visible, "Both results expose feedback after reveal")
-		check(not overlay._feedback_button.get_global_rect().intersects(overlay._stage.get_global_rect()), "Feedback shortcut does not overlap stage heading")
-		if "--render" in OS.get_cmdline_user_args():
-			await RenderingServer.frame_post_draw
-			root.get_texture().get_image().save_png("res://.godot/feedback_result_%s.png" % str(won))
-		overlay._feedback_button.pressed.emit()
-		check(overlay.get_node("StudentFeedback").context.won == won, "Results capture the correct outcome")
-		overlay.get_node("StudentFeedback").free()
-	overlay.free()
-	var legacy: Control = load("res://src/ui/screens/victory/victory_screen.tscn").instantiate()
-	root.add_child(legacy)
-	legacy.on_enter({"module_id": "mod_02", "stage": 4, "won": true})
+	var router: Node = root.get_node("Router")
+	check(not router.SCREENS.has(&"victory"), "Feedback no longer depends on a combat result route")
+	settings._feedback_button.pressed.emit()
 	await settle()
-	check(root.get_visible_rect().encloses(legacy._feedback_button.get_global_rect()), "Legacy result shortcut remains reachable")
-	legacy._feedback_button.pressed.emit()
-	check(legacy.has_node("StudentFeedback"), "Legacy result opens shared form")
-	check(legacy._feedback_context.stage == 4, "Legacy results capture stage context")
-	legacy.free()
+	check(settings.has_node("StudentFeedback"), "Feedback opens again after closing with Back")
+	var reopened: Control = settings.get_node("StudentFeedback")._panel
+	check(root.get_visible_rect().encloses(reopened.get_global_rect()), "Reopened form fits the current viewport")
+	settings.free()

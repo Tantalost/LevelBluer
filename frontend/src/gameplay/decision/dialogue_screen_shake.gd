@@ -3,7 +3,7 @@ extends RefCounted
 ## One generic, reusable screen-shake helper for decision-story dialogue
 ## scenes (see DialogueEmotion.shake_profile). This only ever shakes the
 ## Control passed in by the caller — the dialogue panel itself — never a
-## Tower Defense camera or any other gameplay node.
+## camera or any other gameplay node.
 ##
 ## Safe to call once per dialogue line: any shake already running on `node`
 ## is cancelled and its position restored before the new one (if any) starts,

@@ -67,102 +67,6 @@ static func line(canvas: Control, copy: String, area: Rect2, pixels: int, color:
 	point.y += (area.size.y-font.get_height(pixels))*0.5+font.get_ascent(pixels)
 	canvas.draw_string(font,point.round(),copy,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels,color)
 
-# Temporary artwork on TransitionManager's input veil. Both directions sample
-# the same motion. The navigation callback runs when the artwork fills the view.
-class Passage extends Control:
-	var progress: float = 0.0:
-		set(value):
-			progress = value
-			queue_redraw()
-	var origin: Rect2
-	var icon: IntelPixelIcon
-	var shear: float
-
-	func _init(source: Control) -> void:
-		mouse_filter = MOUSE_FILTER_IGNORE
-		origin = source.get_global_rect()
-		if source is IntelPixelIcon:
-			icon = IntelPixelIcon.new()
-			icon.kind = source.kind
-			icon.ink_override = NAVY
-			icon.size = Vector2.ONE * 128
-			add_child(icon)
-		elif source is HudGeoButton:
-			shear = source.shear
-
-	func _draw() -> void:
-		if size.x <= 0 or size.y <= 0: return
-		if icon == null:
-			_draw_ribbon()
-		else:
-			_draw_signal()
-
-	func _draw_ribbon() -> void:
-		var spread: float = smoothstep(0.0, 0.49, progress)
-		var slide: float = smoothstep(0.5, 1.0, progress)
-		var full: Rect2 = Rect2(-size.x * 0.34, -8, size.x * 1.68, size.y + 16)
-		var area: Rect2 = Rect2(origin.position.lerp(full.position, spread), origin.size.lerp(full.size, spread))
-		area.position.x += size.x * 1.42 * slide
-		var cut: float = lerpf(minf(shear, origin.size.x * 0.35), size.x * 0.27, spread)
-		var tip: float = lerpf(origin.size.y, cut, spread)
-		var p: Vector2 = area.position
-		var q: Vector2 = area.end
-		var edge: PackedVector2Array = [
-			Vector2(p.x + cut * 0.5 * spread, p.y + area.size.y * 0.5), Vector2(p.x + cut, p.y),
-			Vector2(q.x, p.y), Vector2(q.x - tip, q.y), Vector2(p.x + cut * (1.0 - spread), q.y)
-		]
-		draw_colored_polygon(edge, BLUE)
-		edge.append(edge[0])
-		draw_polyline(edge, CYAN, 3.0 + 12.0 * spread)
-		# Echo the halftone and parallel edges of the live Journey backdrop.
-		var unit: float = area.size.y / 42.0
-		for row: int in 9:
-			for col: int in 15 - row:
-				var pos: Vector2 = Vector2(q.x - tip * 0.39 - unit * (col + row * 0.5), p.y + unit * (row + 1))
-				var dot: float = unit * (0.37 - (row + col) * 0.021)
-				draw_circle(pos, dot, Color("1643C0"), 8)
-				draw_circle(area.get_center() * 2.0 - pos, dot, Color("1643C0"), 8)
-		for i: int in 3:
-			var stripe: float = area.size.x * (0.019 + 0.023 * i)
-			var band: Rect2 = Rect2(p.x + stripe, p.y, cut + 4.0 + 7.0 * spread, area.size.y)
-			LessonsScreen.ribbon(self, band, cut, ICE if i == 0 else Color("1643C0"))
-		var panel: Rect2 = area.grow_individual(-tip, 0, -tip, 0)
-		var pixels: int = roundi(minf(size.y * 0.19, area.size.y * 0.46))
-		var shadow: Rect2 = Rect2(panel.position + Vector2(0.46, 0.38) * unit, panel.size)
-		LessonsScreen.line(self, "LESSONS", shadow, pixels, Color("103CCB"), true)
-		LessonsScreen.line(self, "LESSONS", panel, pixels, CREAM, true)
-
-	func _draw_signal() -> void:
-		var expand: float = smoothstep(0.0, 0.49, progress)
-		var reveal: float = smoothstep(0.50, 1.0, progress)
-		var point: Vector2 = origin.get_center().lerp(size * 0.5, expand)
-		var radius: float = size.length() * 0.52
-		var outside: float = radius * expand
-		var inside: float = radius * reveal
-		if reveal == 0.0:
-			if outside > 0.0: draw_circle(point, outside, NAVY)
-		else:
-			# An expanding aperture uncovers the live map or module opening.
-			var thickness: float = radius + 4.0 - inside
-			draw_arc(point, inside + thickness * 0.5, 0.0, TAU, 128, NAVY, thickness)
-		var rim: float = outside if reveal == 0.0 else inside
-		if rim > 1.0:
-			draw_arc(point, rim, 0, TAU, 96, CYAN, 5.0)
-		var unit: float = minf(size.y, size.x * 0.57)
-		var disc: float = lerpf(origin.size.y * 0.5, unit * 0.165, expand) * (1.0 - smoothstep(0.5, 0.69, progress))
-		icon.visible = disc > 3
-		if not icon.visible: return
-		draw_circle(point, disc, CYAN)
-		var spin: float = progress * PI
-		for i: int in 6:
-			var angle: float = spin + i * TAU / 6.0
-			draw_arc(point, disc * 1.22, angle, angle + 0.76, 16, BLUE, disc * 0.055)
-			draw_circle(point + Vector2.from_angle(-spin + i * TAU / 6.0) * disc * 1.46, disc * 0.045, CREAM)
-		# The icon atlas reserves empty pixel rows below each glyph.
-		var baseline: float = 2.5 if icon.kind in [IntelPixelIcon.Kind.ENVELOPE, IntelPixelIcon.Kind.BADGE] else 1.0 if icon.kind == IntelPixelIcon.Kind.FOLDER else 2.0
-		icon.scale = Vector2.ONE * disc * 1.22 / icon.size.x
-		icon.position = point - Vector2(64, 64 - baseline * 8 * expand) * icon.scale
-
 class JourneyBackdrop extends Control:
 	var number: String = "01"
 	var phase: float = 0.0
@@ -497,7 +401,7 @@ func _open_school_content() -> void:
 func on_enter(_args: Dictionary) -> void:
 	_journey_backdrop.set_process(true)
 	_refresh_list_ui()
-	if not SettingsService.reduced_motion:
+	if not SettingsService.reduced_motion and not _args.get("desk", false):
 		_entry_pending = _stage.size.y<=0
 		if not _entry_pending: _sweep(true)
 
@@ -505,11 +409,6 @@ func on_resume() -> void:
 	_journey_backdrop.set_process(true)
 	# Pretest results explicitly route to the player. Returning here only refreshes access.
 	_refresh_list_ui(true)
-
-func settle_entry() -> void:
-	_entry_pending = false
-	_stop_transition()
-	_layout()
 
 func _refresh_list_ui(show_unlock: bool = false) -> void:
 	var unlocked_index: int = -1
@@ -723,6 +622,5 @@ func _on_open_pressed() -> void:
 	if _tile.disabled or not _is_unlocked(_selected_index):
 		return
 	var id: String = _module_id(_selected_index)
-	var symbol: IntelPixelIcon = (_cards[_selected_index] as ModuleTab).symbol
 	var args: Dictionary = {"module_id": id, "review": _is_complete(_selected_index), "module_opening": true}
-	Router.push_lesson_page(module_entry(id), args, symbol)
+	Router.push(module_entry(id), args)

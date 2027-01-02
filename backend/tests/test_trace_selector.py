@@ -15,9 +15,6 @@ MODULE_SKILLS = {
 }
 AT_RISK = 0.40
 PROFICIENT = 0.70
-LEVEL_MANAGER = (
-    Path(__file__).resolve().parents[2] / "frontend/src/gameplay/level_manager.gd"
-)
 PLAYER_MANAGER = (
     Path(__file__).resolve().parents[2] / "frontend/src/autoload/player_manager.gd"
 )
@@ -242,14 +239,13 @@ class TraceSelectorTest(unittest.TestCase):
         self.assertEqual(restored["mod_01"], [])
 
     def test_gdscript_no_longer_randomly_disables_preferred_difficulty(self):
-        source = LEVEL_MANAGER.read_text(encoding="utf-8")
-        self.assertNotIn("if not chase_weak and randf() > 0.5:", source)
-        self.assertIn("func _pick_adaptive_question() -> Dictionary:", source)
-        self.assertIn("PlayerManager.preferred_difficulty(skill_id)", source)
-        self.assertIn("[TRACE SELECT]", source)
-        self.assertIn("[TRACE EXAM]", source)
-        self.assertIn("review_missed", source)
+        screens = PLAYER_MANAGER.parents[1] / "ui/screens/intel"
+        for name in ("lesson_player_screen.gd", "lesson_post_quiz.gd"):
+            source = (screens / name).read_text(encoding="utf-8")
+            self.assertIn("account.preferred_difficulty(", source)
+            self.assertNotIn("if not chase_weak and randf() > 0.5:", source)
         player = PLAYER_MANAGER.read_text(encoding="utf-8")
+        self.assertIn("preferred_difficulty_for_probability(get_mastery(skill_id))", player)
         self.assertIn("trace_seen_by_module", player)
         self.assertIn("func record_trace_result(", player)
         self.assertIn("func get_trace_seen(", player)

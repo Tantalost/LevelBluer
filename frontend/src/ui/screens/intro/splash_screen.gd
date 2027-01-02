@@ -8,7 +8,7 @@ const ART_COUNT: int = 10
 const ART_URL: String = "https://res.cloudinary.com/nfd5bhkz/image/upload/w_1280,q_82,f_webp/levelblue_loading_story_%02d_v1.webp"
 const ART_CACHE: String = "user://levelblue_loading_story_%02d_v1.webp"
 const ART_HISTORY: String = "user://loading_story_last.cfg"
-const TIP_KEYS: Array[String] = ["TIP_UPGRADE_DEFENSES", "TIP_CHECK_SENDER", "TIP_HOVER_LINK", "TIP_URGENCY_IS_A_TELL", "TIP_NEVER_SHARE_OTP"]
+const TIP_KEYS: Array[String] = ["TIP_VERIFY_REQUEST", "TIP_CHECK_SENDER", "TIP_HOVER_LINK", "TIP_URGENCY_IS_A_TELL", "TIP_NEVER_SHARE_OTP"]
 
 @onready var _progress: ProgressBar = %ProgressBar
 @onready var _status: Label = %StatusLabel
@@ -303,7 +303,7 @@ func _show_ready(token: int) -> void:
 	_progress.value = 100.0
 	_percent.text = "100%"
 	_set_activity(false)
-	_headline.text = "DEFENSES ONLINE"
+	_headline.text = "SYSTEM ONLINE"
 	AudioManager.play_sfx("loading_ready")
 	var offline: Dictionary = _offline_status()
 	if bool(offline.get("offline_ready", false)):

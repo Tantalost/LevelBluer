@@ -1,7 +1,7 @@
 {
 	"ports_basics": {
 		"title": "Network Ports",
-		"body": "[b]A port is a numbered doorway on a host.[/b]\n\nTCP and UDP multiplex services with 16-bit port numbers (0–65535). Well-known ports 0–1023 are reserved: 22 SSH, 53 DNS, 80 HTTP, 443 HTTPS, 3389 RDP.\n\nIn Level Blue, hostile packets are traffic aimed at a service. Closing unused ports shrinks the attack surface. Your towers are controls on those doors — they inspect, delay, or drop traffic before it reaches the keep.\n\n[b]Remember:[/b] a listening port is an invitation. If you do not need the service, do not expose the port.",
+		"body": "[b]A port is a numbered doorway on a host.[/b]\n\nTCP and UDP multiplex services with 16-bit port numbers (0–65535). Well-known ports 0–1023 are reserved: 22 SSH, 53 DNS, 80 HTTP, 443 HTTPS, 3389 RDP.\n\nClosing unused ports reduces the number of services exposed to incoming traffic.\n\n[b]Remember:[/b] a listening port is an invitation. If you do not need the service, do not expose the port.",
 		"skill_tag": "ports"
 	},
 	"firewalls_intro": {

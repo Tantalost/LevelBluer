@@ -31,6 +31,9 @@ func music_voices() -> int:
 func _run() -> void:
 	audio = root.get_node("AudioManager")
 	settings = root.get_node("SettingsService")
+	# Use bundled fallback tracks on an offline device.
+	for bank: Dictionary in [audio.LEARNING_TRACKS, audio.STORY_TRACKS]:
+		for key: String in bank: audio._learning_retry_after[key] = Time.get_ticks_msec() + 60000
 	var old: Array = [settings.music_enabled, settings.sound_enabled, settings.music_volume, settings.sfx_volume, settings.master_volume, settings.dialogue_blips_enabled, settings.text_speed]
 	settings.music_enabled = true
 	settings.sound_enabled = true
@@ -83,15 +86,20 @@ func _run() -> void:
 	audio._on_screen_changed(&"dashboard")
 	audio._on_screen_changed(&"lesson_player")
 	await wait(1.7)
-	check(audio.bgm_player.stream == audio._tracks.lesson_focus and music_voices() == 1, "Final route wins without stacked music")
+	check(audio.bgm_player.stream == audio._tracks.get("lesson_focus", audio._tracks.study) and music_voices() == 1, "Final route wins without stacked music")
 	audio._on_screen_changed(&"codex")
 	await wait(.8)
-	check(audio.bgm_player.stream == audio._tracks.study, "Codex retains its original study music")
-	var position: float = audio.bgm_player.get_playback_position()
+	check(audio.bgm_player.stream == audio._tracks.get("story_mystery", audio._tracks.hearing_decision), "Codex selects mystery music or its offline fallback")
 	audio._on_screen_changed(&"module_intro")
+	await wait(0.8)
+	var position: float = audio.bgm_player.get_playback_position()
+	audio._on_screen_changed(&"survey_chapter")
 	await wait()
 	check(audio.bgm_player.stream == audio._tracks.study and music_voices() == 1, "Module prologue uses restrained study music")
 	check(audio.bgm_player.get_playback_position() >= position, "Shared study loop does not restart")
+	check(is_equal_approx(audio.bgm_player.volume_linear, 0.50), "Prologue keeps music below narration")
+	audio._on_screen_changed(&"dashboard")
+	await wait(0.8)
 	# Rapid target changes must cancel old fade callbacks and stop the unused deck.
 	audio.play_bgm(audio._tracks.hub, 0.2)
 	await wait(0.05)
@@ -113,7 +121,7 @@ func _run() -> void:
 	settings.music_enabled = true
 	audio._apply_buses()
 	await wait(0.8)
-	check(audio.bgm_player.stream == audio._tracks.lesson_focus and music_voices() == 1, "Unmute uses latest screen's track")
+	check(audio.bgm_player.stream == audio._tracks.get("lesson_focus", audio._tracks.study) and music_voices() == 1, "Unmute uses latest screen's track")
 	settings.music_volume = 25
 	audio._apply_buses()
 	check(is_equal_approx(db_to_linear(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("BGM"))), 0.25), "Independent music volume uses the BGM bus")
@@ -194,22 +202,26 @@ func _run() -> void:
 	var panel: Control = scene.instantiate()
 	root.add_child(panel)
 	panel.on_enter({})
-	check(panel._music_slider.value == settings.music_volume, "Music slider reflects saved preferences")
-	check(panel._dialogue_toggle.button_pressed == settings.dialogue_blips_enabled, "Dialogue toggle reflects preferences without saving")
+	panel._select(1)
+	var music_slider: HSlider = panel._fields.music_volume.get_child(0)
+	var music_val: Label = panel._fields.music_volume.get_child(1)
+	var dialogue_toggle: Button = panel._fields.dialogue_blips_enabled.get_child(1)
+	check(music_slider.value == settings.music_volume, "Music slider reflects saved preferences")
+	check(dialogue_toggle.button_pressed == settings.dialogue_blips_enabled, "Dialogue toggle reflects preferences without saving")
 	for dimensions: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
 		root.size = dimensions
 		await wait()
 		var scroll: ScrollContainer = panel.get_node("SafeAreaContainer/ScreenLayout/ScrollContainer") as ScrollContainer
-		scroll.ensure_control_visible(panel._music_slider)
+		scroll.ensure_control_visible(music_slider)
 		await wait()
 		var physical_scale: float = root.get_final_transform().get_scale().y
-		check(scroll.get_global_rect().grow(1).encloses(panel._music_slider.get_global_rect()), "Music slider reachable in landscape: %s / %s / %s" % [dimensions, scroll.get_global_rect(), panel._music_slider.get_global_rect()])
-		check(panel._music_slider.size.y * physical_scale >= 48.0, "Music slider retains a 48px touch target")
-		check(panel._music_val.get_theme_font_size("font_size") * physical_scale >= 16.0, "Music volume label remains readable")
-		scroll.ensure_control_visible(panel._dialogue_toggle)
+		check(scroll.get_global_rect().grow(1).encloses(music_slider.get_global_rect()), "Music slider reachable in landscape: %s / %s / %s" % [dimensions, scroll.get_global_rect(), music_slider.get_global_rect()])
+		check(music_slider.size.y * physical_scale >= 48.0, "Music slider retains a 48px touch target")
+		check(music_val.get_theme_font_size("font_size") * physical_scale >= 16.0, "Music volume label remains readable")
+		scroll.ensure_control_visible(dialogue_toggle)
 		await wait()
-		check(scroll.get_global_rect().grow(1).encloses(panel._dialogue_toggle.get_global_rect()), "Dialogue toggle reachable: %s / %s" % [scroll.get_global_rect(), panel._dialogue_toggle.get_global_rect()])
-		check(panel._dialogue_toggle.size.y * physical_scale >= 48.0, "Dialogue toggle retains touch size")
+		check(scroll.get_global_rect().grow(1).encloses(dialogue_toggle.get_global_rect()), "Dialogue toggle reachable: %s / %s" % [scroll.get_global_rect(), dialogue_toggle.get_global_rect()])
+		check(dialogue_toggle.size.y * physical_scale >= 48.0, "Dialogue toggle retains touch size")
 		if "--render" in OS.get_cmdline_user_args():
 			await RenderingServer.frame_post_draw
 			root.get_texture().get_image().save_png("res://.godot/audio_settings_%dx%d.png" % [dimensions.x, dimensions.y])

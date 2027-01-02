@@ -7,7 +7,6 @@ signal sync_progress(done: int, total: int, status: String)
 
 const DB_PATH := "user://levelblue_assets"
 const ASSETS_DIR := "user://assets"
-const BUNDLED_DIR := "res://assets/enemies"
 const CLOUD_ROOT := "https://res.cloudinary.com/nfd5bhkz/image/upload"
 const CATALOG_REV := "npc-expr-1"
 const HANDLER_EXPRESSIONS: Array[String] = [
@@ -17,9 +16,6 @@ const HANDLER_EXPRESSIONS: Array[String] = [
 ]
 const DOWNLOAD_TIMEOUT_SEC := 15.0
 const BODY_SIZE_LIMIT := 8 * 1024 * 1024
-const WALK_FPS := 8.0
-const INDUSTRIAL_ATLAS_RESOURCE := "res://assets/gameplay/isometric/industrial_atlas_texture.tres"
-const DEATH_FPS := 10.0
 ## Backoff for URLs the CDN answered with a permanent 4xx; keyed by asset and exact URL,
 ## so a new catalog URL or version is requested immediately.
 const RETRY_STATE_PATH := "user://asset_retry.cfg"
@@ -31,16 +27,12 @@ const BUNDLED_ESSENTIAL_DIR := "res://assets/bundled"
 ## Keep false until every ESSENTIAL_BUNDLE file is imported under BUNDLED_ESSENTIAL_DIR;
 ## enabling it earlier blocks launch for students without a complete cache.
 const ESSENTIAL_GATE_ENABLED := false
-const REQUIRED_CHARACTERS: PackedStringArray = ["hacker", "ransomware", "phisherman"]
-const CHARACTER_SHEETS: PackedStringArray = ["walk_side", "walk_top", "death_side", "death_top"]
 ## Art needed to reach the dashboard and play Module 1 offline, served from the APK.
 ## Values are the Cloudinary versions the bundled files were exported from.
 const ESSENTIAL_BUNDLE: Dictionary[String, String] = {
 	"ui_logo": "1788336656", "ui_intro": "1788338103", "ui_intro_preview": "1788338998", "ui_background": "1788336648",
 	"ui_dashboard": "1788336649", "ui_dashboard_scenic": "1789109666", "ui_dashboard_pvp": "1791049225",
 	"ui_pfp": "1788336662", "ui_setting": "1788336659",
-	"ui_pause": "1788336657", "ui_speedup": "1788336660",
-	"ui_heart_full": "1788336650", "ui_heart_half": "1788336652", "ui_heart_empty": "1788336648",
 	"ui_avatar_byte_bot": "1791177053", "ui_avatar_cyber_cat": "1791177071", "ui_avatar_commander": "1791177054",
 	"ui_avatar_operative": "1791177072", "ui_avatar_neon_fox": "1791177084", "ui_avatar_circuit_owl": "1791177053",
 	"ui_avatar_glitch_ghost": "1791177069", "ui_avatar_pixel_bunny": "1791177053", "ui_avatar_cyber_axolotl": "1791177067",
@@ -50,10 +42,6 @@ const ESSENTIAL_BUNDLE: Dictionary[String, String] = {
 	"npc_eye_rolling": "1788689626", "npc_calm": "1788689625", "npc_cry": "1788689626", "npc_discomfort": "1788689626",
 	"npc_embarrassment": "1788689626", "npc_doubt": "1788689626", "npc_awkwardness": "1788689625",
 	"npc_disgust": "1788689625", "npc_aggression": "1788689625", "npc_astonishment": "1788689625",
-	"tower_basic_node_base": "1788769625", "tower_basic_node_head": "1788769626", "tower_basic_node_atlas": "1788769625",
-	"map_industrial_atlas": "1788939071", "home_base_clean": "1788938897", "home_base_cracked": "1788938898",
-	"home_base_critical": "1788938907", "enemy_spawn_broken_pc": "1788938897",
-	"map_module_1_stage_1": "1788767750", "map_module_1_stage_2": "1788938879", "map_module_1_stage_3": "1788938879",
 }
 ## Catalog art no current screen references; still downloaded, never counted for offline readiness.
 const OFFLINE_EXCLUDED: PackedStringArray = ["ui_loading", "ui_module1_morning_comic", "story_portrait_alex", "story_portrait_mia", "story_portrait_ms_reyes"]
@@ -81,7 +69,6 @@ var _invalidations: int = 0
 var _essential_gate_enabled: bool = ESSENTIAL_GATE_ENABLED
 var _catalog_index: Dictionary = {}
 var _textures: Dictionary = {}
-var _character_frames: Dictionary = {}
 var _online: bool = false
 var _network_blocked: bool = false
 var _sync_done: int = 0
@@ -129,9 +116,6 @@ func ensure_ready() -> void:
 		await sync_finished
 	elif not (_synced and _last_sync_ok):
 		await sync_catalog()
-	var playable: PackedStringArray = playable_characters()
-	for i in playable.size():
-		get_character_sprite_frames(playable[i])
 	await get_tree().process_frame
 
 
@@ -142,7 +126,6 @@ func sync_catalog() -> void:
 	_syncing = true
 	_network_blocked = false
 	_online = false
-	_character_frames.clear()
 	_ensure_assets_dir()
 	_sync_downloads = 0
 	_retry_state = null
@@ -256,10 +239,6 @@ func get_texture(asset_id: String) -> Texture2D:
 	var texture: Texture2D = null if prefer_bundle else _load_cached_texture(asset_id, local_path)
 	if texture == null:
 		texture = _load_bundled_texture(asset_id)
-		if texture != null and asset_id == "map_industrial_atlas":
-			var shared: ImageTexture = load(INDUSTRIAL_ATLAS_RESOURCE) as ImageTexture
-			shared.set_image(texture.get_image())
-			texture = shared
 	if texture == null and prefer_bundle:
 		texture = _load_cached_texture(asset_id, local_path)
 	if texture != null:
@@ -290,41 +269,16 @@ func bind_texture(target: CanvasItem, asset_id: String) -> void:
 		sprite.texture = texture
 
 
-func has_hacker_sprites() -> bool:
-	return has_character_sprites("hacker")
-
-
-func has_character_sprites(character_id: String) -> bool:
-	return get_character_walk(character_id, true) != null or get_character_walk(character_id, false) != null
-
-
-func playable_characters() -> PackedStringArray:
-	var ids: PackedStringArray = PackedStringArray(["hacker", "ransomware", "phisherman"])
-	var playable: PackedStringArray = PackedStringArray()
-	for i in ids.size():
-		if has_character_sprites(ids[i]):
-			playable.append(ids[i])
-	return playable
-
-
-func pick_random_character() -> String:
-	var playable: PackedStringArray = playable_characters()
-	if playable.is_empty():
-		return ""
-	return playable[randi() % playable.size()]
-
-
 func has_required_gameplay_assets() -> bool:
 	if _essential_gate_enabled:
 		return has_essential_assets()
-	return not playable_characters().is_empty()
+	return true
 
 
 func is_essential_asset(asset_id: String) -> bool:
 	return _essential_bundle().has(asset_id)
 
 
-## Strict gate: every essential image and all enemy sheets resolve from the bundle or cache.
 ## Read-only: no decoding, hashing or cache changes.
 func has_essential_assets() -> bool:
 	for asset_id: String in _required_asset_ids():
@@ -378,109 +332,8 @@ func get_offline_status() -> Dictionary:
 	}
 
 
-func get_character_walk(character_id: String, side: bool) -> Texture2D:
-	var primary: String = "%s_walk_side" % character_id if side else "%s_walk_top" % character_id
-	var fallback: String = "%s_walk_top" % character_id if side else "%s_walk_side" % character_id
-	var texture: Texture2D = get_texture(primary)
-	if texture != null:
-		return texture
-	return get_texture(fallback)
-
-
-func get_character_death(character_id: String, side: bool) -> Texture2D:
-	var primary: String = "%s_death_side" % character_id if side else "%s_death_top" % character_id
-	var fallback: String = "%s_death_top" % character_id if side else "%s_death_side" % character_id
-	var texture: Texture2D = get_texture(primary)
-	if texture != null:
-		return texture
-	var walk: Texture2D = get_character_walk(character_id, side)
-	if walk != null:
-		return walk
-	return get_texture(fallback)
-
-
-func get_hacker_walk(side: bool) -> Texture2D:
-	return get_character_walk("hacker", side)
-
-
-func get_hacker_death(side: bool) -> Texture2D:
-	return get_character_death("hacker", side)
-
-
-func get_hacker_sprite_frames() -> SpriteFrames:
-	return get_character_sprite_frames("hacker")
-
-
-func get_character_sprite_frames(character_id: String) -> SpriteFrames:
-	if character_id.is_empty():
-		return null
-	if _character_frames.has(character_id):
-		var cached: Variant = _character_frames[character_id]
-		return cached as SpriteFrames
-	if not has_character_sprites(character_id):
-		return null
-	var frames := SpriteFrames.new()
-	if frames.has_animation(&"default"):
-		frames.remove_animation(&"default")
-	_add_sheet_animation(frames, &"walk_side", get_character_walk(character_id, true), true, WALK_FPS)
-	_add_sheet_animation(frames, &"walk_top", get_character_walk(character_id, false), false, WALK_FPS)
-	_add_sheet_animation(frames, &"death_side", get_character_death(character_id, true), true, DEATH_FPS)
-	_add_sheet_animation(frames, &"death_top", get_character_death(character_id, false), false, DEATH_FPS)
-	if not frames.has_animation(&"walk_side") and not frames.has_animation(&"walk_top"):
-		return null
-	_character_frames[character_id] = frames
-	return frames
-
-
-func _hacker_catalog() -> Array[Dictionary]:
-	return _character_sheet_catalog("hacker", "assets/enemies/hacker", [
-		["walk_side", "HACKER side-walking"],
-		["walk_top", "HACKER top-down walking"],
-		["death_side", "HACKER side-death"],
-		["death_top", "HACKER top-down death"],
-	])
-
-
 func _gameplay_catalog() -> Array[Dictionary]:
 	var catalog: Array[Dictionary] = []
-	catalog.append_array(_map_environment_catalog())
-	catalog.append(_catalog_entry(
-		"map_module_1_stage_1",
-		"Module 1 Stage 1 map",
-		"image",
-		"https://res.cloudinary.com/nfd5bhkz/image/upload/v1788767750/module_1_stage_1_25d_baked.png",
-	))
-	catalog.append(_catalog_entry(
-		"tower_basic_node_base",
-		"Basic Node armored base",
-		"image",
-		"https://res.cloudinary.com/nfd5bhkz/image/upload/v1788769625/basic_node_base_v1.png",
-	))
-	catalog.append(_catalog_entry(
-		"tower_basic_node_head",
-		"Basic Node rotating head",
-		"image",
-		"https://res.cloudinary.com/nfd5bhkz/image/upload/v1788769626/basic_node_head_v2.png",
-	))
-	catalog.append(_catalog_entry(
-		"tower_basic_node_atlas",
-		"Basic Node effects atlas",
-		"image",
-		"https://res.cloudinary.com/nfd5bhkz/image/upload/v1788769625/basic_node_atlas_v1.png",
-	))
-	catalog.append_array(_hacker_catalog())
-	catalog.append_array(_character_sheet_catalog("ransomware", "assets/enemies/Ransomware", [
-		["walk_side", "RANSOMWARE side-walking"],
-		["walk_top", "RANSOMWARE top-down walking"],
-		["death_side", "RANSOMWARE side-death"],
-		["death_top", "RANSOMWARE top-down death"],
-	]))
-	catalog.append_array(_character_sheet_catalog("phisherman", "assets/enemies/phisherman", [
-		["walk_side", "PHISHERMAN side-walking"],
-		["walk_top", "PHISHERMAN top-down walking"],
-		["death_side", "PHISHERMAN side-death"],
-		["death_top", "PHISHERMAN top-down death"],
-	]))
 	catalog.append_array(_ui_catalog())
 	catalog.append_array(_school_story_catalog())
 	catalog.append_array(_college_story_catalog())
@@ -561,19 +414,6 @@ func _school_story_catalog() -> Array[Dictionary]:
 	return catalog
 
 
-func _map_environment_catalog() -> Array[Dictionary]:
-	# Only the packed runtime atlas is valid for these fixed tile crop coordinates.
-	return [
-		_catalog_entry("map_industrial_atlas", "Industrial isometric runtime atlas", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788939071/industrial_atlas.png"),
-		_catalog_entry("home_base_clean", "Home base / full health", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788938897/home_base_clean_v1.png"),
-		_catalog_entry("home_base_cracked", "Home base / damaged", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788938898/home_base_cracked_v1.png"),
-		_catalog_entry("home_base_critical", "Home base / critical and destruction", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788938907/home_base_critical_v1.png"),
-		_catalog_entry("enemy_spawn_broken_pc", "Enemy spawn / broken PC", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788938897/enemy_spawn_broken_pc_v1.png"),
-		_catalog_entry("map_module_1_stage_2", "Module 1 Stage 2 map", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788938879/module_1_stage_2_25d_baked.png"),
-		_catalog_entry("map_module_1_stage_3", "Module 1 Stage 3 map", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788938879/module_1_stage_3_25d_baked.png"),
-	]
-
-
 func _ui_catalog() -> Array[Dictionary]:
 	return [
 		_catalog_entry("opening_v2_john", "Opening / john", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1794511459/levelblue/opening_v2/20261112/john_distress_v1.png"),
@@ -616,11 +456,6 @@ func _ui_catalog() -> Array[Dictionary]:
 		_catalog_entry("ui_loading", "Loading mark", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788336655/loading.png"),
 		_catalog_entry("ui_pfp", "Profile portrait", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788336662/tempo_pfp.jpg"),
 		_catalog_entry("ui_setting", "Settings icon", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788336659/setting.png"),
-		_catalog_entry("ui_pause", "Pause icon", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788336657/pause.png"),
-		_catalog_entry("ui_speedup", "Speed icon", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788336660/speedup.png"),
-		_catalog_entry("ui_heart_full", "HP full", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788336650/fullheart.png"),
-		_catalog_entry("ui_heart_half", "HP half", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788336652/halfheart.png"),
-		_catalog_entry("ui_heart_empty", "HP empty", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788336648/emptyheart.png"),
 		_catalog_entry("npc_thoughtfulness", "NPC thoughtfulness", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788689630/Thoughtfulness.png"),
 		_catalog_entry("npc_talk", "NPC talk", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788689629/Talk.png"),
 		_catalog_entry("npc_smile", "NPC smile", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1788689629/Smile.png"),
@@ -655,25 +490,6 @@ func _ui_catalog() -> Array[Dictionary]:
 		_catalog_entry("handler_crt_smiling_v1", "Handler comms / smiling", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1795733893/handler_crt_smiling_v1.png"),
 		_catalog_entry("john_counter_lettered_v1", "John / counter", "image", "https://res.cloudinary.com/nfd5bhkz/image/upload/v1792930834/john_counter_lettered_v1.png"),
 	]
-
-
-func _character_sheet_catalog(character_id: String, folder: String, rows: Array) -> Array[Dictionary]:
-	var catalog: Array[Dictionary] = []
-	for i in rows.size():
-		var row: Variant = rows[i]
-		if typeof(row) != TYPE_ARRAY:
-			continue
-		var parts: Array = row
-		if parts.size() < 2:
-			continue
-		var sheet_id: String = str(parts[0])
-		catalog.append(_catalog_entry(
-			"%s_%s" % [character_id, sheet_id],
-			str(parts[1]),
-			"sprite_sheet",
-			"%s/%s_%s.png" % [folder, character_id, sheet_id],
-		))
-	return catalog
 
 
 func _cloud_url(public_id: String) -> String:
@@ -779,13 +595,8 @@ func _download_and_store(entry: Dictionary) -> String:
 		return "local" if _use_local_fallback(asset_id, local_path, false) else "failed"
 	_clear_missing(asset_id)
 	# Only textures already handed out are replaced; others load lazily from the new file.
-	if asset_id == "map_industrial_atlas" and ResourceLoader.has_cached(INDUSTRIAL_ATLAS_RESOURCE):
-		var shared: ImageTexture = load(INDUSTRIAL_ATLAS_RESOURCE) as ImageTexture
-		shared.set_image(image)
-		_textures[asset_id] = shared
-	elif _textures.has(asset_id):
+	if _textures.has(asset_id):
 		_textures[asset_id] = ImageTexture.create_from_image(image)
-	_character_frames.clear()
 	_online = true
 	print("[AssetManager] Stored %s -> %s" % [asset_id, local_path])
 	return "downloaded"
@@ -845,8 +656,6 @@ func _clear_missing(asset_id: String) -> void:
 func _image_rejection(asset_id: String, image: Image) -> String:
 	if image == null or image.is_empty():
 		return "undecodable image"
-	if asset_id == "map_industrial_atlas" and image.get_size() != Vector2i(2048, 2048):
-		return "industrial atlas must be the packed 2048x2048 runtime texture"
 	if asset_id.begins_with("story_portrait_") and image.get_width() != image.get_height() * 3:
 		return "school expression sheets must contain three square cells"
 	if asset_id.begins_with("story_dialogue_") and image.get_size() != Vector2i(1536, 1024):
@@ -1082,13 +891,6 @@ func _load_cached_texture(asset_id: String, local_path: String) -> Texture2D:
 	if image == null or image.is_empty():
 		_invalidate_cache_entry(asset_id, local_path, "undecodable image")
 		return null
-	if asset_id == "map_industrial_atlas":
-		if image.get_size() != Vector2i(2048, 2048):
-			_invalidate_cache_entry(asset_id, local_path, "atlas is not 2048x2048")
-			return null
-		var shared: ImageTexture = load(INDUSTRIAL_ATLAS_RESOURCE) as ImageTexture
-		shared.set_image(image)
-		return shared
 	return ImageTexture.create_from_image(image)
 
 
@@ -1098,7 +900,6 @@ func _invalidate_cache_entry(asset_id: String, local_path: String, reason: Strin
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(local_path))
 	_delete_meta(asset_id)
 	_textures.erase(asset_id)
-	_character_frames.clear()
 	_invalidations += 1
 	_last_sync_ok = false
 
@@ -1199,10 +1000,7 @@ func _bundled_path(asset_id: String) -> String:
 		"story_college_commons":
 			return "res://assets/story/college_commons.png"
 		_:
-			var character_id: String = asset_id.get_slice("_", 0)
-			if character_id.is_empty():
-				character_id = "hacker"
-			return "%s/%s/%s.png" % [BUNDLED_DIR, character_id, asset_id]
+			return ""
 
 
 func _load_bundled_texture(asset_id: String) -> Texture2D:
@@ -1227,9 +1025,6 @@ func _offline_excluded() -> PackedStringArray:
 
 func _required_asset_ids() -> PackedStringArray:
 	var ids: PackedStringArray = PackedStringArray(_essential_bundle().keys())
-	for character_id: String in REQUIRED_CHARACTERS:
-		for sheet: String in CHARACTER_SHEETS:
-			ids.append("%s_%s" % [character_id, sheet])
 	return ids
 
 
@@ -1270,203 +1065,3 @@ func _entry_state(entry: Dictionary) -> String:
 	if bundled_current:
 		return "bundled"
 	return "outdated" if bundled else "missing"
-
-
-func _add_sheet_animation(
-	frames: SpriteFrames,
-	anim_name: StringName,
-	texture: Texture2D,
-	bottom_align: bool,
-	fps: float
-) -> void:
-	if texture == null:
-		return
-	var sheet_frames: Array[Texture2D] = _sheet_to_frame_textures(texture, bottom_align)
-	if sheet_frames.is_empty():
-		return
-	if not frames.has_animation(anim_name):
-		frames.add_animation(anim_name)
-	frames.set_animation_speed(anim_name, fps)
-	var loops: bool = not String(anim_name).begins_with("death")
-	frames.set_animation_loop(anim_name, loops)
-	for i in sheet_frames.size():
-		frames.add_frame(anim_name, sheet_frames[i])
-
-
-func _sheet_to_frame_textures(texture: Texture2D, bottom_align: bool) -> Array[Texture2D]:
-	var result: Array[Texture2D] = []
-	var image: Image = texture.get_image()
-	if image == null or image.is_empty():
-		result.append(texture)
-		return result
-	image = image.duplicate()
-	if image.is_compressed():
-		image.decompress()
-	if image.get_format() != Image.FORMAT_RGBA8:
-		image.convert(Image.FORMAT_RGBA8)
-	var width: int = image.get_width()
-	var height: int = image.get_height()
-	if width <= 0 or height <= 0:
-		return result
-	var col_counts: Array[int] = []
-	col_counts.resize(width)
-	var occupied: Array[bool] = []
-	occupied.resize(width)
-	for x in width:
-		var count: int = 0
-		for y in height:
-			if image.get_pixel(x, y).a > 0.06:
-				count += 1
-		col_counts[x] = count
-		occupied[x] = count > 0
-	var runs: Array[Vector2i] = []
-	var run_start: int = -1
-	for x in width:
-		if occupied[x] and run_start < 0:
-			run_start = x
-		elif not occupied[x] and run_start >= 0:
-			runs.append(Vector2i(run_start, x - 1))
-			run_start = -1
-	if run_start >= 0:
-		runs.append(Vector2i(run_start, width - 1))
-	if runs.is_empty():
-		result.append(texture)
-		return result
-	runs = _split_connected_frame_runs(col_counts, runs, width)
-	var crops: Array[Image] = []
-	var max_w: int = 1
-	var max_h: int = 1
-	for i in runs.size():
-		var run: Vector2i = runs[i]
-		var region: Rect2i = _opaque_rect_in_columns(image, run.x, run.y)
-		if region.size.x <= 0 or region.size.y <= 0:
-			continue
-		var crop: Image = image.get_region(region)
-		crops.append(crop)
-		max_w = maxi(max_w, crop.get_width())
-		max_h = maxi(max_h, crop.get_height())
-	if crops.is_empty():
-		result.append(texture)
-		return result
-	for i in crops.size():
-		var crop: Image = crops[i]
-		var canvas: Image = Image.create_empty(max_w, max_h, false, Image.FORMAT_RGBA8)
-		canvas.fill(Color(0.0, 0.0, 0.0, 0.0))
-		var ox: int = int(floor(float(max_w - crop.get_width()) * 0.5))
-		var oy: int = 0
-		if bottom_align:
-			oy = max_h - crop.get_height()
-		else:
-			oy = int(floor(float(max_h - crop.get_height()) * 0.5))
-		canvas.blit_rect(crop, Rect2i(Vector2i.ZERO, crop.get_size()), Vector2i(ox, oy))
-		result.append(ImageTexture.create_from_image(canvas))
-	return result
-
-
-func _split_connected_frame_runs(col_counts: Array[int], runs: Array[Vector2i], sheet_width: int) -> Array[Vector2i]:
-	## Fishing rods / overlapping poses can glue several frames into one opaque run.
-	## Split those wide runs at occupancy valleys so each pose is its own crop.
-	var max_reasonable: int = maxi(108, sheet_width / 5)
-	var out: Array[Vector2i] = []
-	for i in runs.size():
-		var run: Vector2i = runs[i]
-		var run_w: int = run.y - run.x + 1
-		if run_w >= max_reasonable:
-			var parts: Array[Vector2i] = _split_wide_run(col_counts, run.x, run.y)
-			if parts.size() >= 2:
-				out.append_array(parts)
-				continue
-		out.append(run)
-	return out
-
-
-func _split_wide_run(col_counts: Array[int], x0: int, x1: int) -> Array[Vector2i]:
-	var result: Array[Vector2i] = []
-	var run_w: int = x1 - x0 + 1
-	var min_dist: int = maxi(40, run_w / 10)
-	var peaks: Array[int] = _occupancy_peaks(col_counts, x0, x1, min_dist)
-	if peaks.size() < 2:
-		var n: int = clampi(int(round(float(run_w) / 85.0)), 2, 8)
-		for i in n:
-			var a: int = x0 + int(round(float(i * run_w) / float(n)))
-			var b: int = x0 + int(round(float((i + 1) * run_w) / float(n))) - 1
-			if i == n - 1:
-				b = x1
-			result.append(Vector2i(a, b))
-		return result
-	var start: int = x0
-	for i in range(peaks.size() - 1):
-		var p0: int = peaks[i]
-		var p1: int = peaks[i + 1]
-		var mid: int = int(floor(float(p0 + p1) * 0.5))
-		var best_x: int = mid
-		var best_c: int = col_counts[mid]
-		for x in range(mid, p1):
-			if col_counts[x] < best_c:
-				best_c = col_counts[x]
-				best_x = x
-		result.append(Vector2i(start, best_x))
-		start = best_x + 1
-	result.append(Vector2i(start, x1))
-	return result
-
-
-func _occupancy_peaks(col_counts: Array[int], x0: int, x1: int, min_dist: int) -> Array[int]:
-	var mx: int = 0
-	for x in range(x0, x1 + 1):
-		mx = maxi(mx, col_counts[x])
-	if mx <= 0:
-		return []
-	var thresh: float = float(mx) * 0.45
-	var sm: Array[float] = []
-	sm.resize(col_counts.size())
-	for x in range(x0, x1 + 1):
-		var a: int = maxi(x0, x - 2)
-		var b: int = mini(x1, x + 2)
-		var acc: float = 0.0
-		for i in range(a, b + 1):
-			acc += float(col_counts[i])
-		sm[x] = acc / float(b - a + 1)
-	var candidates: Array[int] = []
-	for x in range(x0 + 1, x1):
-		if sm[x] < thresh:
-			continue
-		if sm[x] >= sm[x - 1] and sm[x] >= sm[x + 1] and (sm[x] > sm[x - 1] or sm[x] > sm[x + 1]):
-			candidates.append(x)
-	candidates.sort_custom(func(a: int, b: int) -> bool: return sm[a] > sm[b])
-	var peaks: Array[int] = []
-	for i in candidates.size():
-		var x: int = candidates[i]
-		var far: bool = true
-		for j in peaks.size():
-			if absi(x - peaks[j]) < min_dist:
-				far = false
-				break
-		if far:
-			peaks.append(x)
-	peaks.sort()
-	return peaks
-
-
-func _opaque_rect_in_columns(image: Image, x0: int, x1: int) -> Rect2i:
-	var height: int = image.get_height()
-	var min_x: int = x1
-	var max_x: int = x0
-	var min_y: int = height
-	var max_y: int = 0
-	for x in range(x0, x1 + 1):
-		for y in height:
-			if image.get_pixel(x, y).a <= 0.06:
-				continue
-			min_x = mini(min_x, x)
-			max_x = maxi(max_x, x)
-			min_y = mini(min_y, y)
-			max_y = maxi(max_y, y)
-	if max_x < min_x or max_y < min_y:
-		return Rect2i()
-	var pad := 1
-	min_x = maxi(0, min_x - pad)
-	min_y = maxi(0, min_y - pad)
-	max_x = mini(image.get_width() - 1, max_x + pad)
-	max_y = mini(height - 1, max_y + pad)
-	return Rect2i(min_x, min_y, max_x - min_x + 1, max_y - min_y + 1)

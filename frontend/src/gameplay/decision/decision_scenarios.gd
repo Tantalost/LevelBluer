@@ -109,7 +109,7 @@ static func dialogue_lines(stage: Dictionary, key: String, memory: Dictionary = 
 ## finale (every stage but the last of a module) never needs to carry these
 ## keys at all.
 static func finale_dialogue_lines(stage: Dictionary, key: String, memory: Dictionary = {}) -> Array[Dictionary]:
-	return filter_lines_by_memory(_lines_from(finale_config(stage).get(key, [])), memory)
+	return filter_lines_by_memory(_lines_from(stage.get("finale", {}).get(key, [])), memory)
 
 
 static func _lines_from(stored: Variant) -> Array[Dictionary]:
@@ -198,7 +198,7 @@ static func inspection_display(source: Dictionary) -> Dictionary:
 ## "investigation" block on the threat itself (same placement convention as
 ## "timer"/"call"). Absent, malformed, or enabled=false all mean the
 ## existing flow unchanged — most threats have no investigation at all.
-## First version: single-selection only, never BKT/TD/Game Over/outcome —
+## First version: single-selection only, never BKT/Game Over/outcome —
 ## see decision_investigation_panel.gd.
 static func investigation_config(threat: Dictionary) -> Dictionary:
 	var stored: Variant = threat.get("investigation", {})
@@ -262,96 +262,6 @@ static func investigation_resolved_story_event_lines(threat: Dictionary, memory:
 	if not cfg.has("resolved_story_event"):
 		return []
 	return story_event_lines({"story_event": cfg.get("resolved_story_event")}, memory)
-
-
-## A stage-level FINAL CONTAINMENT encounter: a mandatory Tower Defense wave
-## after every threat is resolved, before the stage can clear. Data-driven so
-## any decision stage can opt in — no module/stage-number checks anywhere
-## else in the engine. Absent or malformed data behaves exactly like a stage
-## with no finale.
-##
-## This is also every module's "boss stage" (Stage 9) framework — there is no
-## separate boss controller, combat engine, finale system, or BKT rule, and
-## none should ever be added. A boss stage is: 3 hardest operational
-## incidents -> a major story reveal -> this SAME generic finale TD -> module
-## story resolution -> Stage 10 (post-assessment, gated by normal
-## progression, same as after any other stage). finale_config's own fields
-## (deploy_label/victory_banner/complete_banner/case_summary) already carry
-## everything a boss needs to present and identify itself — do not add a
-## redundant "boss": {...} block unless a genuinely new field is needed that
-## finale_config cannot express; presentation/validation should reach for
-## has_finale()/finale_config() first.
-##
-## BOSS AUTHORING CONTRACT — what makes a Stage 9 a boss is COMBINING
-## mechanics the player already learned earlier in the module (spoofed
-## identity + a genuine security event + real case details + time pressure +
-## emotional pressure + the call interface + an investigation moment +
-## visible consequences + reactive dialogue, mixed together), never a new
-## rule invented just for the finale. Never make a boss harder by inflating
-## enemy stats, using an extremely short timer, or writing an obviously evil
-## choice — difficulty comes from the DECISIONS being harder to read, not
-## from the combat or the clock. Choices should keep normal BKT semantics
-## (1 SAFE / 2 RISKY / 1 CRITICAL on a 4-choice module), make every option
-## plausible, avoid vocabulary tells, and never make SAFE the longest option
-## or CRITICAL sound foolish — a boss tests transfer of understanding, not
-## memorization. The player should finish thinking "I've seen every piece of
-## this before — but never all at once."
-##
-## MODULE BOSS IDENTITIES (locked; Module 1/2 already authored, do not
-## rewrite; Module 3/4/5 not authored yet — do not author them from this
-## comment alone, this is the locked design brief only):
-## - Module 1 (Phishing): coordinated corporate phishing / internal
-##   compromise. Core test: can the player verify internal-looking
-##   communication under pressure?
-## - Module 2 (Smishing): real OTP + spoofed identities + personal leverage
-##   + a BlueTech identity-recovery attack. Core test: can the player
-##   separate a genuine security artifact from the malicious workflow
-##   surrounding it?
-## - Module 3 (Vishing, future): a live coordinated voice attack combining
-##   caller-ID spoofing, fresh private information, legitimate security
-##   events, authority, time pressure, emotional pressure, and independent
-##   verification. Core test: can the player break out of a convincing
-##   live caller-controlled trust loop?
-## - Module 4 (Pretexting, future): the attacker maintains one complete,
-##   believable false identity across multiple sources/channels. Core test:
-##   can the player distinguish consistency from actual verification?
-## - Module 5 (Baiting, future): the final campaign operation uses a
-##   desirable object/file/offer as the last delivery mechanism — this is
-##   ALSO the Modules 1-5 campaign climax, not just Module 5's own ending.
-##   It must eventually answer: who/what ran the coordinated campaign, why
-##   BlueTech was targeted, what the final objective was, how phishing/
-##   smishing/vishing/pretexting/baiting connected, and how the operation is
-##   finally contained. Core test: can the player combine everything learned
-##   across the whole game? Not to be authored until Modules 3-4's own boss
-##   content exists.
-static func finale_config(stage: Dictionary) -> Dictionary:
-	var stored: Variant = stage.get("finale", {})
-	if typeof(stored) != TYPE_DICTIONARY:
-		return {}
-	return stored as Dictionary
-
-
-static func has_finale(stage: Dictionary) -> bool:
-	return bool(finale_config(stage).get("enabled", false))
-
-
-## Mirrors breach_hp_multiplier(): the finale's own Tower Defense encounter
-## scales enemy HP the same data-driven way a RISKY breach does, just from a
-## different field so authoring a finale never collides with a stage's own
-## breach_hp_multiplier.
-static func finale_hp_multiplier(stage: Dictionary, fallback: float) -> float:
-	var stored: Variant = finale_config(stage).get("enemy_hp_multiplier", fallback)
-	var scale: float = float(stored)
-	return scale if scale > 0.0 else fallback
-
-
-## Shared by every presentation of decision-story RISKY breaches (the legacy
-## LevelManager flow and the live geometric scene) so the fallback logic for
-## an unauthored/invalid multiplier lives in exactly one place.
-static func breach_hp_multiplier(stage: Dictionary, fallback: float) -> float:
-	var stored: Variant = stage.get("breach_hp_multiplier", fallback)
-	var scale: float = float(stored)
-	return scale if scale > 0.0 else fallback
 
 
 ## Optional per-threat countdown, authored as a "timer" block on the threat

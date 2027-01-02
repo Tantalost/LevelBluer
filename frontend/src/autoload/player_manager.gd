@@ -58,9 +58,6 @@ var practice_responses: Dictionary = {}
 var mission_progress: Dictionary = {}
 var pretest_baselines: Dictionary = {}
 var purchased_items: Array[String] = []
-var unlocked_towers: Array[String] = ["base"]
-var tech_ranks: Dictionary = {}
-var has_stateful_inspection: bool = false
 ## Per-module progression ceiling: max_stage_cleared_by_module["mod_01"] is
 ## the highest stage cleared in Module 1, independent of every other module.
 ## Absent means "no clears recorded yet" — see max_stage_cleared().
@@ -439,8 +436,8 @@ var decision_stage_state: Dictionary = {}
 ## key -> scalar (bool/String/int/float) dictionary, authored explicitly per
 ## choice, never auto-derived from SAFE/RISKY/CRITICAL. Deliberately separate
 ## from mastery_matrix/decision_stage_state/cleared_stages/credits: this is
-## narrative continuity only, never BKT, mastery, stage progression, the
-## Case Board, or TD balance. Keys are free-form authored strings (e.g.
+## narrative continuity only, never BKT, mastery, stage progression, or the
+## Case Board. Keys are free-form authored strings (e.g.
 ## "mod03_s1_bank_verification"), not scoped by code to any one module or
 ## stage, so a later module/stage can read an earlier one's memory with no
 ## special wiring — see get_story_memory_snapshot().
@@ -456,89 +453,6 @@ func unlock_skill(skill_id: String) -> void:
 		return
 	unlocked_skills.append(skill_id)
 	SaveService.save_game()
-
-
-func unlock_tower(tower_id: String) -> void:
-	if tower_id.is_empty() or unlocked_towers.has(tower_id):
-		return
-	unlocked_towers.append(tower_id)
-	SaveService.save_game()
-
-
-func is_tower_unlocked(tower_id: String) -> bool:
-	if tower_id.is_empty():
-		return false
-	return unlocked_towers.has(tower_id)
-
-
-func tech_rank(tower_id: String, track_id: String) -> int:
-	if tower_id.is_empty() or track_id.is_empty():
-		return 0
-	if not tech_ranks.has(tower_id):
-		return 0
-	var stored: Variant = tech_ranks[tower_id]
-	if typeof(stored) != TYPE_DICTIONARY:
-		return 0
-	var tracks: Dictionary = stored as Dictionary
-	return maxi(0, int(tracks.get(track_id, 0)))
-
-
-func tower_capacity(tower_id: String) -> int:
-	var base_cap: int = ContentDB.default_capacity(tower_id)
-	var ranks: int = tech_rank(tower_id, "capacity")
-	# Rank 1 is the default allotment (Basic starts at 2). Later ranks add slots.
-	var extra: int = maxi(0, ranks - 1)
-	return maxi(0, base_cap + extra)
-
-
-func stats_bonus_for(tower_id: String) -> Dictionary:
-	return ContentDB.tech_stats_bonus(tower_id, tech_rank(tower_id, "stats"))
-
-
-func grant_tutorial_inspection() -> void:
-	if tech_rank("base", "skill") >= 1 and has_stateful_inspection:
-		return
-	_set_tech_rank("base", "skill", 1)
-	has_stateful_inspection = true
-	SaveService.save_game()
-
-
-func purchase_tech_rank(tower_id: String, track_id: String) -> bool:
-	var next_rank: int = tech_rank(tower_id, track_id) + 1
-	var max_rank: int = ContentDB.tech_max_rank(tower_id, track_id)
-	if next_rank <= 0 or next_rank > max_rank:
-		return false
-	var cost: int = ContentDB.tech_rank_cost(tower_id, track_id, next_rank)
-	if cost < 0:
-		return false
-	if not spend_credits(cost):
-		return false
-	_set_tech_rank(tower_id, track_id, next_rank)
-	_apply_rank_effects(tower_id, track_id, next_rank)
-	SaveService.save_game()
-	return true
-
-
-func _set_tech_rank(tower_id: String, track_id: String, rank: int) -> void:
-	if tower_id.is_empty() or track_id.is_empty():
-		return
-	var tracks: Dictionary = {}
-	if tech_ranks.has(tower_id) and typeof(tech_ranks[tower_id]) == TYPE_DICTIONARY:
-		tracks = (tech_ranks[tower_id] as Dictionary).duplicate(true)
-	tracks[track_id] = maxi(0, rank)
-	tech_ranks[tower_id] = tracks
-
-
-func _apply_rank_effects(tower_id: String, track_id: String, rank: int) -> void:
-	var entry: Dictionary = ContentDB.tech_rank_entry(tower_id, track_id, rank)
-	if entry.is_empty():
-		return
-	var flag: String = str(entry.get("flag", ""))
-	if flag == "has_stateful_inspection":
-		has_stateful_inspection = true
-	var unlock_id: String = str(entry.get("unlock_tower", ""))
-	if not unlock_id.is_empty():
-		unlock_tower(unlock_id)
 
 
 func _ready() -> void:
@@ -929,11 +843,6 @@ func reset_to_defaults(notify_handler: bool = true) -> void:
 	practice_responses.clear()
 	purchased_items.clear()
 	unlocked_skills.clear()
-	unlocked_towers = ["base"]
-	tech_ranks.clear()
-	_ensure_default_capacity_rank()
-	_set_tech_rank("base", "skill", 1)
-	has_stateful_inspection = true
 	module_1_complete = false
 	seen_module_intros.clear()
 	tutorial_complete = false
@@ -1020,8 +929,7 @@ func get_story_memory(key: String) -> Variant:
 ## Commits one choice's whole authored "memory" block (see
 ## DecisionScenarios.choice_memory) in a single save, never one write per
 ## key — this is the one and only place story memory is ever persisted, so
-## every commit path (SAFE's immediate resolution, RISKY's TD-win) reaches
-## exactly this same, exactly-once write.
+## all resolved decisions use the same write.
 func set_story_memories(entries: Dictionary) -> void:
 	if entries.is_empty():
 		return
@@ -1834,10 +1742,7 @@ func get_save_data() -> Dictionary:
 		"handler_appearance": handler_appearance,
 		"handler_appearance_updated_at_ms": handler_appearance_updated_at_ms,
 		"handler_choice_pending": handler_choice_pending,
-		"unlocked_towers": unlocked_towers.duplicate(),
 		"unlocked_skills": unlocked_skills.duplicate(),
-		"tech_ranks": tech_ranks.duplicate(true),
-		"has_stateful_inspection": has_stateful_inspection,
 		"lesson_progress": lesson_progress.duplicate(true),
 		"lesson_completions": lesson_completions.duplicate(true),
 		"lesson_post_quiz_scores": lesson_post_quiz_scores.duplicate(true),
@@ -2044,29 +1949,6 @@ func apply_save_data(data: Dictionary) -> void:
 	handler_appearance = handler_raw if handler_raw in ["original", "male", "female"] else "original"
 	handler_appearance_updated_at_ms = maxi(0, _variant_int(data.get("handler_appearance_updated_at_ms", 0)))
 	handler_choice_pending = data.get("handler_choice_pending", false) == true and handler_appearance_updated_at_ms == 0
-
-	if data.has("unlocked_towers") and typeof(data["unlocked_towers"]) == TYPE_ARRAY:
-		var saved_towers: Array = data["unlocked_towers"] as Array
-		unlocked_towers.clear()
-		unlocked_towers.append("base")
-		for i in saved_towers.size():
-			var tower_id: String = str(saved_towers[i])
-			if tower_id.is_empty() or tower_id == "network" or tower_id == "crypto":
-				continue
-			if not unlocked_towers.has(tower_id):
-				unlocked_towers.append(tower_id)
-
-	if data.has("tech_ranks") and typeof(data["tech_ranks"]) == TYPE_DICTIONARY:
-		tech_ranks = (data["tech_ranks"] as Dictionary).duplicate(true)
-	else:
-		tech_ranks.clear()
-	_sanitize_tech_ranks()
-	_ensure_default_capacity_rank()
-
-	# Inspection is now standard starter equipment, including for legacy saves.
-	_set_tech_rank("base", "skill", 1)
-	has_stateful_inspection = true
-	_sync_evolution_unlocks()
 
 	if data.has("unlocked_skills") and typeof(data["unlocked_skills"]) == TYPE_ARRAY:
 		var saved_skills: Array = data["unlocked_skills"] as Array
@@ -2404,7 +2286,6 @@ func _merge_unconfirmed_progress(cloud: Dictionary, local: Dictionary, basis_kno
 	merged["wallet_basis_tokens"] = merged_tokens
 	merged["completed_lessons"] = _union_strings(cloud.get("completed_lessons", []), local.get("completed_lessons", []))
 	merged["cleared_stages"] = _union_strings(cloud.get("cleared_stages", []), local.get("cleared_stages", []))
-	merged["unlocked_towers"] = _union_strings(cloud.get("unlocked_towers", []), local.get("unlocked_towers", []), ["base"])
 	merged["unlocked_skills"] = _union_strings(cloud.get("unlocked_skills", []), local.get("unlocked_skills", []))
 	merged["purchased_items"] = _union_strings(cloud.get("purchased_items", []), local.get("purchased_items", []))
 	# A removal is a real appearance choice too. The newest full look wins.
@@ -2894,12 +2775,6 @@ func _normalize_mastery_keys() -> void:
 	mastery_matrix = next
 
 
-func _ensure_default_capacity_rank() -> void:
-	if tech_rank("base", "capacity") >= 1:
-		return
-	_set_tech_rank("base", "capacity", 1)
-
-
 func has_graded_evidence(skill_id: String) -> bool:
 	var topics: Dictionary = learning_evidence.get("topics", {})
 	return int(topics.get(skill_id.to_lower(), 0)) > 0
@@ -2976,33 +2851,6 @@ func _restored_learning_time(value: Variant) -> int:
 	if not (value is int or value is float) or not is_finite(float(value)):
 		return 0
 	return int(value) if _plausible_learning_time(int(value)) else 0
-
-
-func _sanitize_tech_ranks() -> void:
-	var clean: Dictionary = {}
-	var tower_keys: Array = tech_ranks.keys()
-	for i in tower_keys.size():
-		var tower_id: String = str(tower_keys[i])
-		if tower_id.is_empty() or typeof(tech_ranks[tower_keys[i]]) != TYPE_DICTIONARY:
-			continue
-		var tracks: Dictionary = tech_ranks[tower_keys[i]] as Dictionary
-		var next_tracks: Dictionary = {}
-		var track_keys: Array = tracks.keys()
-		for j in track_keys.size():
-			var track_id: String = str(track_keys[j])
-			if track_id.is_empty():
-				continue
-			next_tracks[track_id] = maxi(0, int(tracks[track_keys[j]]))
-		clean[tower_id] = next_tracks
-	tech_ranks = clean
-
-
-func _sync_evolution_unlocks() -> void:
-	var evo: int = tech_rank("base", "evolution")
-	if evo >= 1 and not unlocked_towers.has("scanner"):
-		unlocked_towers.append("scanner")
-	if evo >= 2 and not unlocked_towers.has("sandbox"):
-		unlocked_towers.append("sandbox")
 
 
 # Learning evidence is account-scoped and travels with the existing offline save.

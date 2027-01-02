@@ -1,3 +1,5 @@
+> Historical design only. The mobile app now uses [story chapters and investigation perks](../module_select_design.md). These instructions no longer apply to builds or deployments.
+
 # Module 1 isometric kit — visual source v1
 
 > The source-art limitations below describe the original generated sheet. A usable Godot kit has now been derived from it with normalized floors, packed sprite regions, TileSets and explicit scenery footprints. See [the TileMap kit guide](module_1_isometric_tilemap_guide.md) for the current deliverables and validation.

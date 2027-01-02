@@ -1,3 +1,5 @@
+> Historical design only. The mobile app now uses [story chapters and investigation perks](../module_select_design.md). These instructions no longer apply to builds or deployments.
+
 # Industrial isometric TileMap kit
 
 Ready to paint in Godot 4.7.2. This is an authoring kit, not a replacement for a live stage.

@@ -60,7 +60,6 @@ var _last_active: String = ""
 var _sessions: int = 0
 var _pre_score: int = 0
 var _post_score: int = 0
-var _tower_level: int = 1
 var _glade_level: int = 1
 var _forge_level: int = 1
 ## Server-owned PvP standing, memory only and only for the account that fetched it.
@@ -173,10 +172,6 @@ func pre_score() -> int:
 
 func post_score() -> int:
 	return _post_score
-
-
-func tower_level() -> int:
-	return _tower_level
 
 
 func glade_level() -> int:
@@ -339,7 +334,6 @@ func restore_session() -> bool:
 		_sessions = int(data.get("sessions", 0))
 		_pre_score = int(data.get("pre", 0))
 		_post_score = int(data.get("post", 0))
-		_tower_level = int(data.get("tower_level", 1))
 		_glade_level = int(data.get("glade_level", 1))
 		_forge_level = int(data.get("forge_level", 1))
 
@@ -442,7 +436,6 @@ func sign_out() -> void:
 	_sessions = 0
 	_pre_score = 0
 	_post_score = 0
-	_tower_level = 1
 	_glade_level = 1
 	_forge_level = 1
 	_pvp_standing = {}
@@ -788,6 +781,10 @@ func _request_json(
 
 func _apply_user_profile(user: Dictionary, overwrite_name: bool = true) -> void:
 	_user = user.duplicate(true)
+	_user.erase("tower_level")
+	for key: String in ["buildingLevels", "building_levels"]:
+		if _user.get(key) is Dictionary:
+			(_user[key] as Dictionary).erase("tower")
 	if overwrite_name or _display_name.is_empty() or _display_name == "COMMANDER_X":
 		_display_name = _format_profile_name(str(user.get("name", _display_name)))
 	_full_name = str(user.get("name", _full_name))
@@ -805,11 +802,9 @@ func _apply_user_profile(user: Dictionary, overwrite_name: bool = true) -> void:
 
 	var buildings: Variant = user.get("buildingLevels", user.get("building_levels", {}))
 	if typeof(buildings) == TYPE_DICTIONARY:
-		_tower_level = int(buildings.get("tower", _tower_level))
 		_glade_level = int(buildings.get("glade", _glade_level))
 		_forge_level = int(buildings.get("forge", _forge_level))
 	else:
-		_tower_level = int(user.get("tower_level", _tower_level))
 		_glade_level = int(user.get("glade_level", _glade_level))
 		_forge_level = int(user.get("forge_level", _forge_level))
 
@@ -839,7 +834,6 @@ func _apply_student_row(row: Dictionary) -> void:
 	_materials = int(row.get("upgrade_materials", 0))
 	_threat_points = int(row.get("threat_points", 0))
 	_current_stage = int(row.get("highest_unlocked_stage", 1))
-	_tower_level = int(row.get("tower_level", 1))
 	_glade_level = int(row.get("glade_level", 1))
 	_forge_level = int(row.get("forge_level", 1))
 	_pre_test_completed = int(row.get("pre_test_completed", 0)) == 1
@@ -872,7 +866,6 @@ func _apply_student_row(row: Dictionary) -> void:
 		"materials": _materials,
 		"highestUnlockedStage": _current_stage,
 		"buildingLevels": {
-			"tower": _tower_level,
 			"glade": _glade_level,
 			"forge": _forge_level,
 		},
@@ -903,7 +896,6 @@ func cloud_sync_payload() -> Dictionary:
 		"upgrade_materials": maxi(_materials, 0),
 		"points": _points,
 		"sessions": _sessions,
-		"tower_level": _tower_level,
 		"glade_level": _glade_level,
 		"forge_level": _forge_level,
 		"highest_unlocked_stage": _current_stage,
@@ -942,7 +934,6 @@ func _persist(signed_in: bool, pending_password_change: bool, mark_dirty: bool =
 		"sessions": _sessions,
 		"pre": _pre_score,
 		"post": _post_score,
-		"tower_level": _tower_level,
 		"glade_level": _glade_level,
 		"forge_level": _forge_level,
 	}
@@ -973,7 +964,6 @@ func _persist(signed_in: bool, pending_password_change: bool, mark_dirty: bool =
 		"threat_points": maxi(_threat_points, 0),
 		"upgrade_materials": maxi(_materials, 0),
 		"highest_unlocked_stage": _current_stage,
-		"tower_level": _tower_level,
 		"glade_level": _glade_level,
 		"forge_level": _forge_level,
 		"intervention_status": str(_user.get("interventionStatus", _user.get("intervention_status", "NORMAL"))),

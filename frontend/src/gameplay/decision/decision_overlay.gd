@@ -78,7 +78,7 @@ var _story_banner: String = ""
 
 
 func _init() -> void:
-	# Built in _init, not _ready: LevelManager mounts this overlay while the
+	# Built in _init, not _ready: the caller mounts this overlay while the
 	# level scene is still being readied, and shows the first beat immediately.
 	_build_ui()
 
@@ -330,8 +330,7 @@ func show_story(lines: Array[Dictionary], header: String, continue_text: String 
 
 
 ## Threat beat: dialogue, incident, evidence, three actions. story_lines: the
-## threat's own opening dialogue, already resolved by the caller (see
-## level_manager.gd's _show_decision_threat()) — this never calls
+## threat's own opening dialogue, already resolved by the caller — this never calls
 ## DecisionScenarios.dialogue_lines() itself, so it stays account-agnostic
 ## and never needs to know about story memory, exactly like show_story()
 ## and show_consequence() already take their lines as a parameter.

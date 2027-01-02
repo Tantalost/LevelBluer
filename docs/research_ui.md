@@ -1,3 +1,5 @@
+> Historical design only. The mobile app now uses [story chapters and investigation perks](module_select_design.md). These instructions no longer apply to builds or deployments.
+
 # Research UI
 
 The live `frontend/src/ui/screens/deploy/upgrade_screen.tscn` retains the two-step

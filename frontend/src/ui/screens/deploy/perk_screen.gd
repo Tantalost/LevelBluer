@@ -1,5 +1,5 @@
 extends BaseScreen
-## Story collection and pre-deployment loadout. Legacy tower ranks are untouched.
+## Story collection and pre-deployment loadout.
 const UI: GDScript = preload("res://src/ui/screens/intel/study_ui.gd")
 const Perks: GDScript = preload("res://src/gameplay/decision/story_perks.gd")
 const Orbit: GDScript = preload("res://src/ui/screens/deploy/tech_orbit_node.gd")

@@ -1,3 +1,5 @@
+> Historical design only. The mobile app now uses [story chapters and investigation perks](module_select_design.md). These instructions no longer apply to builds or deployments.
+
 # Geometric gameplay rollout: Module 1 / Stage 1
 
 ## Targeted review rollout (2026-10-10)

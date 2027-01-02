@@ -28,7 +28,7 @@ static func _take_balanced_count(candidates: Array[Dictionary], needed: int, typ
 
 static func build_exam_deck(pool: Array[Dictionary], module_id: String) -> Array[Dictionary]:
 	if pool.is_empty():
-		push_error("LevelManager: TRACE exam bank unavailable for %s" % module_id)
+		push_error("QuizContent: TRACE exam bank unavailable for %s" % module_id)
 		return []
 	var type_counts: Dictionary = {}
 	var picked: Array[Dictionary] = []

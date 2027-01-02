@@ -26,7 +26,6 @@ CREATE TABLE IF NOT EXISTS students (
 	threat_points INTEGER DEFAULT 0,
 	upgrade_materials INTEGER DEFAULT 0,
 	highest_unlocked_stage INTEGER DEFAULT 1,
-	tower_level INTEGER DEFAULT 1,
 	glade_level INTEGER DEFAULT 1,
 	forge_level INTEGER DEFAULT 1,
 	intervention_status TEXT DEFAULT 'NORMAL' CHECK (
@@ -134,13 +133,13 @@ func upsert_student(row: Dictionary) -> bool:
 INSERT INTO students (
 	id, name, section, pre, post, sessions, points, last_active, technical, status,
 	mastery_phishing, mastery_smishing, mastery_vishing, mastery_pretexting, mastery_baiting,
-	threat_points, upgrade_materials, highest_unlocked_stage, tower_level, glade_level, forge_level,
+	threat_points, upgrade_materials, highest_unlocked_stage, glade_level, forge_level,
 	intervention_status, requires_password_change, email, first_name, last_name, middle_initial,
 	auth_token, signed_in, pre_test_completed, module_pretests, pending_pretest_submits, pending_password_change, display_name, needs_cloud_sync, updated_at
 ) VALUES (
 	?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
 	?, ?, ?, ?, ?,
-	?, ?, ?, ?, ?, ?,
+	?, ?, ?, ?, ?,
 	?, ?, ?, ?, ?, ?,
 	?, ?, ?, ?, ?, ?, ?, ?, datetime('now')
 )
@@ -162,7 +161,6 @@ ON CONFLICT(id) DO UPDATE SET
 	threat_points = excluded.threat_points,
 	upgrade_materials = excluded.upgrade_materials,
 	highest_unlocked_stage = excluded.highest_unlocked_stage,
-	tower_level = excluded.tower_level,
 	glade_level = excluded.glade_level,
 	forge_level = excluded.forge_level,
 	intervention_status = excluded.intervention_status,
@@ -200,7 +198,6 @@ ON CONFLICT(id) DO UPDATE SET
 		int(row.get("threat_points", 0)),
 		int(row.get("upgrade_materials", 0)),
 		int(row.get("highest_unlocked_stage", 1)),
-		int(row.get("tower_level", 1)),
 		int(row.get("glade_level", 1)),
 		int(row.get("forge_level", 1)),
 		_clamp_intervention(str(row.get("intervention_status", "NORMAL"))),
@@ -322,10 +319,14 @@ func _ensure_account_statuses() -> void:
 	var info: Dictionary = rows[0]
 	var ddl := str(info.get("sql", info.get("SQL", "")))
 	if ddl.contains("'Inactive'") and ddl.contains("'Archived'"):
+		# Current account schema. Keep local extension columns and indexes intact.
+		if ddl.to_lower().contains("tower_level") and not _db.query("ALTER TABLE students DROP COLUMN tower_level;"):
+			push_warning("StudentDatabase: account cache migration deferred.")
+			return
 		_accounts_ready = true
 		return
 	if not _replace_account_table():
-		push_warning("StudentDatabase: administrative statuses could not be stored.")
+		push_warning("StudentDatabase: account cache migration deferred.")
 		return
 	_accounts_ready = true
 
@@ -345,7 +346,7 @@ INSERT INTO students_r7 (
 	id, name, section, pre, post, sessions, points, last_active, technical, status,
 	mastery_phishing, mastery_smishing, mastery_vishing, mastery_pretexting, mastery_baiting,
 	created_at, updated_at, threat_points, upgrade_materials, highest_unlocked_stage,
-	tower_level, glade_level, forge_level, intervention_status, requires_password_change,
+	glade_level, forge_level, intervention_status, requires_password_change,
 	email, first_name, last_name, middle_initial, auth_token, signed_in, pre_test_completed,
 	module_pretests, pending_pretest_submits, pending_password_change, display_name, needs_cloud_sync
 )
@@ -355,7 +356,7 @@ SELECT
 	technical, status,
 	mastery_phishing, mastery_smishing, mastery_vishing, mastery_pretexting, mastery_baiting,
 	created_at, updated_at, threat_points, upgrade_materials, highest_unlocked_stage,
-	tower_level, glade_level, forge_level, intervention_status, requires_password_change,
+	glade_level, forge_level, intervention_status, requires_password_change,
 	email, first_name, last_name, middle_initial, auth_token, signed_in, pre_test_completed,
 	module_pretests, pending_pretest_submits, pending_password_change, display_name, needs_cloud_sync
 FROM students;

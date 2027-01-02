@@ -364,7 +364,7 @@ Prompt: “Use case: illustration-story. Asset: a single landscape 16:9 pixel-ar
 
 - Tutorial: wake → notification → message → Inspect → clue detail → Save clue → Binder → response. Four distinct clues are available; three are required for the practice completion path. Ignore/report/delete avoid the link. Following the link always leads to explanatory retry, even after inspection. No credential collection, external link opening, real reporting, or rewards occur.
 - Intro Skip enters the tutorial. Tutorial Skip and menu Skip Opening show one controls-summary screen before the hub. Back revisits navigation history, including across the intro/tutorial boundary; Back at the beginning opens the menu. Menu also has Resume, Replay Intro, Exit Game, and Reduce Motion.
-- Settings adds Replay Intro; Replay Tutorial now opens phone practice. The previous defense tutorial remains available in code through `Router.start_defense_training()`; combat assets and logic were not removed.
+- Replay Intro and Replay Tutorial are available under Extras. Replay Tutorial starts phone practice.
 - Exit uses the existing application-level confirmation and local flush followed by `SceneTree.quit()`. It does not log the account out.
 - Per-account `onboarding_state` stores part, step, intro cursor, separate statuses, bounded Back history, inspected clue IDs and saved clue IDs. Completion/skip mirrors existing tutorial flags to release the existing dashboard gate, never to clear lessons. Existing SaveService transport/retries are unchanged. The existing backend accepts extra snapshot keys.
 - Replay from Settings keeps a session-only copy: no onboarding, reward, learning, or mastery writes. An interrupted normal session resumes from its local/cloud snapshot. If the app closes at the controls summary, that summary is resumed; final completion/skip is committed when Go to Hub is pressed.
@@ -392,7 +392,7 @@ Motion: full-screen artwork-only eyelid open/close/open with brief four-sample f
 - `frontend/src/autoload/player_manager.gd`: presentation snapshot, reset/load/save support, onboarding eligibility.
 - `frontend/src/autoload/screen_router.gd`: opening route, post-login destination selection, replay actions; retained legacy drill entry.
 - `frontend/src/ui/screens/settings/settings_screen.gd`: Replay Intro action.
-- `frontend/src/tools/verify_tutorial.gd`: opening acceptance/regression fixtures and rendered captures; retained defense-drill tests.
+- Check the student opening, phone practice and tutorial replay separately from normal chapter progress.
 
 ## Files added
 

@@ -198,7 +198,6 @@ func _build_identity() -> void:
 		_details_content.add_child(_label(str(field[1]) if not str(field[1]).is_empty() else "Not provided"))
 	_details_content.add_child(_label("Sessions recorded / %d" % AuthService.sessions(), UI.MUTED))
 	_details_content.add_child(_label("Threat points / %d" % maxi(0, AuthService.threat_points()), UI.MUTED))
-	_details_content.add_child(_label("Reported system levels\nTower %d / Glade %d / Forge %d" % [AuthService.tower_level(), AuthService.glade_level(), AuthService.forge_level()], UI.MUTED))
 	# A server's numeric zero alone does not establish that a test was taken.
 	_details_content.add_child(_label("Reported pre-test / %d%%" % AuthService.pre_score() if AuthService.has_pre_test_completed() else "Pre-test / Not assessed", UI.MUTED))
 	if AuthService.post_score() > 0:

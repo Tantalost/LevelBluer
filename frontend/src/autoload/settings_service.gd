@@ -14,8 +14,6 @@ var music_enabled: bool = true
 var music_volume: int = 55
 
 var vibration_enabled: bool = true
-var auto_deploy: bool = false
-var show_damage_numbers: bool = true
 
 var push_notifications: bool = true
 var mission_reminders: bool = true
@@ -28,7 +26,7 @@ var show_fps_counter: bool = false
 var reduced_motion: bool = false
 
 ## Accommodation for authored countdown decisions (see
-## DecisionScenarios.has_timer / stage_one_live.gd's decision timer).
+## DecisionScenarios.has_timer).
 ## "normal": authored duration. "extended": ~1.75x duration. "off": no
 ## automatic timeout — the decision stays manually selectable indefinitely.
 ## Turning timers off never blocks story progression; it only removes the
@@ -58,6 +56,15 @@ func load_settings() -> void:
 	if err != OK:
 		return
 
+	# Retire only obsolete preferences, preserving unrelated sections on disk.
+	var cleaned: bool = false
+	for key: String in ["auto_deploy", "show_damage_numbers"]:
+		if cfg.has_section_key("gameplay", key):
+			cfg.erase_section_key("gameplay", key)
+			cleaned = true
+	if cleaned and cfg.save(SAVE_PATH) != OK:
+		push_warning("Could not clean up retired settings.")
+
 	master_volume = cfg.get_value("audio", "master_volume", 80)
 	sound_enabled = cfg.get_value("audio", "sound_enabled", true)
 	dialogue_blips_enabled = bool(cfg.get_value("audio", "dialogue_blips_enabled", true))
@@ -66,8 +73,6 @@ func load_settings() -> void:
 	music_volume = clampi(int(cfg.get_value("audio", "music_volume", 55)), 0, 100)
 
 	vibration_enabled = cfg.get_value("gameplay", "vibration_enabled", true)
-	auto_deploy = cfg.get_value("gameplay", "auto_deploy", false)
-	show_damage_numbers = cfg.get_value("gameplay", "show_damage_numbers", true)
 
 	push_notifications = cfg.get_value("notifications", "push_notifications", true)
 	mission_reminders = cfg.get_value("notifications", "mission_reminders", true)
@@ -93,8 +98,6 @@ func save_settings() -> void:
 	cfg.set_value("audio", "music_volume", music_volume)
 
 	cfg.set_value("gameplay", "vibration_enabled", vibration_enabled)
-	cfg.set_value("gameplay", "auto_deploy", auto_deploy)
-	cfg.set_value("gameplay", "show_damage_numbers", show_damage_numbers)
 
 	cfg.set_value("notifications", "push_notifications", push_notifications)
 	cfg.set_value("notifications", "mission_reminders", mission_reminders)

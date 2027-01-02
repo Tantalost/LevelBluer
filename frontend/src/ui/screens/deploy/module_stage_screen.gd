@@ -1,9 +1,6 @@
 extends BaseScreen
-## Mission briefing terminal. StageManager remains the authority for deployment.
 const UI = preload("res://src/ui/screens/intel/study_ui.gd")
-const Briefings = preload("res://src/ui/screens/deploy/stage_briefings.gd")
 const ACCENTS := [Color("8dc9bd"), Color("adcca6"), Color("a8bfd7"), Color("c8baa0"), Color("c3b6cf")]
-const STAGE_COUNT := 10
 const COMPLETED_INK := Color("a0dcae")
 const COMPLETED_FILL := Color("193a2b")
 const COMPLETED_SELECTED_FILL := Color("254c36")
@@ -11,7 +8,6 @@ const COMPLETED_SELECTED_FILL := Color("254c36")
 var _modules: Array[Dictionary] = []
 var _module_index := 0
 var _selected := 0
-var current_selected_stage := 0
 var _active := false
 var _queued := false
 var _font := 28
@@ -31,13 +27,10 @@ var _stage_list: VBoxContainer
 var _summary: Label
 var _completion: ProgressBar
 var _breach_button: Button
-var _reason_label: Label
 var _header: HBoxContainer
 var _profile_name: Label
 var _profile_rank: Label
-var _teaser_label: Label
 var _briefing_tween: Tween
-var _chapters: bool = false
 const MODULE_TWO_TITLES: PackedStringArray = ["The Missing Delivery", "A Code I Didn't Request", "The Familiar Name", "Last Chance", "Keep the Code"]
 const MODULE_THREE_TITLES: PackedStringArray = ["The Helpful Caller", "They Know My Name", "Don't Hang Up", "Call Back, Safely", "The Voice Loses Control"]
 const MODULE_FIVE_TITLES: PackedStringArray = ["A Gift for the Club","Just Open It","Everyone Already Has It","Four Connections","Close the Connection"]
@@ -187,11 +180,7 @@ func on_enter(args: Dictionary) -> void:
 	_modules = LessonCatalog.modules()
 	_module_index = clampi(int(args.get("module_index", 0)), 0, maxi(0, _modules.size() - 1))
 	# Old navigation arguments also return to the current school-story chapters.
-	# Legacy stage records remain in saves; they are not erased or reinterpreted.
-	_chapters = _module_index in [0,1,2,3,4]
-	_selected = _first_playable()
-	if _chapters: _selected = 0
-	current_selected_stage = maxi(0, _launch_index(_selected))
+	_selected = 0
 	_active = true
 	visible = true
 	AssetManager.bind_texture(_avatar, "ui_pfp")
@@ -215,13 +204,12 @@ func on_exit() -> void:
 
 func _session_changed(_signed_in: bool) -> void:
 	_selected = 0
-	current_selected_stage = maxi(0, _launch_index(0))
 	_request_refresh()
 
 func _state_key() -> String:
-	return str([PlayerManager.max_stage_cleared_by_module, PlayerManager.cleared_stages,
-		PlayerManager.lesson_progress, PlayerManager.completed_lessons,
-		PlayerManager.locked_stages, PlayerManager.credits, PlayerManager.pvp_tokens, PlayerManager.chapter_progress])
+	return str([PlayerManager.completed_lessons,
+		PlayerManager.lesson_progress,
+		PlayerManager.credits, PlayerManager.pvp_tokens, PlayerManager.chapter_progress])
 
 func _process(delta: float) -> void:
 	_poll += delta
@@ -260,163 +248,32 @@ func _refresh_all() -> void:
 	_profile_rank.add_theme_font_size_override("font_size", _font - 4)
 	_wallet.text = "THREAT   %d\nCREDITS  %d" % [PlayerManager.pvp_tokens, maxi(0, PlayerManager.credits)]
 	_wallet.add_theme_font_size_override("font_size", _font - 2)
-	_title.text = "CHAPTER\nSELECT" if _chapters else "MISSION\nSELECT"
-	_intro_button.visible = _chapters
+	_title.text = "CHAPTER\nSELECT"
+	_intro_button.visible = true
 	_intro_button.disabled = _module_index == 4 and not PlayerManager.story_unlocked("mod_05_ch_01")
-	_practice_button.visible = _chapters and not LessonCatalog.practice_recommendation(PlayerManager).is_empty()
-	if _chapters:
-		_profile.size_flags_horizontal = SIZE_SHRINK_END
-		_profile.custom_minimum_size = Vector2(210 / scale_y, _touch)
-		_profile_name.add_theme_font_size_override("font_size", ceili(20 / scale_y))
-		_profile_rank.add_theme_font_size_override("font_size", ceili(16 / scale_y))
-		_wallet.text = "%d CREDITS" % maxi(0, PlayerManager.credits)
-		_wallet.add_theme_color_override("font_color", UI.TEXT)
-		for button: Button in [_back, _settings, _intro_button, _practice_button]: UI.style_button(button)
-		UI.style_button(_breach_button, true)
-		_intro_button.custom_minimum_size.y = _touch
-		_practice_button.custom_minimum_size.y = _touch
-		_practice_button.add_theme_font_size_override("font_size",ceili(16 / scale_y))
-		_practice_button.autowrap_mode = TextServer.AUTOWRAP_OFF
-		_intro_button.autowrap_mode = TextServer.AUTOWRAP_OFF
-		_intro_button.add_theme_font_size_override("font_size", ceili(16 / scale_y))
-		_intro_button.size_flags_horizontal = SIZE_SHRINK_CENTER
-		_body.add_theme_constant_override("separation", ceili(24 / scale_y))
-		_build_chapters()
-		return
-	_summary.text = "OPERATIONS  /  %d OF %d CLEARED" % [_cleared_count(), _authored_count()]
-	_summary.add_theme_font_size_override("font_size", _font - 2)
-	_completion.max_value = maxi(1, _authored_count())
-	_completion.value = _cleared_count()
-	_rebuild_rows()
-	_refresh_detail()
-
-func _label(text: String, color: Color = UI.TEXT, extra: int = 0) -> Label:
-	return UI.label(text, _font + extra, color)
-
-func _rebuild_rows() -> void:
-	var focused := -1
-	for i in _rows.size():
-		if _rows[i].has_focus():
-			focused = i
-	UI.clear(_stage_list)
-	_rows.clear()
-	if _authored_count() == 0:
-		_stage_list.add_child(_label("COMING SOON", UI.GOLD, 8))
-		_stage_list.add_child(_label("This module's missions are still being prepared. No stages are available to deploy yet.", UI.MUTED))
-		return
-	for i in STAGE_COUNT:
-		var completed := PlayerManager.has_cleared_stage(_module_id(), _stage_id(i))
-		var selected := i == _selected
-		var ink := COMPLETED_INK if completed else (_accent() if _can_play(i) else UI.MUTED)
-		var fill := (COMPLETED_SELECTED_FILL if selected else COMPLETED_FILL) if completed else (Color("203a40") if selected else Color("13232c"))
-		var border := UI.GOLD if selected else (Color("5b936a") if completed else Color("364951"))
-		var row := UI.button("", _select_stage.bind(i))
-		row.name = "Stage%02d" % (i + 1)
-		row.custom_minimum_size.y = maxf(104, _touch + 28)
-		row.tooltip_text = _stage_name(i) + " / " + _status(i)
-		row.add_theme_stylebox_override("normal", UI.box(fill, border, 14))
-		row.add_theme_stylebox_override("hover", UI.box(Color("30543d") if completed else Color("29444a"), UI.GOLD if selected else ink, 14))
-		row.add_theme_stylebox_override("pressed", UI.box(COMPLETED_SELECTED_FILL if completed else Color("304c50"), UI.GOLD, 14))
-		_stage_list.add_child(row)
-		_rows.append(row)
-		var content := HBoxContainer.new()
-		content.mouse_filter = MOUSE_FILTER_IGNORE
-		content.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
-		content.offset_left = 16
-		content.offset_right = -16
-		content.offset_top = 12
-		content.offset_bottom = -12
-		content.add_theme_constant_override("separation", 16)
-		row.add_child(content)
-		var number := _label("%02d" % (i + 1), ink, 10)
-		number.custom_minimum_size.x = 48
-		number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		content.add_child(number)
-		var lines := UI.column(content, 4)
-		lines.mouse_filter = MOUSE_FILTER_IGNORE
-		lines.size_flags_horizontal = SIZE_EXPAND_FILL
-		lines.size_flags_vertical = SIZE_SHRINK_CENTER
-		lines.add_child(_label(_stage_name(i)))
-		lines.add_child(_label(_status(i), ink, -3))
-		if not _can_play(i):
-			var lock := IntelPixelIcon.new()
-			lock.kind = IntelPixelIcon.Kind.LOCK
-			lock.ink_override = UI.MUTED
-			lock.custom_minimum_size = Vector2(48, 48)
-			lock.mouse_filter = MOUSE_FILTER_IGNORE
-			content.add_child(lock)
-		content.resized.connect(_fit_row.bind(row, content))
-		_fit_row.call_deferred(row, content)
-	if focused >= 0 and focused < _rows.size():
-		_rows[focused].grab_focus()
-
-func _fit_row(row: Button, content: Container) -> void:
-	if not is_instance_valid(row) or not is_instance_valid(content):
-		return
-	# Wrapped mission names must increase row height, never overlap the next card.
-	row.custom_minimum_size.y = maxf(maxf(104, _touch + 28), content.get_combined_minimum_size().y + 24)
-
-func _refresh_detail() -> void:
-	if _briefing_tween != null:
-		_briefing_tween.kill()
-	_detail.modulate.a = 1.0
-	UI.clear(_detail)
-	var module := _module_entry()
-	var config := _stage_config(_selected)
-	var note := Briefings.get_note(_stage_id(_selected), str(_module_entry().get("id", "")))
-	var panel := UI.panel(_detail, Color("13242d"))
-	panel.add_theme_stylebox_override("panel", UI.box(Color("13242d"), _accent(), 20))
-	var content := UI.column(panel, 12)
-	content.add_child(_label("M%02d / %02d   —   %s" % [_module_index + 1, _selected + 1, note.eyebrow] if not config.is_empty() else "OPERATION PENDING", _accent(), -2))
-	content.add_child(_label(_stage_name(_selected) if not config.is_empty() else "OPERATIONS IN PREPARATION", UI.TEXT, 10))
-	var status_ink := COMPLETED_INK if PlayerManager.has_cleared_stage(_module_id(), _stage_id(_selected)) else _accent()
-	_reason_label = _label(_status(_selected), status_ink if _can_play(_selected) else UI.GOLD, -3)
-	content.add_child(_reason_label)
-	if not _can_play(_selected):
-		content.add_child(_label(_lock_reason(_selected), UI.MUTED))
-	_teaser_label = _label(note.teaser)
-	content.add_child(_teaser_label)
-	content.add_child(_label(note.hint, UI.GOLD, -2))
-	if not config.is_empty():
-		var waves: Array = config.get("waves", [])
-		var intel := UI.panel(content, Color("0e1e26"))
-		var facts := UI.column(intel, 8)
-		facts.add_child(_label("KNOWN INTEL", _accent(), -3))
-		facts.add_child(_label("%d WAVES    /    %d START GOLD" % [waves.size(), int(config.get("starting_gold", 0))]))
-		facts.add_child(_label("Encounter details withheld. Discover the rest in the field.", UI.MUTED, -2))
-	var id := str(module.get("id", ""))
-	var total := LessonCatalog.lesson_count(id)
-	content.add_child(_label("%s  /  LESSONS %d OF %d" % [str(module.get("title", "")).to_upper(), clampi(PlayerManager.get_lesson_progress(id), 0, total), total], UI.MUTED, -3))
-	_breach_button.disabled = not _can_play(_selected)
-	_breach_button.text = ("REPLAY STAGE %02d  >" if PlayerManager.has_cleared_stage(_module_id(), _stage_id(_selected)) else "DEPLOY STAGE %02d  >") % (_selected + 1)
-	if StageRemediation.pending(PlayerManager, _module_id(), _stage_id(_selected)):
-		_breach_button.text = "CONTINUE TARGETED REVIEW"
-	if _breach_button.disabled:
-		_breach_button.text = "COMING SOON" if config.is_empty() else "LOCKED / SEE REQUIREMENTS"
-
-func _select_stage(index: int) -> void:
-	if index < 0 or index >= STAGE_COUNT:
-		return
-	_selected = index
-	current_selected_stage = maxi(0, _launch_index(index))
-	_rebuild_rows()
-	_refresh_detail()
-	(_detail.get_parent() as ScrollContainer).scroll_vertical = 0
-	# Brief transmission reveal; text stays readable and clicks never wait on it.
-	_detail.modulate.a = 0.72
-	_briefing_tween = create_tween()
-	_briefing_tween.tween_property(_detail, "modulate:a", 1.0, 0.16)
+	_practice_button.visible = not LessonCatalog.practice_recommendation(PlayerManager).is_empty()
+	_profile.size_flags_horizontal = SIZE_SHRINK_END
+	_profile.custom_minimum_size = Vector2(210 / scale_y, _touch)
+	_profile_name.add_theme_font_size_override("font_size", ceili(20 / scale_y))
+	_profile_rank.add_theme_font_size_override("font_size", ceili(16 / scale_y))
+	_wallet.text = "%d CREDITS" % maxi(0, PlayerManager.credits)
+	_wallet.add_theme_color_override("font_color", UI.TEXT)
+	for button: Button in [_back, _settings, _intro_button, _practice_button]: UI.style_button(button)
+	UI.style_button(_breach_button, true)
+	_intro_button.custom_minimum_size.y = _touch
+	_practice_button.custom_minimum_size.y = _touch
+	_practice_button.add_theme_font_size_override("font_size",ceili(16 / scale_y))
+	_practice_button.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_intro_button.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_intro_button.add_theme_font_size_override("font_size", ceili(16 / scale_y))
+	_intro_button.size_flags_horizontal = SIZE_SHRINK_CENTER
+	_body.add_theme_constant_override("separation", ceili(24 / scale_y))
+	_build_chapters()
 
 func _on_breach_pressed() -> void:
-	if _chapters:
-		var chapter_id: String = _chapter_id(_selected + 1)
-		if _active and _selected < 5 and PlayerManager.story_unlocked(chapter_id):
-			Router.push(&"confrontation" if PlayerManager.story_definition(chapter_id).get("HEARING") == true else &"upgrades", {"deploy":true, "chapter_id":chapter_id, "replay": bool(PlayerManager.chapter_progress.get(chapter_id, {}).get("completed", false))})
-		return
-	if not _active or not _can_play(_selected):
-		return
-	current_selected_stage = _launch_index(_selected)
-	Router.start_level(current_selected_stage, str(_module_entry().get("id", "mod_01")))
+	var chapter_id: String = _chapter_id(_selected + 1)
+	if _active and _selected < 5 and PlayerManager.story_unlocked(chapter_id):
+		Router.push(&"confrontation" if PlayerManager.story_definition(chapter_id).get("HEARING") == true else &"upgrades", {"deploy":true, "chapter_id":chapter_id, "replay": bool(PlayerManager.chapter_progress.get(chapter_id, {}).get("completed", false))})
 
 func _build_chapters() -> void:
 	if _briefing_tween != null: _briefing_tween.kill()
@@ -542,7 +399,7 @@ func _build_chapters() -> void:
 	if focused >= 0 and focused < _rows.size(): _rows[focused].grab_focus()
 
 func _fit_chapter_preview() -> void:
-	if not _chapters or not is_instance_valid(_chapter_preview): return
+	if not is_instance_valid(_chapter_preview): return
 	var physical: float = maxf(0.25, get_viewport().get_final_transform().get_scale().y)
 	_chapter_preview.custom_minimum_size.y = maxf(190 / physical, (_detail.get_parent() as Control).size.y - 2)
 	_chapter_preview.queue_redraw()
@@ -597,72 +454,5 @@ func _select_chapter(index: int) -> void:
 
 func _scroll_to_chapter() -> void:
 	# A resize or progress refresh can replace cards before the deferred layout.
-	if _active and _chapters and _selected < _rows.size():
+	if _active and _selected < _rows.size():
 		(_stage_list.get_parent() as ScrollContainer).ensure_control_visible(_rows[_selected])
-
-func _status(index: int) -> String:
-	if _stage_config(index).is_empty():
-		return "COMING SOON"
-	if not _is_unlocked(index):
-		return "COMPLETED / REVIEW REQUIRED" if PlayerManager.has_cleared_stage(_module_id(), _stage_id(index)) else "LOCKED"
-	if StageRemediation.pending(PlayerManager, _module_id(), _stage_id(index)):
-		return "TARGETED REVIEW / CONTINUE BEFORE RETRY"
-	return "COMPLETED / REPLAY AVAILABLE" if PlayerManager.has_cleared_stage(_module_id(), _stage_id(index)) else "AVAILABLE / READY TO DEPLOY"
-
-func _lock_reason(index: int) -> String:
-	if _stage_config(index).is_empty():
-		return "This module's stages have not been authored yet. Check back for future operations."
-	return StageManager.access_reason(_stage_id(index), str(_module_entry().get("id", "")))
-
-func _first_playable() -> int:
-	for i in STAGE_COUNT:
-		if _can_play(i):
-			return i
-	return 0
-
-func _is_unlocked(index: int) -> bool:
-	return StageManager.access_reason(_stage_id(index), str(_module_entry().get("id", ""))).is_empty()
-
-func _can_play(index: int) -> bool:
-	return index >= 0 and index < STAGE_COUNT and _is_unlocked(index) and not _stage_config(index).is_empty()
-
-func _stage_id(index: int) -> int:
-	return index + 1 if _module_index in [0, 1, 2, 3, 4] and index >= 0 and index < STAGE_COUNT else -1
-
-func _launch_index(index: int) -> int:
-	return _stage_id(index) - 1 if _stage_id(index) > 0 else -1
-
-func _stage_config(index: int) -> Dictionary:
-	return StageManager.get_stage_config(_stage_id(index)) if _stage_id(index) > 0 else {}
-
-func _stage_name(index: int) -> String:
-	# Decision-story stages carry their own authored title; every other stage
-	# keeps the shared stages.json name (used by all 5 modules alike).
-	var module_id: String = str(_module_entry().get("id", ""))
-	var decision_title: String = str(DecisionScenarios.get_stage(module_id, _stage_id(index)).get("title", "")).strip_edges()
-	if not decision_title.is_empty():
-		return decision_title.to_upper()
-	return str(_stage_config(index).get("name", "STAGE %d" % (index + 1))).to_upper()
-
-func _module_entry() -> Dictionary:
-	return _modules[_module_index] if _module_index >= 0 and _module_index < _modules.size() else {}
-
-func _module_id() -> String:
-	return str(_module_entry().get("id", ""))
-
-func _accent() -> Color:
-	return ACCENTS[_module_index]
-
-func _authored_count() -> int:
-	var total := 0
-	for i in STAGE_COUNT:
-		if not _stage_config(i).is_empty():
-			total += 1
-	return total
-
-func _cleared_count() -> int:
-	var total := 0
-	for i in STAGE_COUNT:
-		if not _stage_config(i).is_empty() and PlayerManager.has_cleared_stage(_module_id(), _stage_id(i)):
-			total += 1
-	return total

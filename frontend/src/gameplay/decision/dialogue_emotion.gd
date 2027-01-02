@@ -5,7 +5,7 @@ extends RefCounted
 ## is the single place that validates/normalizes it and holds the ONE
 ## centralized table of presentation numbers (typing pace, pauses, shake).
 ## Nothing here touches gameplay state — decision outcomes, mastery/BKT,
-## Tower Defense, or save/progression — this is presentation-only, read
+## save or progression — this is presentation-only, read
 ## purely from authored dialogue data.
 ##
 ## STORY AUTHORING RULE (Module 3-5): use strong emotions sparingly.

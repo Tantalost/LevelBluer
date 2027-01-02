@@ -11,11 +11,11 @@ tutorial run and restarts it when Replay Tutorial is selected in Settings.
 
 The per-account `tutorial_skipped` preference is separate from
 `tutorial_complete`. It survives save/cloud round trips but awards no mastery,
-assessment credit, stage unlocks, or currency. Actual lesson/stage requirements
+assessment credit, chapter unlocks, or currency. Actual lesson and chapter requirements
 remain enforced. Replay uses the disposable training context, preserves existing
 progress, and cannot re-grant the tutorial intel bonus.
 
-Settings keeps Replay Tutorial, Log out, and Exit Game in its fixed footer.
+Settings groups replay and exit under Extras and sign-out under Account.
 Exit confirms, flushes local progress, and closes without signing out. Pending
 cloud writes retry next session; online matches may count as forfeits. Escape,
 Android Back, and the window-close request use the same confirmation routing.
@@ -92,14 +92,9 @@ PvP matches and authoritative reward settlement are not connected. There is inte
 
 Validation: `res://src/tools/verify_store.gd` checks wallet isolation, legacy/malformed saves, round trips, reset, canonical prices, duplicate/insufficient purchases, native card/tab interaction, confirmation/cancellation, stale quotes, owned states, and desktop and landscape-phone layouts. Its off-tree wallet probe overrides persistence so tests never write purchases or balances to the player's save. Use `--render` to capture previews under `.godot/store_*.png`.
 
-### Guided tutorial refresh
+### Guided opening
 
-- Deploy now routes tutorial sessions to `tutorial_match.tscn`, a disposable extension of the shared geometric combat controller. `MatchContext.tutorial` selects this scene explicitly; persistent/account bonuses are disabled. Live story and assessment routing are unchanged.
-- The current story phone teaches unlock, Mail, sender/link inspection and Contacts through its existing side checklist. Confirming all evidence enables three real choices; only then does the practice countdown start. Extended/off timer settings are respected. Safe responses are accepted, risky responses retain HP, and failed/expired responses demonstrate HP loss with a retry (never a real-stage penalty).
-- A separate defense drill requires two actual Basic Node placements, then Start Defense. It uses current tile selection, loadout, placement, tower inspection, move and upgrade controls. Checklist progress follows placement results; choosing a tile hides the guide so it cannot cover the picker. Practice never awards mission kills, mastery, credits or stage completion.
-- Existing starter Capacity research and the first Learn → Quiz → Simulation exercise follow. Tutorial-only lesson handling does not mark a real module complete. Existing starter research/Intel grants remain unchanged.
-- The final dashboard coach is a centered **TUTORIAL COMPLETE** panel with **OPEN LEARNING JOURNEY**. Acknowledgment calls the existing completion save once, removes the tutorial gate, and opens Lessons. Module pretests and post-test gates remain enforced; tutorial completion does not bypass them.
-- English/Filipino guidance is updated. Landscape QA covers 1280×720 and 844×390. Run `verify_tutorial.gd`; `-- --render` also records ignored screenshots. The fixture never clicks persistent grant/completion actions.
+Deploy and Replay Tutorial use the phone practice in the student opening. The player inspects a suspicious message, then returns to the learning journey. Story requirements come from the same chapter checks as the journal.
 
 ### Subdued PvP workspace background
 

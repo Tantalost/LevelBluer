@@ -159,12 +159,12 @@ func _is_complete(index: int) -> bool:
 	if index < 0 or index >= _snapshot.modules.size():
 		return false
 	var module: Dictionary = _snapshot.modules[index]
-	if int(module.done) < int(module.total) or module.get("stages", []).is_empty():
+	if int(module.done) < int(module.total) or module.get("chapters", []).is_empty():
 		return false
 	if not PlayerManager.has_lesson_post_quiz(str(module.id)):
 		return false
-	for stage: Dictionary in module.stages:
-		if not bool(stage.done):
+	for chapter: Dictionary in module.chapters:
+		if not bool(chapter.done):
 			return false
 	return true
 
@@ -215,7 +215,7 @@ func _rebuild_cards() -> void:
 		copy.add_child(UI.label("Lessons  %d / %d" % [module.done, module.total], 22, color))
 		_cards.add_child(card)
 	if available.is_empty():
-		_cards.add_child(UI.label("No worlds cleared yet.\nFinish a world's lessons and stages to add it here.", 26, INK))
+		_cards.add_child(UI.label("No worlds cleared yet.\nFinish a world's lessons and chapters to add it here.", 26, INK))
 	for index: int in _tabs.size():
 		_tabs[index].add_theme_stylebox_override("normal", _paper(Color("#153B37") if _completed_only == (index == 1) else NAVY, CYAN if _completed_only == (index == 1) else Color("#64878B"), 12))
 
@@ -254,14 +254,12 @@ func _rebuild_details() -> void:
 		action.text = "OPEN DEPLOY" if _route == &"stage_select" else "OPEN LESSONS"
 	_details.add_child(UI.label("JOURNEY CHECKLIST", 22, CYAN))
 	_check_row("Lesson preparation", "%d / %d lessons complete" % [module.done, module.total], int(module.done) >= int(module.total), false)
-	_check_row("Lesson post-test", "Pass with at least 20/25 to unlock Stage 10.", PlayerManager.has_lesson_post_quiz(str(module.id)), false)
-	for stage: Dictionary in module.get("stages", []):
-		var note: String = "Cleared" if bool(stage.done) else "Ready to deploy"
-		if str(stage.status) == "LOCKED":
-			note = str(stage.reason)
-		elif str(stage.status) == "REVIEW":
-			note = "Open this stage in Deploy to finish its targeted review before retrying."
-		_check_row(str(stage.title), note, bool(stage.done), str(stage.status) == "LOCKED")
+	_check_row("Module checkpoint", "Complete all six lessons and pass with at least 20/25 for Chapter 5.", PlayerManager.has_lesson_post_quiz(str(module.id)), false)
+	for chapter: Dictionary in module.get("chapters", []):
+		var note: String = "Cleared" if bool(chapter.done) else "Ready to deploy"
+		if str(chapter.status) == "LOCKED":
+			note = str(chapter.reason)
+		_check_row(str(chapter.title), note, bool(chapter.done), str(chapter.status) == "LOCKED")
 
 func _check_row(title: String, note: String, done: bool, locked: bool) -> void:
 	var row: PanelContainer = UI.panel(_details, Color("#153B37") if done else Color("#102040"))

@@ -1,6 +1,22 @@
 @tool
 extends BaseScreen
-## Scenic command outpost. Menu geometry is shared with the original dashboard.
+## The solo HUD sits on the center display. All dialogs remain full-sized.
+const StudyDesk: GDScript = preload("res://src/ui/screens/dashboard/study_desk.gd")
+var _desk: StudyDesk
+var _wake: ScreenWake
+var _monitor_shutter: ScreenWake
+var _layers: Array[Control] = []
+
+class ScreenWake extends Control:
+	var amount: float
+
+	func _draw() -> void:
+		var h: float = (1.0 - amount) * size.y * 0.5
+		for y: float in [0.0, size.y - h]:
+			draw_rect(Rect2(0,y,size.x,h),Color("0c1936"))
+		for y: float in [h,size.y-h]:
+			draw_line(Vector2(0,y),Vector2(size.x,y),Color("55efe1"),3.0)
+
 
 const FONT_PATH := "res://assets/fonts/PressStart2P-Regular.ttf"
 const DEFAULT_MATERIALS := 200
@@ -114,9 +130,10 @@ func _ready() -> void:
 	if Engine.is_editor_hint():
 		return
 	_setup_mode_workspace()
+	_setup_desk()
 	%Companion.dialogue_started.connect(_consume_greeting)
 	_store_button.pressed.connect(func() -> void: Router.push(&"store"))
-	_lessons_button.pressed.connect(func() -> void: Router.push_lesson_page(&"lessons", {}, _lessons_button))
+	_lessons_button.pressed.connect(func() -> void: Router.push(&"lessons"))
 	_codex_button.pressed.connect(func() -> void: Router.push(&"codex"))
 	_progress_button.pressed.connect(func() -> void: Router.push(&"progress"))
 	_inbox_button.pressed.connect(func() -> void: push_warning("Inbox screen not built yet"))
@@ -132,6 +149,67 @@ func _ready() -> void:
 	SaveService.cloud_fetch_completed.connect(_cloud_account_loaded)
 	get_viewport().size_changed.connect(_queue_access_refresh)
 
+
+func _setup_desk() -> void:
+	_layers = [$BackgroundFallback,$Background,$MapDim,$Vignette,$HeaderBand,$SafeAreaContainer,$Scanlines]
+	_desk = StudyDesk.new()
+	_desk.name = "StudyDesk"
+	add_child(_desk)
+	move_child(_desk,0)
+	_desk.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	_monitor_shutter = ScreenWake.new()
+	_monitor_shutter.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_monitor_shutter)
+	_desk.resized.connect(_rest_desk)
+	_rest_desk()
+
+func _rest_desk() -> void:
+	if size.y <= 0.0: return
+	_desk.pose(&"",0.0)
+	_fit_monitor(Rect2(Vector2.ZERO,size),1.0)
+
+func _fit_monitor(rect: Rect2, openness: float) -> void:
+	var factor: Vector2 = rect.size / size
+	# Wipe the display as the camera leaves, keeping the menu's aspect ratio.
+	_monitor_shutter.visible = openness > 0.0 and openness < 1.0
+	if _monitor_shutter.visible:
+		_monitor_shutter.position = rect.position
+		_monitor_shutter.size = rect.size
+		_monitor_shutter.amount = openness
+		_monitor_shutter.queue_redraw()
+	for part: Control in _layers:
+		part.modulate.a = (0.35 if part == $Vignette else 1.0) if openness > 0.0 else 0.0
+		if openness <= 0.0: continue
+		part.scale = factor
+		part.position = rect.position + Vector2(0,_top_bar_panel.size.y * factor.y if part == $SafeAreaContainer else 0.0)
+
+func frame_device(t: float, page: BaseScreen) -> void:
+	var route: StringName = page.screen_id
+	var rect: Rect2 = _desk.pose(route,t)
+	var side_view: bool = route in [&"stage_select",&"lessons",&"codex"]
+	var power_down: float = smoothstep(0.09,0.16,t) if side_view else smoothstep(0.21,0.40,t)
+	_fit_monitor(_desk.home_rect(),1.0-power_down)
+	if route == &"stage_select":
+		page.call("frame_handset",t,rect)
+		return
+	# Switch on the real controls once the camera faces the glass squarely.
+	var reveal: float = smoothstep(0.65,0.78,t) if side_view else smoothstep(0.44,0.78,t)
+	page.visible = reveal > 0.0
+	page.clip_contents = t < 1.0
+	page.scale = Vector2.ONE if t >= 1.0 else rect.size / size
+	page.position = Vector2.ZERO if t >= 1.0 else rect.position
+	if reveal > 0.0 and reveal < 1.0:
+		if not is_instance_valid(_wake):
+			_wake = ScreenWake.new()
+			_wake.mouse_filter = MOUSE_FILTER_IGNORE
+			page.add_child(_wake)
+			_wake.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+		_wake.amount = reveal
+		_wake.queue_redraw()
+	elif is_instance_valid(_wake):
+		_wake.hide()
+		_wake.queue_free()
+		_wake = null
 
 func on_enter(_args: Dictionary) -> void:
 	SaveService.push_pending_sync()
@@ -153,6 +231,7 @@ func _bind_remote_art() -> void:
 
 
 func on_resume() -> void:
+	_rest_desk()
 	_refresh_data()
 	_apply_lock_state()
 	_apply_tutorial_gate()
@@ -213,20 +292,24 @@ func _style_chrome() -> void:
 	_style_title_bar(_lock_title_bar, Palette.NAVY_700)
 	_style_well(_lock_well, Palette.TEAL_800)
 	_style_cta(%PreTestButton, Palette.PRIMARY_BLUE, Palette.CREAM)
-	_apply_label(_game_title, HEADER_TEXT, 14)
-	_apply_label(_player_name, HEADER_TEXT, 11)
+	_apply_label(_game_title, HEADER_TEXT, 17)
+	_apply_label(_player_name, HEADER_TEXT, 14)
 	_apply_label(_rank, HEADER_ACCENT, 8)
-	_apply_label(_threat_caption, HEADER_MUTED, 8)
-	_apply_label(_materials_caption, HEADER_MUTED, 8)
+	_apply_label(_threat_caption, HEADER_MUTED, 11)
+	_apply_label(_materials_caption, HEADER_MUTED, 11)
 	_materials_caption.text = "CREDITS"
-	_apply_label(_threat_value, Palette.CREAM, 10)
-	_apply_label(_materials_value, Palette.CREAM, 10)
+	_apply_label(_threat_value, Palette.CREAM, 13)
+	_apply_label(_materials_value, Palette.CREAM, 13)
 	_apply_label(_inbox_count, Palette.CREAM, 10)
 	_apply_label(_at_risk_title, Palette.CREAM, 13)
 	_apply_label(_at_risk_sub, Palette.CREAM, 11)
 	_apply_label(_at_risk_pill, Palette.CREAM, 16)
-	_apply_label(_updates_title, HEADER_ACCENT, 8)
-	_apply_label(_updates_body, HEADER_TEXT, 9)
+	_apply_label(_updates_title, HEADER_ACCENT, 11)
+	_apply_label(_updates_body, HEADER_TEXT, 12)
+	_store_button.title_size = 15
+	_progress_button.title_size = 15
+	for flag: HudGeoButton in [_lessons_button,_deploy_button,_codex_button]:
+		flag.title_size = 25
 	_apply_label(%LockTitle, Palette.CREAM, 16)
 	_apply_label(%LockBody, Palette.CREAM, 12)
 	var lock_file: Label = _lock_title_bar.find_child("LockFile", true, false) as Label
@@ -610,7 +693,7 @@ func _on_tutorial_dismissed() -> void:
 		_tutorial_gate.visible = false
 	_lock_chrome(false)
 	%Companion.set_interaction_enabled(AuthService.has_pre_test_completed())
-	Router.push_lesson_page(&"lessons", {}, _lessons_button)
+	Router.push(&"lessons")
 
 
 func _lock_chrome(locked: bool) -> void:

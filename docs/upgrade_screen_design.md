@@ -1,3 +1,5 @@
+> Historical design only. The mobile app now uses [story chapters and investigation perks](module_select_design.md). These instructions no longer apply to builds or deployments.
+
 # Tower research UI
 
 The existing Upgrades route now opens a readable three-card armory using the shared dark study-screen shell, always-on subtle CRT effect and muted teal/blue/lilac accents.

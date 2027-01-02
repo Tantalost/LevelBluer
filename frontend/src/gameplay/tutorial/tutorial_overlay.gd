@@ -3,11 +3,6 @@ extends Control
 ## RPG-style handler coach: portrait, typewriter box, right-side choices.
 
 signal deploy_requested
-signal quiz_requested
-signal build_requested
-signal defend_requested
-signal upgrades_requested
-signal lesson_requested
 signal file_requested
 signal dashboard_requested
 signal dismiss_requested
@@ -26,10 +21,9 @@ const TAG_FILL := Color("#C2C2C2")
 const TEXT_WHITE := Color("#EEF2FF")
 const HOVER_BORDER := Color("#FFE08A")
 
-enum Mode { DASHBOARD, MATCH }
+enum Mode { DASHBOARD, COACH }
 
 var _dim: ColorRect
-var _cards: Control
 var _dialogue_box: PanelContainer
 var _face_art: TextureRect
 var _name_label: Label
@@ -38,7 +32,7 @@ var _tap_catch: Control
 var _choice_list: VBoxContainer
 
 var _pixel_font: Font
-var _mode: Mode = Mode.MATCH
+var _mode: Mode = Mode.COACH
 var _deploy_rect: Rect2 = Rect2()
 var _full_line: String = ""
 var _typing: bool = false
@@ -106,8 +100,6 @@ func setup_dashboard(deploy_rect: Rect2) -> void:
 	if _dim != null:
 		_dim.visible = true
 		_dim.color = Color(Palette.BG_DEEP, 0.58)
-	if _cards != null:
-		_cards.visible = false
 	if _tap_catch != null:
 		_tap_catch.mouse_filter = Control.MOUSE_FILTER_STOP
 	_apply_fonts()
@@ -119,43 +111,14 @@ func setup_dashboard(deploy_rect: Rect2) -> void:
 
 
 func setup_explore() -> void:
-	_mode = Mode.MATCH
+	_mode = Mode.COACH
 	_deploy_rect = Rect2()
 	_glow_rect = Rect2()
-	_prime_coach(108, tr("TUTORIAL_DASH_DONE"), 0.42, true, false)
+	_prime_coach(108, tr("TUTORIAL_DASH_DONE"), 0.42, true)
 	_portrait_allowed = false
 	_face_art.hide()
 	_name_label.text = tr("TUTORIAL_COMPLETE_TITLE")
 	_fit_current_layout()
-
-## Non-blocking, action-driven battle checklist. The phone owns its own guide.
-func setup_task(title: String, instruction: String, tasks: Array[Dictionary]) -> void:
-	_seq += 1
-	_typing = false
-	_portrait_allowed = false
-	_mode = Mode.MATCH
-	_beat = 100
-	_glow_rect = Rect2()
-	set_process(false)
-	show()
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_dim.hide()
-	_cards.hide()
-	_face_art.hide()
-	get_node("NameTag").hide()
-	_tap_catch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_choice_list.hide()
-	_dialogue_box.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
-	_dialogue_box.position = Vector2(16, 146)
-	_dialogue_box.size = Vector2(minf(390.0, get_viewport_rect().size.x * 0.27), 0)
-	_dialogue_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_body_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_body_label.add_theme_font_size_override("font_size", _readable_font())
-	var copy: String = title + "\n" + instruction
-	for task: Dictionary in tasks:
-		copy += "\n" + ("[x] " if bool(task.get("done", false)) else "[ ] ") + str(task.get("text", ""))
-	_full_line = copy
-	_body_label.text = copy
 
 func _readable_font() -> int:
 	var scale_factor: float = maxf(0.4, get_viewport().get_final_transform().get_scale().x)
@@ -183,8 +146,6 @@ func _fit_current_layout() -> void:
 		_choice_list.position = Vector2(left, top + 344)
 		_choice_list.size = Vector2(width, 72)
 		_choice_list.alignment = BoxContainer.ALIGNMENT_CENTER
-	elif _beat == 100:
-		_dialogue_box.size.x = minf(390.0, size.x * 0.27)
 	else:
 		var height: float = maxf(150.0, float(_readable_font()) * 4.0 + 48.0)
 		_dialogue_box.offset_top = -height
@@ -198,86 +159,14 @@ func _fit_current_layout() -> void:
 			_style_choice(child as Button)
 
 
-func setup_match() -> void:
-	_mode = Mode.MATCH
-	if _dim != null:
-		_dim.visible = true
-		_dim.color = Color(Palette.BG_DEEP, 0.28)
-	if _cards != null:
-		_cards.visible = false
-	if _tap_catch != null:
-		_tap_catch.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_apply_fonts()
-	if _name_label != null:
-		_name_label.text = tr("TUTORIAL_NPC_NAME")
-	_beat = 0
-	_show_beat()
-	set_process(false)
-
-
-func show_post_quiz() -> void:
-	_glow_rect = Rect2()
-	_prime_coach(99, tr("TUTORIAL_QUIZ_DONE"), 0.28, true, false)
-
-
-func start_build_coach() -> void:
-	_glow_rect = Rect2()
-	_prime_coach(100, tr("TUTORIAL_BUILD_GO"), 0.0, false, true)
-
-
-func coach_build_progress(placed: int) -> void:
-	if _beat != 100:
-		return
-	if placed == 1:
-		_play_line(tr("TUTORIAL_BUILD_ONE"))
-
-
-func show_post_build() -> void:
-	_glow_rect = Rect2()
-	_prime_coach(101, tr("TUTORIAL_BUILD_DONE"), 0.0, false, true)
-
-
-func show_post_defend() -> void:
-	_glow_rect = Rect2()
-	_prime_coach(102, tr("TUTORIAL_DEFEND_DONE"), 0.28, true, false)
-
-
-func show_results() -> void:
-	if not Router.tutorial_replay:
-		PlayerManager.grant_tutorial_inspection()
-	_glow_rect = Rect2()
-	_prime_coach(103, tr("TUTORIAL_RESULTS"), 0.28, true, false)
-
-
-func setup_upgrade(glow_rect: Rect2) -> void:
-	_glow_rect = glow_rect
-	_prime_coach(104, tr("TUTORIAL_UPGRADE_BUY"), 0.18, false, true)
-	set_process(glow_rect.size.x >= 8.0)
-	queue_redraw()
-
-
-func show_fail_lock() -> void:
-	_glow_rect = Rect2()
-	set_process(false)
-	queue_redraw()
-	_prime_coach(105, tr("TUTORIAL_FAIL_LOCK"), 0.42, true, false)
-
-
-func show_upgrade_owned() -> void:
-	_glow_rect = Rect2()
-	set_process(false)
-	queue_redraw()
-	_prime_coach(110, tr("TUTORIAL_UPGRADE_DONE"), 0.28, true, false)
-
-
 func setup_lesson() -> void:
 	_glow_rect = Rect2()
-	_prime_coach(106, tr("TUTORIAL_LESSON_GO"), 0.42, true, false)
+	_prime_coach(106, tr("TUTORIAL_LESSON_GO"), 0.42, true)
 
 
 func show_lesson_done() -> void:
 	_glow_rect = Rect2()
-	_prime_coach(107, tr("TUTORIAL_LESSON_DONE"), 0.42, true, false)
+	_prime_coach(107, tr("TUTORIAL_LESSON_DONE"), 0.42, true)
 
 
 func set_glow_rect(rect: Rect2) -> void:
@@ -327,34 +216,6 @@ func _on_assets_ready(_ok: bool) -> void:
 	if not _alive() or _expr_id.is_empty():
 		return
 	_set_expression(_expr_id)
-
-
-func _show_beat() -> void:
-	match _beat:
-		0:
-			if _cards != null:
-				_cards.visible = false
-			_play_line(tr("TUTORIAL_INTRO_1"))
-		1:
-			if _cards != null:
-				_cards.visible = true
-			_play_line(tr("TUTORIAL_INTRO_2"))
-		2:
-			if _cards != null:
-				_cards.visible = true
-			_play_line(tr("TUTORIAL_PHASE_QUIZ"))
-		3:
-			if _cards != null:
-				_cards.visible = true
-			_play_line(tr("TUTORIAL_PHASE_BUILD"))
-		4:
-			if _cards != null:
-				_cards.visible = true
-			_play_line(tr("TUTORIAL_PHASE_DEFEND"))
-		_:
-			if _cards != null:
-				_cards.visible = true
-			_play_line(tr("TUTORIAL_PHASE_HOLD"))
 
 
 func _play_line(line: String) -> void:
@@ -414,38 +275,6 @@ func _present_choices() -> void:
 		_add_choice(tr("TUTORIAL_CHOICE_DEPLOY"), &"deploy")
 		_choice_list.visible = true
 		return
-	if _beat <= 4:
-		_add_choice(tr("TUTORIAL_NEXT"), &"next")
-		_choice_list.visible = true
-		return
-	if _beat == 5:
-		_add_choice(tr("TUTORIAL_CHOICE_QUIZ"), &"quiz")
-		_choice_list.visible = true
-		return
-	if _beat == 99:
-		_add_choice(tr("TUTORIAL_CHOICE_BUILD"), &"build")
-		_choice_list.visible = true
-		return
-	if _beat == 101:
-		_add_choice(tr("TUTORIAL_CHOICE_DEFEND"), &"defend")
-		_choice_list.visible = true
-		return
-	if _beat == 102:
-		_add_choice(tr("TUTORIAL_NEXT"), &"results")
-		_choice_list.visible = true
-		return
-	if _beat == 103:
-		_add_choice(tr("TUTORIAL_CHOICE_UPGRADE"), &"upgrades")
-		_choice_list.visible = true
-		return
-	if _beat == 110:
-		_add_choice(tr("TUTORIAL_NEXT"), &"failock")
-		_choice_list.visible = true
-		return
-	if _beat == 105:
-		_add_choice(tr("TUTORIAL_CHOICE_LESSON"), &"lesson")
-		_choice_list.visible = true
-		return
 	if _beat == 106:
 		_add_choice(tr("TUTORIAL_CHOICE_START_FILE"), &"file")
 		_choice_list.visible = true
@@ -490,31 +319,12 @@ func _on_choice(id: StringName) -> void:
 	match id:
 		&"deploy":
 			deploy_requested.emit()
-		&"quiz":
-			quiz_requested.emit()
-		&"build":
-			build_requested.emit()
-		&"defend":
-			defend_requested.emit()
-		&"results":
-			show_results()
-		&"upgrades":
-			upgrades_requested.emit()
-		&"failock":
-			show_fail_lock()
-		&"lesson":
-			lesson_requested.emit()
 		&"file":
 			file_requested.emit()
 		&"dashboard":
 			dashboard_requested.emit()
 		&"dismiss":
 			dismiss_requested.emit()
-		&"next":
-			if _mode != Mode.MATCH:
-				return
-			_beat += 1
-			_show_beat()
 
 
 func _set_expression(asset_id: String) -> void:
@@ -534,18 +344,15 @@ func _alive() -> bool:
 	return is_inside_tree() and not is_queued_for_deletion()
 
 
-func _prime_coach(beat: int, line: String, dim_alpha: float, block_mouse: bool, build_shift: bool) -> void:
+func _prime_coach(beat: int, line: String, dim_alpha: float, block_mouse: bool) -> void:
 	visible = true
 	mouse_filter = Control.MOUSE_FILTER_STOP if block_mouse else Control.MOUSE_FILTER_IGNORE
-	_mode = Mode.MATCH
+	_mode = Mode.COACH
 	_beat = beat
-	_portrait_allowed = not build_shift
-	_layout_for_build(build_shift)
+	_portrait_allowed = true
 	if _dim != null:
 		_dim.visible = dim_alpha > 0.0
 		_dim.color = Color(Palette.BG_DEEP, dim_alpha)
-	if _cards != null:
-		_cards.visible = false
 	if _tap_catch != null:
 		_tap_catch.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_apply_fonts()
@@ -553,18 +360,6 @@ func _prime_coach(beat: int, line: String, dim_alpha: float, block_mouse: bool, 
 		_name_label.text = tr("TUTORIAL_NPC_NAME")
 	_play_line(line)
 	set_process(_glow_rect.size.x >= 8.0)
-
-
-func _layout_for_build(active: bool) -> void:
-	var box: PanelContainer = _dialogue_box
-	if box != null:
-		box.offset_left = 236.0 if active else 24.0
-	var tag: PanelContainer = get_node_or_null("NameTag") as PanelContainer
-	if tag != null:
-		tag.offset_left = 252.0 if active else 44.0
-		tag.offset_right = 484.0 if active else 276.0
-	if _face_art != null:
-		_face_art.visible = (not active) and _portrait_allowed and _face_art.texture != null
 
 
 func _style_chrome() -> void:
@@ -616,7 +411,6 @@ func _apply_fonts() -> void:
 
 func _bind_nodes() -> void:
 	_dim = get_node_or_null("Dim") as ColorRect
-	_cards = get_node_or_null("PhaseCards") as Control
 	_dialogue_box = get_node_or_null("DialogueBox") as PanelContainer
 	_face_art = get_node_or_null("FaceArt") as TextureRect
 	_name_label = get_node_or_null("NameTag/NpcName") as Label

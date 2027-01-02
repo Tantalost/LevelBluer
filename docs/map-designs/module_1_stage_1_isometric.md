@@ -1,3 +1,5 @@
+> Historical design only. The mobile app now uses [story chapters and investigation perks](../module_select_design.md). These instructions no longer apply to builds or deployments.
+
 # Module 1 — Stage 1 industrial intake deck
 
 The live `frontend/src/gameplay/maps/map_basic.tscn` scene now uses the modular kit through `isometric/stage_one_isometric.gd`. No baked map image or newly generated art is required. Floors and scenery share the kit atlas.

@@ -107,8 +107,7 @@ func configure(call_data: Dictionary) -> void:
 		label.add_theme_font_size_override("font_size",ceili(16*unit))
 
 
-## Presentation only — a separate clock from the decision countdown (see
-## stage_one_live.gd's call_duration_elapsed vs. decision_seconds_left).
+## Presentation only — a separate clock from the decision countdown.
 ## Counts up, never down, and never affects any outcome.
 func update_duration(elapsed_seconds: float) -> void:
 	if _ended or not _show_duration:

@@ -15,6 +15,7 @@ var _intro: Button
 var _practice: Button
 var _tray: Control
 var _live_dashboard: bool
+var _desk: bool
 var _closing: bool
 var _first_intro: bool
 var _slide: Tween
@@ -23,7 +24,6 @@ var _chapter: int = 0
 
 var _modules: Array[Dictionary] = []
 var _selected: int = 0
-var current_selected_stage: int = 0
 var _cards: Array[Button] = []
 var _faces: Array[Art.AppFace] = []
 var _body: Art
@@ -145,10 +145,11 @@ func on_enter(args: Dictionary) -> void:
 	visible = true
 	_active = true
 	_selected = clampi(int(args.get("module_index", _first_unlocked())), 0, _modules.size() - 1)
-	_live_dashboard = bool(args.get("boot", false))
+	_desk = args.get("desk", false)
+	_live_dashboard = _desk or bool(args.get("boot", false))
 	AssetManager.bind_texture(_avatar, "ui_pfp")
 	_refresh()
-	if args.get("boot", false) and not SettingsService.reduced_motion:
+	if _live_dashboard and not _desk and not SettingsService.reduced_motion:
 		_time = 0.0
 		_blocker.show()
 		_animate_boot()
@@ -180,7 +181,7 @@ func consume_back() -> bool:
 		_turn_page(false)
 	elif not _live_dashboard:
 		Router.replace_all(&"dashboard")
-	elif SettingsService.reduced_motion:
+	elif _desk or SettingsService.reduced_motion:
 		Router.pop()
 	else:
 		_closing = true
@@ -313,7 +314,6 @@ func _preview_module(index: int) -> void:
 	_phone.inbox = _body.inbox
 	_phone.queue_redraw()
 	_selected = index
-	current_selected_stage = maxi(0, _td_index_for(index))
 	for i: int in _cards.size():
 		var face: Art.AppFace = _faces[i]
 		face.inbox = _body.inbox
@@ -474,6 +474,20 @@ func _finish_boot() -> void:
 	_animate_boot()
 	if _closing: Router.pop()
 
+# The camera arrives at the upright phone before the case list unfolds.
+func frame_handset(travel: float, display: Rect2) -> void:
+	var before: float = _time
+	_time = BOOT_SECONDS * clampf((travel - 0.62) / 0.38, 0.0, 1.0)
+	visible = travel >= 0.67
+	if not visible: return
+	if before < 0.41 and _time >= 0.41: AudioManager.play_sfx("command_open")
+	if before < 0.97 and _time >= 0.97: AudioManager.play_sfx("command_snap")
+	_animate_boot()
+	var unfold: float = smoothstep(0.67, 1.0, travel)
+	var origin: Vector2 = _body.get_global_transform().affine_inverse() * display.get_center()
+	_phone.position = origin.lerp(_dock, unfold) - _phone.pivot_offset
+	_phone.scale = Vector2.ONE * lerpf(display.size.y / maxf(1.0,_phone.size.y), 1.0, unfold)
+
 func _animate_boot() -> void:
 	var rise: float = smoothstep(0.0, 0.56, _time)
 	var zoom: float = smoothstep(0.47, 1.19, _time)
@@ -518,10 +532,6 @@ func _is_complete(index: int) -> bool:
 		return false
 	var module_id: String = str(_modules[index].id)
 	return PlayerManager.get_lesson_progress(module_id) >= LessonCatalog.lesson_count(module_id)
-
-func _td_index_for(module_index: int) -> int:
-	# Compatibility with the existing selection property, not an authored-stage count.
-	return module_index if module_index in [0, 1, 2, 3, 4] else -1
 
 func _can_open() -> bool:
 	return not _modules.is_empty() and _is_unlocked(_selected)

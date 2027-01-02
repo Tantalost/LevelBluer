@@ -1,26 +1,14 @@
-# Deployment module selector
+# Story deployment
 
-The existing `stage_select` route now uses the shared study-screen shell: a charcoal/slate background, permanently enabled subtle CRT overlay, muted teal accents, and larger DigitalDisco text.
+Deploy opens an upright phone with five cases. Selecting a case shows its progress and prerequisites. Confirm with the main button or a second tap. The same controls open a selected chapter.
 
-- Dashboard-style profile, rank, threat and credit band; profile and settings remain accessible.
-- Compact Upgrades button preserves the skill-tree route.
-- Five vertically scrollable operation cards, with explicit lock icons and text.
-- A separate briefing panel shows themed, code-drawn signal artwork, lesson preparation, stage availability and prerequisites.
-- Open Module stays visible while the briefing scrolls. Selecting an unlocked card retains the original one-tap navigation.
-- Module 1 reports explicit clears out of its ten stages. Other modules say stages are coming soon, independently of lesson-based access.
+Each case has five chapters. The Dashboard journal and Deploy both use the chapter access rules in PlayerManager. Chapters 1–4 require the corresponding lessons and previous story progress. Chapter 5 requires Lessons 5 and 6 and the module checkpoint. Started chapters remain resumable. Demo access and developer overrides retain their existing rules.
 
-Existing lesson-access checks remain unchanged. First-time Module 1 entry opens
-its intro; the saved intro-seen flag or existing Chapter 1 progress sends returning
-players to Chapter Select. Other modules retain their stage-list routes. This
-screen never awards progression or rewards.
-
-No new bitmap assets or Cloudinary uploads are required. The existing cached profile avatar is reused; module diagrams live in `module_signal_art.gd`.
+Older scenario and assessment records remain available for historical reporting. They never grant chapter completion. The ten question pools in the data catalog support the archived assessments.
 
 ## Verification
 
-Run Godot with `--headless --path frontend --script res://src/tools/verify_module_select.gd`. Add `-- --render` under a graphical renderer to capture ignored QA screenshots in `frontend/.godot/`.
-
-Checks cover fresh/partial accounts, five module selections, lock rules, navigation destinations, account switching, unchanged progress, touch target sizes and 1280×720, 960×600 and 844×390 layouts. The phone fixture includes simulated safe-area insets.
+Check chapter selection and saved progress with the local Godot module select and story perks checks.
 
 ## Module 1 intro milestone
 
@@ -328,8 +316,7 @@ equipped IDs, activation events/counts, built-in hint count, timestamps, replay 
 completion flags, mistakes, coins awarded and assisted/unassisted/unknown status.
 Old completed saves are not retroactively labeled unassisted. Legacy in-progress
 runs resume with an empty loadout and unknown tracking, retaining known hint use.
-Old tower purchases/ranks are preserved without automatic refunds; the old armory
-remains routed separately for legacy tutorial/defeat flows.
+Save migration removes obsolete upgrade records and preserves wallet balances without issuing refunds.
 
 The existing backend accepts and stores these fields in its generic player-save
 payload; a mocked sync regression verifies retention without assessment events.

@@ -43,7 +43,7 @@ You are an expert Senior Godot Game Developer (specializing in Godot 4.x GDScrip
 
 Architecture & Godot Best Practices
 
-Zero Unnecessary Files: Do not generate new scripts or configuration files unless absolutely necessary for structural separation of concerns. Prioritize extending and refactoring the existing GDScript architecture (e.g., LevelManager, TowerBase, EnemyBase).
+Zero Unnecessary Files: Do not generate new scripts or configuration files unless absolutely necessary for structural separation of concerns. Prioritize extending and refactoring the existing GDScript architecture (e.g., SurveyChapterScreen, SurveyPhone, InvestigationReport).
 
 The Godot Way: Leverage Godot's Scene Tree, Node hierarchy, and Signal system. Avoid tight coupling. Do not create monolithic God objects.
 

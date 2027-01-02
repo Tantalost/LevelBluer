@@ -56,7 +56,7 @@ func _run() -> void:
 	player.credits = 400
 	player.lesson_progress = {"mod_01":1}
 	player.apply_save_data(player.get_save_data())
-	var legacy: String = JSON.stringify([player.tech_ranks, player.unlocked_towers, player.mastery_matrix, player.learning_evidence])
+	var research: String = JSON.stringify([player.mastery_matrix, player.learning_evidence])
 	check(player.owned_perks == ["recap"], "Case Recap is free, loadout optional")
 	check(player.purchase_perk("perspective", false) and player.credits == 300, "Permanent perk purchase charges once")
 	check(not player.purchase_perk("perspective", false) and player.credits == 300, "Duplicate purchase cannot charge")
@@ -112,7 +112,10 @@ func _run() -> void:
 	check(JSON.stringify(player.chapter_progress) == original_clear and player.credits == before + full_clear, "Replay never overwrites clear or awards coins")
 	check(player.perk_attempts.size() == 2, "Replay remains in attempt ledger")
 	check(Perks.status(Chapter.clean({}).perk_run) == "unknown", "Historical missing tracking is unknown")
-	check(JSON.stringify([player.tech_ranks, player.unlocked_towers, player.mastery_matrix, player.learning_evidence]) == legacy, "Perks never modify tower ranks or assessment evidence")
+	check(JSON.stringify([player.mastery_matrix, player.learning_evidence]) == research, "Perks never modify mastery or assessment evidence")
+	var snapshot: Dictionary = player.get_save_data()
+	for key: String in ["tech_ranks", "unlocked_towers", "has_stateful_inspection", "tower_level"]:
+		check(not snapshot.has(key), "Purchases do not recreate retired progress " + key)
 	player.apply_save_data({"credits":20})
 	check(player.perk_loadout.is_empty() and player.owned_perks == ["recap"] and player.perk_attempts.is_empty(), "Old saves and account reset cannot inherit perks or attempts")
 	check(not player.purchase_perk("perspective", false) and player.credits == 20, "Insufficient coins do not charge")

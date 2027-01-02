@@ -1,3 +1,5 @@
+> Historical design only. The mobile app now uses [story chapters and investigation perks](../module_select_design.md). These instructions no longer apply to builds or deployments.
+
 # Cloudinary environment assets
 
 Seven runtime assets are registered in `AssetManager._map_environment_catalog()`:
