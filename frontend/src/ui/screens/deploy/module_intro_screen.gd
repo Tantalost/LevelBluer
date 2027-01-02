@@ -498,7 +498,7 @@ func _leave_to_stages() -> void:
 	_start_button.disabled = true
 	if _module_index in [0,1,2,3,4]:
 		PlayerManager.mark_module_intro_seen("mod_%02d" % (_module_index + 1))
-	await Router.replace(&"module_stages", {"module_index": _module_index, "chapters": _module_index in [0,1,2,3,4]})
+	await Router.replace(&"stage_select", {"module_index": _module_index, "chapters": true})
 
 func _can_interact() -> bool:
 	return _active and not _leaving and not _focus_lost and not _app_paused

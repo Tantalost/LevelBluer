@@ -13,6 +13,41 @@ const ENTRIES: Array[Dictionary] = [
 	{"id": "p7", "name": "Cyber Axolotl", "file": "cyber_axolotl", "price": 650},
 	{"id": "p8", "name": "Masked Raccoon", "file": "masked_raccoon", "price": 550},
 ]
+# Profile cards are separate from the store avatar and its wearable cosmetics.
+const CARD_OPTIONS: Dictionary = {
+	"identity": {
+		"story_bg_john_desk_night":"Night shift", "opening_v2_amani":"Incoming",
+		"opening_v2_liza":"Off the hook", "opening_v2_rham":"Office hours",
+		"opening_v2_mika":"One more file", "opening_collector_meeting_v2":"After hours"
+	},
+	"border": {
+		"signal":"Signal", "pulse":"Pulse", "circuit":"Circuit",
+		"ember":"Ember", "orbit":"Orbit", "prism":"Prism"
+	},
+	"phrase": {
+		"clues":"Every message leaves a clue.",
+		"source":"I always check the source.",
+		"rush":"You can't rush a good detective.",
+		"code":"My codes stay with me.",
+		"coffee":"One more clue, then coffee.",
+		"crew":"I look out for my crew.",
+		"plot":"Something about this story feels off.",
+		"file":"Nice try. I checked the file type."
+	}
+}
+const BORDER_COLORS: Dictionary = {
+	"signal":Color("4FE0D4"), "pulse":Color("FE88B1"), "circuit":Color("86E999"),
+	"ember":Color("FFB648"), "orbit":Color("B09AFF"), "prism":Color("73B6FF")
+}
+
+static func card_choices(raw: Variant) -> Dictionary:
+	var result: Dictionary = {}
+	for slot: String in CARD_OPTIONS:
+		var options: Dictionary = CARD_OPTIONS[slot]
+		var value: Variant = raw.get(slot) if raw is Dictionary else null
+		result[slot] = value if value is String and options.has(value) else options.keys()[0]
+	return result
+
 static var _mask: ShaderMaterial
 var displayed_id: String = ""
 var _cosmetics: Control

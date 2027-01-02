@@ -7,7 +7,7 @@ const GOALS: Dictionary = {
 	"mod_01_ch_02": {"compare":"Spot the differences / Find all three differences without a wrong selection.", "report":"Exact transcription / Submit the sender domain correctly on the first check.", "headers":"Follow the reply / Match all three header fields without a wrong placement."},
 	"mod_01_ch_03": {"links":"Trace the destination / Record the displayed-link mismatch and expand its destination.", "thorough":"Look beyond the minimum / Inspect all five page clues.", "priority":"Check the address first / Inspect the domain and HTTP connection before branding or spelling."},
 	"mod_01_ch_04": {"timeline":"Reconstruct the morning / Submit the four records in order on the first check.", "board":"Connect the context / Match all three connections without a wrong pair.", "case_note":"Record the gap / Submit the time gap and preceding event correctly on the first check."},
-	"mod_01_ch_05": {"evidence":"Defend with evidence / Resolve all four rounds without an incorrect evidence command.", "resolve":"Hold your ground / Finish the hearing without a credibility restart.", "reconstruction":"Reconstruct the case / Submit the six frames correctly on the first check."}
+	"mod_01_ch_05": {"evidence":"Defend with evidence / Resolve all rounds without an unprotected miss.", "resolve":"Hold your ground / Finish the hearing without a credibility restart.", "reconstruction":"Reconstruct the case / Submit the six frames correctly on the first check."}
 }
 const PROOF_FIELDS: Array[String] = ["completed", "sealed", "claimed", "star_tracking", "star_blocked", "performance_version", "read", "sorted", "flags", "domains", "captures", "headers", "revealed", "expanded", "hotspots", "hotspot_order", "reviewed", "timeline_order", "timeline_checked", "connections", "notes", "solved", "round_errors", "restarts", "comic_checked", "comic_errors", "aftermath_done", "report"]
 
@@ -60,16 +60,33 @@ static func earned(chapter: String, state: Dictionary) -> Array[String]:
 		if chapter == IDS[4]:
 			match id:
 				"evidence":
-					eligible = state.get("solved", []).size() == 4
-					for errors: Variant in state.get("round_errors", []):
-						if number(errors) > 0: eligible = false
+					eligible = state.get("solved", []).size() == 4 and evidence_clean(state)
 				"resolve": eligible = number(state.get("restarts", 0)) == 0
 				"reconstruction": eligible = state.get("comic_checked", false) and number(state.get("comic_errors", 0)) == 0
 		if eligible: result.append(id)
 	return result
 
+static func evidence_clean(state: Dictionary) -> bool:
+	var errors: Array = state.get("round_errors", [])
+	if errors == [0, 0, 0, 0]: return true
+	var run: Dictionary = state.get("perk_run", {})
+	if run.get("chapter") != IDS[4] or str(run.get("id","")).is_empty() or "shield" not in run.get("loadout", []): return false
+	if int(run.get("uses", {}).get("shield", 0)) != 1: return false
+	var expected: Array[int] = [0, 0, 0, 0]
+	var matched: bool = false
+	for event: Dictionary in run.get("events", []):
+		if event.get("perk") != "shield": continue
+		if matched or event.get("phase") != "debate" or event.get("beat") not in ["0","1","2","3"]: return false
+		expected[int(event.beat)] = 1
+		matched = true
+	return matched and errors == expected
+
 static func proof(state: Dictionary) -> Dictionary:
 	var result: Dictionary = {}
+	if state.has("round_errors") and state.get("perk_run") is Dictionary:
+		var run: Dictionary = state.perk_run
+		if run.get("uses", {}).has("shield"):
+			result["perk_run"] = {"id":run.get("id", ""), "chapter":run.get("chapter", ""), "loadout":run.get("loadout", []), "uses":run.uses, "events":run.get("events", [])}
 	for field: String in PROOF_FIELDS:
 		if state.has(field): result[field] = state[field]
 	return result.duplicate(true)

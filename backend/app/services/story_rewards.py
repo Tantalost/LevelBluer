@@ -66,6 +66,25 @@ def report_base(chapter, state):
     return 50 + 50 * score // 9
 
 
+def _protected_counter(state):
+    """Match a single recorded shield use to the only missed round."""
+    run = mapping(state.get("perk_run"))
+    if run.get("chapter") != IDS[4] or not isinstance(run.get("id"), str) or not run["id"]:
+        return False
+    uses = mapping(run.get("uses")).get("shield")
+    if not has(run, "loadout", ["shield"]) or isinstance(uses, bool) or uses != 1:
+        return False
+    events = run.get("events")
+    if not isinstance(events, list):
+        return False
+    hits = [event for event in events if mapping(event).get("perk") == "shield"]
+    if len(hits) != 1 or hits[0].get("phase") != "debate" or hits[0].get("beat") not in ("0", "1", "2", "3"):
+        return False
+    expected = [0] * 4
+    expected[int(hits[0]["beat"])] = 1
+    return state.get("round_errors") == expected
+
+
 def eligible(chapter, objective, state):
     if not completed(chapter, state) or state.get("star_tracking") is not True:
         return False
@@ -82,7 +101,7 @@ def eligible(chapter, objective, state):
             return all(x not in order or order.index(x) > max(order.index("domain"), order.index("http")) for x in ("logo", "spelling"))
     if chapter == IDS[4]:
         if objective == "evidence":
-            return state.get("round_errors") == [0, 0, 0, 0]
+            return state.get("round_errors") == [0, 0, 0, 0] or _protected_counter(state)
         if objective == "resolve":
             return number(state.get("restarts")) == 0
         if objective == "reconstruction":
@@ -139,6 +158,16 @@ def settle(incoming, stored):
                 target["completion"] = deepcopy(candidate)
             for objective, proof in mapping(entry.get("objectives")).items():
                 if objective in OBJECTIVES[chapter] and isinstance(proof, dict) and eligible(chapter, objective, proof):
+                    if objective == "evidence" and proof.get("round_errors") != [0, 0, 0, 0]:
+                        # Cross-check the proof against this save's completed attempt.
+                        run = proof["perk_run"]
+                        attempts = source.get("perk_attempts")
+                        if not has(source, "owned_perks", ["shield"]) or not isinstance(attempts, list):
+                            continue
+                        if not any(isinstance(a, dict) and a.get("completed") is True
+                                   and all(a.get(k) == run[k] for k in ("id", "chapter", "loadout", "uses", "events"))
+                                   for a in attempts):
+                            continue
                     target["objectives"].setdefault(objective, deepcopy(proof))
     for chapter, entry in claims.items():
         current = paid.setdefault(chapter, {"base":0, "stars":0, "unknown":False})

@@ -1219,7 +1219,7 @@ func _next_chapter() -> void:
 	if not _can_act() or not state.get("completed", false): return
 	var next_id: String = _next_chapter_id()
 	if PlayerManager.story_definition(next_id) == null:
-		Router.push(&"module_stages", {"module_index":int(Chapter.ID.get_slice("_", 1)) - 1,"chapters":true})
+		_leave()
 	elif PlayerManager.story_unlocked(next_id):
 		Router.push(&"confrontation" if PlayerManager.story_definition(next_id).get("HEARING") == true else &"upgrades", {"deploy":true, "chapter_id":next_id, "replay":PlayerManager.chapter_progress.get(next_id, {}).get("completed", false)})
 
@@ -1603,19 +1603,25 @@ func _phase_finished() -> void:
 	if state.phase == "seal" and is_instance_valid(_report):
 		_play_puzzle_reveal("report_desk")
 
+# Only expose records the player has already opened or collected.
+func _perk_records() -> Array:
+	if Chapter.ID not in [Perks.CHAPTER, "mod_01_ch_02"]: return []
+	if state.captures.size() >= 2: return state.captures
+	return state.read
+
 func _open_perks() -> void:
-	if not _can_act() or _sending or _is_caption_sentence(): return
+	if not _can_act() or _sending or _is_caption_sentence() or is_instance_valid(_phone.guide): return
 	_paused = true
 	_menu_backdrop.show()
 	_perk_panel.show()
 	UI.clear(_perk_body)
 	_perk_body.add_child(UI.label("CHAPTER LOADOUT / OPTIONAL ASSISTS", 28, UI.TEAL))
-	_perk_body.add_child(UI.label("General guidance and reviewing your evidence do not cost stars. Answer-revealing hints warn you first." if Chapter.ID in PlayerManager.StoryRewards.IDS else "Using a perk removes the clean-work bonus, not the base chapter reward.", 24))
+	_perk_body.add_child(UI.label("General guidance and reviewing your evidence do not cost stars. Answer-revealing hints warn you first." if Chapter.ID in PlayerManager.StoryRewards.IDS else "Using a perk skips the 25 CR clean-work bonus. You keep the base reward.", 24))
 	var run: Dictionary = state.get("perk_run", {})
 	for id: String in Perks.ids(run.get("loadout", []), 2):
-		var available: bool = Perks.allowed(run, id, "story_chapter", str(state.phase), state.captures)
-		var button: Button = _button(str(Perks.DATA[id].name).to_upper() + (" / USE" if available else " / UNAVAILABLE"), _use_perk.bind(id))
-		button.disabled = not available
+		var available: bool = Perks.allowed(run, id, "story_chapter", str(state.phase), _perk_records())
+		var button: Button = _button(str(Perks.DATA[id].name).to_upper() + " / " + Perks.label_for(run,id,state.phase,_perk_records()), _use_perk.bind(id))
+		button.disabled = id not in PlayerManager.owned_perks or not available
 		_perk_body.add_child(button)
 		_perk_body.add_child(UI.label(str(Perks.DATA[id].limit) + " · Used %d" % int(run.get("uses", {}).get(id, 0)), 22, UI.MUTED))
 	_perk_body.add_child(_button("CLOSE", _close_perks))
@@ -1633,48 +1639,69 @@ func _close_perks() -> void:
 func _use_perk(id: String) -> void:
 	if not _active or not _perk_panel.visible or _backgrounded or _suspended or _owner != AuthService.participant_code() or _signed_owner != AuthService.is_signed_in(): return
 	var run: Dictionary = state.get("perk_run", {})
-	if not Perks.activate(run, id, "story_chapter", str(state.phase), int(state.beat), state.captures): return
-	# Commit usage before revealing help; closing/reloading cannot refund a use.
-	if id == "perspective" and Chapter.ID in PlayerManager.StoryRewards.IDS and Chapter.ID != "mod_01_ch_01":
-		PlayerManager.StoryRewards.block(state, Chapter.ID, PlayerManager.StoryRewards.hint_objective(Chapter.ID, str(state.phase)))
+	var records: Array = _perk_records()
+	if id not in PlayerManager.owned_perks or not Perks.activate(run, id, "story_chapter", str(state.phase), int(state.beat), records): return
 	_save()
 	UI.clear(_perk_body)
 	_perk_body.add_child(UI.label(str(Perks.DATA[id].name).to_upper() + " / ASSIST RECORDED", 28, UI.TEAL))
+	_perk_body.add_child(_button("CLOSE", _close_perks))
 	if id == "recap":
-		_perk_body.add_child(UI.label(_recap_text(), 26))
+		var recent: PackedStringArray = _recap_text().split("\n\n",false)
+		for i: int in range(1,recent.size()):
+			var panel: PanelContainer = UI.panel(_perk_body,Color("102040"))
+			panel.add_child(UI.label("%02d   /   %s" % [i,recent[i]],24))
 	elif id == "perspective":
-		var hints: Dictionary = {"sort":"Compare what each sender wants from John. Does an expected school update ask for the same things as a paid survey?", "highlight":"Separate the promised reward from the action demanded. What is missing about payment, and what makes checking the offer difficult?", "notes":"A display name can sound official. The address after @ tells you which email service actually hosts the mailbox. Keep that distinction in your notes.", "capture":"A useful exhibit needs context: who sent it, what it is about, and the complete request. Leave all three visible."}
-		hints.merge({"compare":"Compare the exact domain, how the reader is addressed, and who signs the message. A matching subject prefix is not a difference.", "report":"Check the sixth character of the domain carefully. Is it a letter or a number?", "headers":"From is the displayed sender address. Reply-To controls where a reply goes. Subject is the title."})
-		hints.merge({"reveal":"Hold the link and compare the displayed wallet domain with the short-link service underneath.", "expand":"Turn the tiles to connect the path. Run the trace and read the host in the destination address.", "flaws":"Compare the known wallet domain with the address bar. HTTP and the security indicator describe the same connection issue; branding clues support the address findings."})
-		hints.merge({"timeline":"Compare hours, minutes and seconds. Eric is at :45, Jobert at :50, then the prize at the next minute.", "board":"Everyone could read the coffee comment. Match exact text and intervals; do not infer a sender from presence status.", "case_note":"08:12 to 08:14 gives the minute interval. Name the survey confirmation reply, not a person."})
-		var hint_text: String = str(Chapter.TASKS.get(str(state.phase), {}).get("tip", "Compare the request with your order.")) if Chapter.get("FULL_WIDTH_INVESTIGATION") == true else str(hints.get(str(state.phase), ""))
-		_perk_body.add_child(UI.label(hint_text, 26))
+		var focus: Array = Perks.focus_for(Chapter.ID,state.phase)
+		var panel: PanelContainer = UI.panel(_perk_body,Color("153b37"))
+		panel.add_theme_stylebox_override("panel",UI.box(Color("153b37"),UI.TEAL,18))
+		panel.add_child(UI.label("[  %s  ]" % focus[0],32,UI.TEAL))
+		_perk_body.add_child(UI.label(focus[1],26))
+		if not SettingsService.reduced_motion:
+			panel.create_tween().tween_property(panel,"modulate",Color("8ff0e6"),.32).from(Color("6699aa"))
+		if is_instance_valid(_phone.puzzle): _phone.puzzle.feedback("Focus / "+str(focus[0]),UI.TEAL)
 	elif id == "reference":
-		var columns: HBoxContainer = HBoxContainer.new()
-		columns.add_theme_constant_override("separation", 18)
-		_perk_body.add_child(columns)
+		var pickers: HBoxContainer = HBoxContainer.new()
+		_perk_body.add_child(pickers)
+		var content: VBoxContainer = UI.column(_perk_body,10)
 		for index: int in 2:
-			var column: VBoxContainer = UI.column(columns, 12)
-			column.size_flags_horizontal = SIZE_EXPAND_FILL
 			var picker: OptionButton = OptionButton.new()
+			picker.size_flags_horizontal = SIZE_EXPAND_FILL
 			picker.custom_minimum_size.y = 64
+			picker.fit_to_longest_item = false
+			picker.clip_text = true
 			picker.add_theme_font_override("font", UI.FONT)
 			picker.add_theme_font_size_override("font_size", 24)
-			for message_id: String in state.captures: picker.add_item(str(Chapter.message(message_id).subject))
-			picker.selected = index
-			column.add_child(picker)
-			var copy: Label = UI.label("", 26)
-			column.add_child(copy)
-			var ids: Array = state.captures.duplicate()
-			picker.item_selected.connect(func(selected: int) -> void: copy.text = _reference_text(str(ids[selected])))
-			copy.text = _reference_text(str(ids[index]))
-	_perk_body.add_child(_button("CLOSE", _close_perks))
+			for key: String in records: picker.add_item(str(Chapter.message(key).subject))
+			picker.select(index)
+			pickers.add_child(picker)
+			picker.item_selected.connect(_compare_records.bind(index,pickers,content,records))
+		_compare_records(0,0,pickers,content,records)
+	(_perk_body.get_parent() as ScrollContainer).scroll_vertical = 0
 	_layout()
-	(_perk_body.get_child(_perk_body.get_child_count() - 1) as Button).grab_focus()
+	(_perk_body.get_child(1) as Button).grab_focus()
 
-func _reference_text(id: String) -> String:
-	var message: Dictionary = Chapter.message(id)
-	return "FROM / %s\n\n%s\n\n%s\n\n%s" % [message.address, message.subject, message.body, message.get("phrase", "")]
+func _compare_records(selected: int, side: int, pickers: HBoxContainer, content: VBoxContainer, records: Array) -> void:
+	var other: OptionButton = pickers.get_child(1-side) as OptionButton
+	if other.selected == selected: other.select((selected+1)%records.size())
+	var left: Dictionary = Chapter.message(records[(pickers.get_child(0) as OptionButton).selected])
+	var right: Dictionary = Chapter.message(records[(pickers.get_child(1) as OptionButton).selected])
+	UI.clear(content)
+	var shared: String = Perks.common_words(left.body,right.body)
+	if not shared.is_empty(): content.add_child(UI.label("Shared words / "+shared,23,UI.TEAL))
+	var fields: Array[String] = ["address","subject","body"]
+	if left.has("reply") and right.has("reply"): fields.insert(1,"reply")
+	if left.has("signature") and right.has("signature"): fields.append("signature")
+	for field: String in fields:
+		var same: bool = left[field] == right[field]
+		var label_text: String = "REPLY-TO" if field == "reply" else field.to_upper()
+		content.add_child(UI.label(label_text+(" / SAME" if same else " / DIFFERENT"),21,UI.TEAL if same else UI.GOLD))
+		var row: HBoxContainer = HBoxContainer.new()
+		row.add_theme_constant_override("separation",16)
+		content.add_child(row)
+		for entry: Dictionary in [left,right]:
+			var label: Label = UI.label(str(entry[field]),24)
+			label.size_flags_horizontal = SIZE_EXPAND_FILL
+			row.add_child(label)
 
 func _recap_text() -> String:
 	var lines: PackedStringArray = []
@@ -1817,7 +1844,7 @@ func _report_retry() -> void:
 	state.report.work = {}
 	state.report.section = 0
 	state.report.revision = int(state.report.get("revision", 0)) + 1
-	var retry_loadout: Array[String] = []
+	var retry_loadout: Array[String] = Perks.ids(original.get("perk_run",{}).get("loadout",[]),2)
 	state.perk_run = Perks.new_run(PlayerManager.learning_id(), retry_loadout, replay, true, Chapter.ID)
 	_phone._previews.clear()
 	_save()
@@ -2485,7 +2512,7 @@ func _settings() -> void:
 func _leave() -> void:
 	if not _active: return
 	_save()
-	await Router.replace(&"stage_select")
+	await Router.replace(&"stage_select", {"module_index": int(Chapter.ID.get_slice("_", 1)) - 1, "chapters": true})
 
 func consume_back() -> bool:
 	if _paused:

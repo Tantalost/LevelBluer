@@ -84,117 +84,64 @@ func _run() -> void:
 	check(not screen._breach_button.disabled, "Open CTA enabled for available operation")
 	check(screen._module_route(0).route == &"module_intro", "First module keeps introduction route")
 	player.seen_module_intros.append("mod_01")
-	check(screen._module_route(0).route == &"module_stages" and screen._module_route(0).args.chapters, "Seen intro goes directly to chapter selection")
+	check(screen._module_route(0).route == &"stage_select" and screen._module_route(0).args.chapters, "Seen intro goes directly to chapter selection")
 	var intro_save: Dictionary = player.get_save_data()
 	player.seen_module_intros.clear()
 	player.apply_save_data(intro_save)
-	check(screen._module_route(0).route == &"module_stages", "Seen intro survives save reload")
+	check(screen._module_route(0).route == &"stage_select", "Seen intro survives save reload")
 	player.seen_module_intros.clear()
 	player.chapter_progress = {"mod_01_ch_01": {"beat":4}}
-	check(screen._module_route(0).route == &"module_stages", "Existing chapter progress skips intro for older saves")
+	check(screen._module_route(0).route == &"stage_select", "Existing chapter progress skips intro for older saves")
 	player.chapter_progress = {}
-	var chapters: Control = load("res://src/ui/screens/deploy/module_stage_screen.tscn").instantiate()
-	root.add_child(chapters)
-	chapters.on_enter({"module_index":0, "chapters":true})
+	# Use the same handset and action players use, including the page turn.
+	player.seen_module_intros.append("mod_01")
+	screen.on_resume()
+	screen._breach_button.pressed.emit()
+	screen._skip_motion()
 	await settle()
-	check(chapters._rows.size() == 5 and chapters._title.text == "CHAPTER\nSELECT", "Module 1 has five story chapters, not ten legacy stages")
-	check(not chapters._breach_button.disabled, "First chapter can start")
-	check(chapters._rows[0].find_child("CompletionBadge", true, false) == null, "Fresh chapter has no completion badge")
-	check(chapters._chapter_preview.chapter == 1 and not chapters._chapter_preview.sealed, "Fresh chapter preview reflects progress")
-	check(chapters._intro_button.autowrap_mode == TextServer.AUTOWRAP_OFF, "Replay intro stays on one line")
-	for state_name: String in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var chapter_style: StyleBoxFlat = chapters._breach_button.get_theme_stylebox(state_name) as StyleBoxFlat
-		var module_style: StyleBoxFlat = screen._breach_button.get_theme_stylebox(state_name) as StyleBoxFlat
-		check(chapter_style.bg_color == module_style.bg_color and chapter_style.border_color == module_style.border_color and chapter_style.corner_radius_top_left == module_style.corner_radius_top_left, "Chapter action matches Deploy theme: " + state_name)
-	check(chapters._breach_button.get_theme_color("font_color") == screen._breach_button.get_theme_color("font_color"), "Mint chapter action uses Deploy's dark text")
-	var chapter_card: StyleBoxFlat = chapters._rows[0].get_theme_stylebox("normal") as StyleBoxFlat
-	var module_card: StyleBoxFlat = screen._cards[0].get_theme_stylebox("normal") as StyleBoxFlat
-	check(chapter_card.bg_color == module_card.bg_color and chapter_card.border_color == module_card.border_color and chapter_card.corner_radius_top_left == 0, "Chapter cards match the selected Deploy card surface")
-	await capture("chapters_1280")
-	root.size = Vector2i(844,390)
-	await settle()
-	await capture("chapters_844")
-	check(chapters._breach_button.get_global_rect().end.y <= root.get_visible_rect().end.y, "Chapter launch button fits mobile viewport")
-	check(chapters._intro_button.get_global_rect().end.y <= root.get_visible_rect().end.y, "Replay intro fits mobile viewport")
-	check(chapters._settings.get_global_rect().end.x <= root.get_visible_rect().end.x, "Chapter header fits mobile viewport")
-	check(chapters._rows[0].size.y * root.get_final_transform().get_scale().y >= 48, "Chapter cards retain mobile touch targets")
-	root.size = Vector2i(1280,720)
-	await settle()
-	chapters._select_chapter(1)
-	check(chapters._breach_button.disabled, "Chapter 2 requires Chapter 1 completion")
-	await settle()
-	await capture("chapters_pending")
-	check(chapters._chapter_preview.chapter == 2, "Pending selection updates preview")
-	player.chapter_progress = {"mod_01_ch_01": {"beat":4}}
-	chapters._select_chapter(0)
-	check(chapters._breach_button.text == "CONTINUE", "Started chapter has Continue action")
-	player.chapter_progress = {"mod_01_ch_01": {"completed":true}}
-	chapters.on_resume()
-	await settle()
-	check(chapters._chapter_preview.sealed and chapters._breach_button.text == "REPLAY", "Completed chapter has sealed preview and Replay action")
-	check(chapters._completion.value == 1, "Completion progress counts sealed chapter")
-	chapters._select_chapter(1)
-	check(not chapters._breach_button.disabled and chapters._breach_button.text == "START", "Chapter 2 unlocks after sealing Chapter 1")
-	check(chapters._chapter_preview.artwork == root.get_node("AssetManager").get_texture("story_chapter2_cover"), "Chapter 2 uses its own cover")
-	chapters._chapter_preview.artwork = null
-	chapters._chapter_art_ready(true)
-	check(chapters._chapter_preview.artwork == root.get_node("AssetManager").get_texture("story_chapter2_cover"), "Late sync preserves selected Chapter 2 artwork")
-	await settle()
-	await capture("chapter2_cover")
-	chapters._select_chapter(2)
-	check(chapters._breach_button.disabled, "Chapter 3 remains unavailable")
-	for index: int in [2,3]:
-		chapters._select_chapter(index)
-		var cover_id: String = "story_chapter%d_cover" % (index+1)
-		check(chapters._chapter_preview.artwork == assets.get_texture(cover_id), "Selected chapter uses its own cover: " + cover_id)
-		chapters._chapter_preview.artwork = null
-		chapters._chapter_art_ready(true)
-		check(chapters._chapter_preview.artwork == assets.get_texture(cover_id), "Late sync restores the selected cover: " + cover_id)
-		await settle()
-		await capture("chapter%d_cover" % (index+1))
-	chapters._select_chapter(0)
-	await capture("chapters_complete")
-	for dimensions: Vector2i in [Vector2i(1280,720), Vector2i(844,390)]:
+	check(screen._body.inbox and screen._phone.inbox and screen._cards.size() == 5, "Five chapters open inside Deploy")
+	check(screen._faces[0].status == "NEW" and not screen._breach_button.disabled, "First chapter can start")
+	check(screen._intro.autowrap_mode == TextServer.AUTOWRAP_OFF, "Replay intro stays on one line")
+	for dimensions: Vector2i in [Vector2i(1280,720),Vector2i(844,390),Vector2i(720,360)]:
 		root.size = dimensions
 		await settle()
-		var badge: Label = chapters._rows[0].find_child("CompletionBadge", true, false) as Label
-		check(badge != null and badge.text == "COMPLETED", "Completed chapter has an explicit right-side badge")
-		if badge != null:
-			check(chapters._rows[0].get_global_rect().encloses(badge.get_global_rect()), "Completion badge fits inside card")
-			var copy: Control = badge.get_parent().get_parent().get_child(1) as Control
-			check(copy.get_global_rect().end.x <= badge.get_global_rect().position.x, "Completion badge does not overlap chapter copy")
-		check(chapters._rows[0].accessibility_name.contains("Completed"), "Completion is announced without relying on color")
-		var complete_style: StyleBoxFlat = chapters._rows[0].get_theme_stylebox("normal") as StyleBoxFlat
-		check(complete_style.bg_color == chapters.COMPLETED_SELECTED_FILL, "Selected completed chapter uses green surface")
-		await capture("chapters_complete_%d" % dimensions.x)
-	chapters._select_chapter(1)
-	var unselected_complete: StyleBoxFlat = chapters._rows[0].get_theme_stylebox("normal") as StyleBoxFlat
-	check(unselected_complete.bg_color == chapters.COMPLETED_FILL, "Completed chapter stays green when another chapter is selected")
-	check(chapters._rows[1].find_child("CompletionBadge", true, false) == null, "Coming Soon chapter never displays completion badge")
+		for button: Button in [screen._breach_button, screen._intro, screen._settings, screen._cards[0], screen._cards[4]]:
+			check(root.get_visible_rect().encloses(button.get_global_rect()), "Chapter action fits mobile viewport")
+			check(button.size.y * root.get_final_transform().get_scale().y >= 47, "Mobile touch target")
+		await capture("chapters_%d" % dimensions.x)
 	root.size = Vector2i(1280,720)
-	chapters._select_chapter(0)
 	await settle()
-	chapters._chapter_preview.artwork = null
-	chapters._chapter_preview.queue_redraw()
+	screen._cards[1].pressed.emit()
+	check(screen._breach_button.disabled and screen._body.chapter == 1, "Locked chapter only previews")
+	player.chapter_progress = {"mod_01_ch_01": {"beat":4}}
+	screen._cards[0].pressed.emit()
+	check(screen._faces[0].status == "RESUME", "Started chapter has Resume action")
+	player.chapter_progress = {"mod_01_ch_01": {"completed":true}}
+	screen.on_resume()
 	await settle()
-	check(not chapters._breach_button.disabled, "Missing cached art does not prevent chapter launch")
+	check(screen._faces[0].status == "REPLAY" and screen._cards[0].accessibility_name.contains("REPLAY"), "Completed chapter offers replay")
+	check(screen._body.chapters.count(true) == 1, "Completion progress counts sealed chapter")
+	for index: int in [1,2,3]:
+		screen._cards[index].pressed.emit()
+		check(screen._breach_button.disabled == (index != 1), "Only Chapter 2 unlocks after Chapter 1")
+		var cover_id: String = "story_chapter%d_cover" % (index+1)
+		check(screen._body.cover == assets.get_texture(cover_id), "Selected chapter uses its own cover: " + cover_id)
+		screen._body.cover = null
+		screen._body.sync_portrait()
+		check(screen._body.cover == assets.get_texture(cover_id), "Late sync restores the selected cover: " + cover_id)
+		await settle()
+		await capture("chapter%d_cover" % (index+1))
+	screen._cards[0].pressed.emit()
+	screen._body.cover = null
+	screen._body.queue_redraw()
+	await settle()
+	check(not screen._breach_button.disabled, "Missing art does not prevent replay")
 	await capture("chapters_fallback")
-	chapters._chapter_art_ready(true)
-	check(chapters._chapter_preview.artwork == root.get_node("AssetManager").get_texture("story_bg_john_desk_night"), "Late artwork sync refreshes preview without resetting progress")
-	var chapter_settings: Node = root.get_node("SettingsService")
-	var chapter_motion: bool = chapter_settings.reduced_motion
-	chapter_settings.reduced_motion = true
-	chapters._select_chapter(4)
-	check(is_equal_approx(chapters._detail.modulate.a, 1.0), "Reduced motion keeps chapter preview fully readable")
-	await settle()
-	check(chapters._rows[4].has_focus(), "Last chapter remains focusable and scrolls into view")
-	chapter_settings.reduced_motion = chapter_motion
+	check(screen.consume_back(), "Back returns to cases")
+	screen._skip_motion()
+	check(not screen._body.inbox and not screen._phone.inbox, "Handset returns to cases")
 	player.chapter_progress = {}
-	chapters.on_exit()
-	chapters.queue_free()
-	await settle()
-	check(screen._module_route(4).route == &"module_stages", "Other modules keep stage route")
-	check(screen._module_route(4).args.module_index == 4, "Route module index preserved")
+	check(screen._module_route(4).route == &"stage_select" and screen._module_route(4).args.module_index == 4, "Case 5 keeps its module index")
 	await capture("available_1280")
 	screen._preview_module(1)
 	await settle()

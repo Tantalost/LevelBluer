@@ -13,6 +13,10 @@ const HOOKS: Array[String] = [
 	"A new coordinator?\nSir Rham checks the story.",
 	"A free file lands in chat.\nShould Mika open it?"
 ]
+const MODULE_TWO_TITLES: PackedStringArray = ["The Missing Delivery", "A Code I Didn't Request", "The Familiar Name", "Last Chance", "Keep the Code"]
+const MODULE_THREE_TITLES: PackedStringArray = ["The Helpful Caller", "They Know My Name", "Don't Hang Up", "Call Back, Safely", "The Voice Loses Control"]
+const MODULE_FIVE_TITLES: PackedStringArray = ["A Gift for the Club","Just Open It","Everyone Already Has It","Four Connections","Close the Connection"]
+const MODULE_FOUR_TITLES: PackedStringArray = ["Here to Help", "A Consistent Story", "The Exception", "Ask the Real Office", "The Mask Holds"]
 const SHEETS: Array[String] = ["chapter1_john", "story_amani_poses", "story_liza_poses", "", "story_mika_poses"]
 const POSES: Array[int] = [5, 3, 5, 2, 3]
 
@@ -42,6 +46,8 @@ func _ready() -> void:
 	AssetManager.sync_finished.connect(sync_portrait)
 
 func sync_portrait(_ok: bool = true) -> void:
+	if inbox:
+		cover = chapter_art(module_index, chapter)
 	var pose: int = POSES[module_index]
 	portrait = null
 	if module_index == 3:
@@ -56,6 +62,31 @@ func sync_portrait(_ok: bool = true) -> void:
 			atlas.filter_clip = true
 			portrait = atlas
 	queue_redraw()
+
+static func chapter_title(module_index: int, index: int) -> String:
+	match module_index:
+		1: return MODULE_TWO_TITLES[index]
+		2: return MODULE_THREE_TITLES[index]
+		3: return MODULE_FOUR_TITLES[index]
+		4: return MODULE_FIVE_TITLES[index]
+		_: return ["The Survey", "The Advisor Email", "The Payout", "The Prize", "Confrontation"][index]
+
+static func chapter_art(module_index: int, index: int) -> Texture2D:
+	if module_index == 4:
+		var definition: GDScript = PlayerManager.story_definition("mod_%02d_ch_%02d" % [module_index + 1, index + 1])
+		if definition != null and definition.get("BACKGROUND_ASSET") is String:
+			return AssetManager.get_texture(str(definition.get("BACKGROUND_ASSET")))
+		return AssetManager.get_texture("module5_mystery_title_v1")
+	if module_index == 3: return AssetManager.get_texture("story_bg_mod4_faculty_workroom_v1" if index == 0 else "story_bg_mod4_admin_reception_v1" if index == 1 else "story_bg_mod4_consultation_room_v1" if index == 2 else "story_bg_mod4_records_office_v1" if index == 3 else "story_bg_mod4_briefing_room_v1")
+	if module_index == 2:
+		var artwork: PackedStringArray = ["story_bg_mod3_briefing_classroom_v1", "story_bg_mod3_library_research_v1", "story_bg_mod3_rain_courtyard_v1", "story_bg_mod3_quiet_study_room_v1", "module3_mystery_title_v1"]
+		return AssetManager.get_texture(artwork[clampi(index, 0, artwork.size() - 1)])
+	if module_index == 1:
+		var cover: Texture2D = AssetManager.get_texture("module2_chapter_%02d_cover_v1" % (index + 1))
+		if cover != null: return cover
+		return AssetManager.get_texture("story_bg_club_corridor_afternoon" if index == 2 else "story_bg_event_room_day")
+	var covers: PackedStringArray = ["story_bg_john_desk_night", "story_chapter2_cover", "story_chapter3_cover", "story_chapter4_cover", "opening_collector_meeting_v2"]
+	return AssetManager.get_texture(covers[clampi(index, 0, covers.size()-1)])
 
 class Text:
 	static func line(canvas: Control, copy: String, area: Rect2, pixels: float, color: Color, centered: bool = false) -> void:

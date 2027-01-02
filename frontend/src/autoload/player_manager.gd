@@ -5,6 +5,7 @@ signal progress_changed
 const Avatars = preload("res://src/ui/screens/profile/avatar_portrait.gd")
 const Remediation: GDScript = preload("res://src/gameplay/decision/stage_remediation.gd")
 var remediation_state: Dictionary = {"sessions": []}
+var profile_card: Dictionary = Avatars.card_choices({})
 var selected_avatar_id: String = "byte_bot"
 var selected_frame_id: String = ""
 var selected_badge_id: String = ""
@@ -290,6 +291,44 @@ func equip_perk(id: String, persist: bool = true) -> bool:
 	if persist: SaveService.save_game()
 	return true
 
+func story_loadout(chapter: String, replay: bool) -> Array[String]:
+	var saved: Dictionary = story_checkpoint(chapter, replay)
+	if not saved.is_empty() and not saved.get("completed", false):
+		return StoryPerks.ids(saved.get("perk_run", {}).get("loadout", []), 2)
+	var result: Array[String] = []
+	for id: String in perk_loadout:
+		if StoryPerks.restriction(id, chapter).is_empty(): result.append(id)
+	return result
+
+## Validate both sides of a swap before spending credits. Persist it in one save.
+func change_story_slot(chapter: String, replay: bool, current: String, replacement: String, persist: bool = true) -> bool:
+	if not chapter.is_empty() and not story_unlocked(chapter): return false
+	var saved: Dictionary = story_checkpoint(chapter, replay)
+	var resume: bool = not saved.is_empty() and not saved.get("completed", false)
+	var run: Dictionary = saved.get("perk_run", {}) if resume else {}
+	var equipped: Array[String] = story_loadout(chapter, replay)
+	if current.is_empty():
+		if equipped.size() >= 2 or replacement.is_empty(): return false
+	elif current not in equipped or run.get("uses", {}).has(current): return false
+	if not replacement.is_empty():
+		if replacement not in StoryPerks.IDS or replacement in equipped or run.get("uses", {}).has(replacement): return false
+		if not StoryPerks.restriction(replacement, chapter, str(saved.get("phase", "")) if resume else "").is_empty(): return false
+		if replacement not in owned_perks and not purchase_perk(replacement, false): return false
+	if replacement.is_empty(): equipped.erase(current)
+	elif current.is_empty(): equipped.append(replacement)
+	else: equipped[equipped.find(current)] = replacement
+	if resume:
+		if run.is_empty():
+			run = StoryPerks.new_run(learning_id(), equipped, replay, false, chapter)
+			saved["perk_run"] = run
+		run.loadout = equipped
+		for attempt: Dictionary in perk_attempts:
+			if attempt.id == run.id: attempt.loadout = equipped.duplicate()
+	else:
+		perk_loadout = equipped
+	if persist: SaveService.save_game()
+	return true
+
 func begin_survey_attempt(is_replay: bool, persist: bool = true) -> Dictionary:
 	return begin_story_attempt(SurveyChapter.ID, is_replay, persist)
 
@@ -301,7 +340,7 @@ func begin_story_attempt(chapter_id: String, is_replay: bool, persist: bool = tr
 	var snapshot: Dictionary = definition.clean(raw)
 	if (snapshot.get("perk_run", {}) as Dictionary).is_empty() and not snapshot.get("completed", false):
 		var starting_loadout: Array[String] = []
-		if raw.is_empty(): starting_loadout.assign(perk_loadout)
+		if raw.is_empty(): starting_loadout = story_loadout(chapter_id, is_replay)
 		snapshot["perk_run"] = StoryPerks.new_run(learning_id(), starting_loadout, is_replay, raw.is_empty(), chapter_id)
 	save_story_attempt(snapshot, is_replay, persist, chapter_id)
 	return snapshot
@@ -822,6 +861,7 @@ func reset_to_defaults(notify_handler: bool = true) -> void:
 	max_stage_cleared_by_module.clear()
 	credits = 0
 	pvp_tokens = 0
+	profile_card = Avatars.card_choices({})
 	selected_avatar_id = Avatars.DEFAULT_ID
 	selected_frame_id = ""
 	selected_badge_id = ""
@@ -1111,6 +1151,15 @@ func can_use_avatar(id: String) -> bool:
 
 func current_avatar_id() -> String:
 	return selected_avatar_id if can_use_avatar(selected_avatar_id) else Avatars.DEFAULT_ID
+
+
+func select_card_option(slot: String, id: String) -> bool:
+	if not Avatars.CARD_OPTIONS.has(slot) or not Avatars.CARD_OPTIONS[slot].has(id): return false
+	if profile_card.get(slot) == id: return true
+	profile_card[slot] = id
+	_note_appearance_change()
+	_save_progress()
+	return true
 
 
 func select_avatar(id: String) -> bool:
@@ -1735,6 +1784,7 @@ func get_save_data() -> Dictionary:
 		"completed_lessons": completed_lessons.duplicate(),
 		"credits": credits,
 		"pvp_tokens": pvp_tokens,
+		"profile_card": profile_card.duplicate(),
 		"selected_avatar_id": current_avatar_id(),
 		"selected_frame_id": current_cosmetic_id("frame"),
 		"selected_badge_id": current_cosmetic_id("badge"),
@@ -1934,6 +1984,7 @@ func apply_save_data(data: Dictionary) -> void:
 			if not item_id.is_empty() and not purchased_items.has(item_id):
 				purchased_items.append(item_id)
 
+	profile_card = Avatars.card_choices(data.get("profile_card"))
 	var avatar_raw: Variant = data.get("selected_avatar_id", Avatars.DEFAULT_ID)
 	selected_avatar_id = str(avatar_raw) if typeof(avatar_raw) == TYPE_STRING else Avatars.DEFAULT_ID
 	selected_avatar_id = current_avatar_id()
@@ -2294,7 +2345,7 @@ func _merge_unconfirmed_progress(cloud: Dictionary, local: Dictionary, basis_kno
 	merged["handler_appearance_updated_at_ms"] = _variant_int(handler_source.get("handler_appearance_updated_at_ms",0))
 	merged["handler_choice_pending"] = int(merged.handler_appearance_updated_at_ms) == 0 and (local.get("handler_choice_pending", false) == true or cloud.get("handler_choice_pending", false) == true)
 	if _appearance_time(local) > _appearance_time(cloud):
-		for key: String in ["selected_avatar_id", "selected_frame_id", "selected_badge_id", "appearance_updated_at_ms"]:
+		for key: String in ["selected_avatar_id", "selected_frame_id", "selected_badge_id", "profile_card", "appearance_updated_at_ms"]:
 			if local.has(key):
 				merged[key] = local[key]
 	merged["owned_perks"] = _union_strings(cloud.get("owned_perks", []), local.get("owned_perks", []), ["recap"])
@@ -2313,6 +2364,7 @@ func _merge_unconfirmed_progress(cloud: Dictionary, local: Dictionary, basis_kno
 		merged.chapter_progress[SurveyChapter.ID] = SurveyChapter.clean(cloud_survey) if cloud_survey.get("completed", false) else SurveyChapter.merge_attempt(cloud_survey, local_survey)
 	merged["chapter_replay_progress"] = SurveyChapter.merge_attempt(cloud.get("chapter_replay_progress", {}), local.get("chapter_replay_progress", {}))
 	_merge_investigation_reports(merged,local)
+	_merge_perk_progress(merged, local)
 	merged["learning_events"] = _union_events(cloud.get("learning_events", []), local.get("learning_events", []))
 	var merged_evidence: Dictionary = _merge_evidence(cloud.get("learning_evidence", {}), local.get("learning_evidence", {}), evidence_basis_known, evidence_basis_responses, evidence_basis_sessions, evidence_basis_topics)
 	merged["learning_evidence"] = merged_evidence
@@ -2557,6 +2609,64 @@ func _union_dict_keys(cloud_raw: Variant, local_raw: Variant) -> Dictionary:
 			merged[str(key)] = true
 	return merged
 
+
+## Keep offline charges and the attempt that spent them together on reconnect.
+func _merge_perk_progress(merged: Dictionary, local: Dictionary) -> void:
+	if local.has("perk_loadout"): merged["perk_loadout"] = StoryPerks.ids(local.perk_loadout, 2)
+	var ledger: Dictionary = {}
+	for data: Dictionary in [merged, local]:
+		if not data.get("perk_attempts") is Array: continue
+		for raw: Variant in data.perk_attempts:
+			if not raw is Dictionary or not raw.has("id"): continue
+			var prior: Dictionary = ledger.get(raw.id, {})
+			if prior.get("completed", false): continue
+			var attempt: Dictionary = raw.duplicate(true)
+			if not prior.is_empty() and not attempt.get("completed", false):
+				StoryPerks.merge_uses(attempt, prior)
+			ledger[raw.id] = attempt
+	merged["perk_attempts"] = ledger.values()
+	merged["chapter_replays"] = _union_missing_keys(merged.get("chapter_replays", {}), local.get("chapter_replays", {}))
+	for field: String in ["chapter_progress", "chapter_replays"]:
+		if not local.get(field) is Dictionary: continue
+		for key: Variant in local[field]:
+			if not key is String or not key.ends_with("_ch_05"): continue
+			if not merged[field].get(key) is Dictionary or not local[field][key] is Dictionary: continue
+			_merge_hearing_charges(key, merged[field], local[field][key])
+	var checkpoints: Array = merged.chapter_progress.values() + merged.chapter_replays.values() + [merged.chapter_replay_progress]
+	for snapshot: Variant in checkpoints:
+		if not snapshot is Dictionary or snapshot.get("completed", false) or not snapshot.get("perk_run") is Dictionary: continue
+		var run: Dictionary = snapshot.perk_run
+		var attempt: Dictionary = ledger.get(run.get("id", ""), {})
+		if attempt.is_empty() or attempt.get("chapter") != run.get("chapter"): continue
+		StoryPerks.merge_uses(attempt, run)
+		snapshot.perk_run = StoryPerks.clean_run(attempt)
+
+## A shield and its missed counter must survive sync as a pair. Never combine replays.
+func _merge_hearing_charges(id: String, chapters: Dictionary, incoming: Dictionary) -> void:
+	var definition: GDScript = story_definition(id)
+	if definition == null: return
+	var remote: Dictionary = definition.clean(chapters[id])
+	var offline: Dictionary = definition.clean(incoming)
+	var attempt_id: String = remote.perk_run.get("id", "")
+	if remote.completed or attempt_id.is_empty() or offline.perk_run.get("id") != attempt_id: return
+	if remote.perk_run.uses.is_empty() and offline.perk_run.uses.is_empty(): return
+	if offline.completed:
+		chapters[id] = offline
+		return
+	var newer: bool = offline.solved.size() > remote.solved.size()
+	if offline.solved.size() == remote.solved.size() and offline.phase == "debate" and remote.phase == "debate":
+		newer = offline.mistakes > remote.mistakes
+	var result: Dictionary = offline if newer else remote
+	var other: Dictionary = remote if newer else offline
+	StoryPerks.merge_uses(result.perk_run, other.perk_run)
+	for index: int in 4:
+		result.round_errors[index] = maxi(result.round_errors[index], other.round_errors[index])
+	for field: String in ["mistakes", "restarts", "comic_errors"]:
+		result[field] = maxi(result[field], other[field])
+	result.hint_used = remote.hint_used or offline.hint_used
+	for objective: String in other.get("star_blocked", []):
+		StoryRewards.block(result, id, objective)
+	chapters[id] = result
 
 ## Reconcile a saved case file only within the same investigation attempt.
 func _merge_investigation_reports(merged: Dictionary, local: Dictionary) -> void:

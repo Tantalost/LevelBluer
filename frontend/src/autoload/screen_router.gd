@@ -42,7 +42,6 @@ const SCREENS: Dictionary = {
 	&"module_intro": "res://src/ui/screens/deploy/module_intro_screen.tscn",
 	&"survey_chapter": "res://src/ui/screens/deploy/survey_chapter_screen.tscn",
 	&"confrontation": "res://src/ui/screens/deploy/confrontation_screen.tscn",
-	&"module_stages": "res://src/ui/screens/deploy/module_stage_screen.tscn",
 	&"password_change": "res://src/ui/screens/login/password_change_screen.tscn",
 	&"settings":     "res://src/ui/screens/settings/settings_screen.tscn",
 	&"profile":      "res://src/ui/screens/profile/profile_screen.tscn",
@@ -285,11 +284,22 @@ func replace(screen_id: StringName, args: Dictionary = {}) -> void:
 		var target: StringName = journey.module_entry(str(args.get("module_id", "")))
 		await _navigate(false, func() -> void: _replace_now(target, args))
 		return
-	# Older chapter and intro exits request a new selector. Unwind the existing
-	# phone instead, preserving its scroll-free inbox, selection and Dashboard.
-	if screen_id in [&"stage_select", &"module_stages"] and _from_phone():
-		await pop()
-		return
+	# Next Chapter can stack more story scenes and perk screens above the phone.
+	# Unwind those without resuming old chapters or creating a second selector.
+	if screen_id == &"stage_select" and not _busy:
+		for index: int in range(_stack.size() - 1, 0, -1):
+			if _stack[index].screen_id not in [&"module_intro", &"survey_chapter", &"confrontation", &"upgrades"]:
+				break
+			if _stack[index - 1].screen_id == &"stage_select" and _stack[index].has_meta(&"phone_row"):
+				# Keep the current scene visible for the reverse zoom. Screens
+				# beneath it already received on_exit when covered.
+				_stack.back().set_meta(&"phone_row", _stack[index].get_meta(&"phone_row"))
+				while _stack.size() > index + 1:
+					var covered: BaseScreen = _stack.pop_at(index)
+					_host.remove_child(covered)
+					covered.queue_free()
+				await pop()
+				return
 	await _navigate(not _is_overlay(screen_id), func() -> void: _replace_now(screen_id, args))
 
 

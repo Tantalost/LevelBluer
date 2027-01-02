@@ -180,7 +180,7 @@ func on_resume() -> void:
 	show()
 	AudioManager.set_opening_morning(self,false)
 	if not state.is_empty() and state.phase == "prep" and not state.perk_run.is_empty():
-		state.perk_run.loadout = PlayerManager.perk_loadout.duplicate()
+		state.perk_run.loadout = PlayerManager.story_loadout(Case.ID, _replay)
 		_save()
 	_build()
 
@@ -395,7 +395,7 @@ func _hearing_art() -> TextureRect:
 
 func _set_perks() -> void:
 	if _interactive() and state.phase == "prep" and not _testing:
-		Router.push(&"upgrades",{})
+		Router.push(&"upgrades",{"chapter_id":Case.ID,"replay":_replay})
 
 func _briefing() -> void:
 	if not _interactive(): return
@@ -657,20 +657,28 @@ func _resolve_fire(evidence: String, weak_point: String) -> void:
 		_elapsed = .22
 		if is_instance_valid(_rebuttal_fx): _rebuttal_fx.elapsed = _elapsed
 	else:
-		state.credibility = maxi(0,int(state.credibility)-10)
+		var protected: bool = "shield" in PlayerManager.owned_perks and Perks.activate(state.perk_run,"shield","story_chapter","debate",index,state.captures)
+		if not protected: state.credibility = maxi(0,int(state.credibility)-10)
 		state.mistakes += 1
 		state.round_errors[index] += 1
-		if Case.ID == "mod_01_ch_05": PlayerManager.StoryRewards.block(state, Case.ID, "evidence")
+		if not protected and Case.ID == "mod_01_ch_05": PlayerManager.StoryRewards.block(state, Case.ID, "evidence")
 		if state.round_errors[index] >= 2 and not state.auto_hints.has(index):
 			state.auto_hints.append(index)
 			_mark_hint()
 		_save()
 		_build()
-		AudioManager.play_sfx("ui_error")
-		var content: VBoxContainer = _modal("CREDIBILITY −10" if state.credibility > 0 else "REGROUP / ROUND RESTART")
+		AudioManager.play_sfx("debate_hit" if protected else "ui_error")
+		var heading: String = "CREDIBILITY −10" if state.credibility > 0 else "REGROUP / ROUND RESTART"
+		var content: VBoxContainer = _modal("SECOND CHANCE USED" if protected else heading)
 		var scroll: VBoxContainer = UI.scroll_column(content)
+		if protected:
+			var shield: Control = preload("res://src/ui/screens/deploy/perk_screen.gd").PerkArt.new("shield", true)
+			shield.custom_minimum_size.y = 76*_u
+			scroll.add_child(shield)
+			var feedback: String = "Credibility held at %d. This miss won't cost a star." if Case.ID == "mod_01_ch_05" else "Credibility held at %d. Try another counter."
+			scroll.add_child(W.copy(feedback % int(state.credibility),_u,W.CYAN,20))
 		if weak_point != round_data.weak:
-			scroll.add_child(W.copy("Eric did share the survey. That doesn't prove he wrote the emails. Look for a claim the record rules out.",_u,W.ORANGE,21))
+			scroll.add_child(W.copy("Find a claim this record contradicts. A related detail alone is not enough.",_u,W.ORANGE,21))
 		else:
 			scroll.add_child(W.copy(str(round_data.get("speaker","Jobert"))+": "+str(round_data.smug),_u,W.ORANGE,21))
 			_feedback_voice = true
@@ -1620,12 +1628,13 @@ func _results() -> void:
 func _perk_menu() -> void:
 	if not _interactive() or is_instance_valid(_command_fx): return
 	var content: VBoxContainer = _modal("EQUIPPED PERKS")
-	content.add_child(W.copy("Using a perk records this attempt as assisted.",_u,W.CREAM,16))
+	content.add_child(W.copy("Story assists keep your stars." if Case.ID == "mod_01_ch_05" else "Using a tool forfeits the clean-work bonus.",_u,W.CREAM,16))
 	var row: VBoxContainer = UI.scroll_column(content)
 	for id: String in state.perk_run.get("loadout",[]):
-		var button: Button = W.button(str(Perks.DATA[id].name),_choose_perk.bind(id),_u)
+		var label: String = Perks.label_for(state.perk_run,id,state.phase,state.captures)
+		var button: Button = W.button(str(Perks.DATA[id].name)+" / "+label,_choose_perk.bind(id),_u)
 		button.size_flags_horizontal = SIZE_EXPAND_FILL
-		button.disabled = not Perks.allowed(state.perk_run,id,"story_chapter",state.phase,state.captures)
+		button.disabled = id == "shield" or id not in PlayerManager.owned_perks or not Perks.allowed(state.perk_run,id,"story_chapter",state.phase,state.captures)
 		row.add_child(button)
 	content.add_child(W.button("CLOSE",_close_overlay,_u))
 
@@ -1635,13 +1644,34 @@ func _choose_perk(id: String) -> void:
 	_use_perk(id)
 
 func _use_perk(id: String) -> void:
-	if not _interactive() or not Perks.activate(state.perk_run,id,"story_chapter",state.phase,int(state.round),state.captures): return
-	if id == "perspective" and Case.ID == "mod_01_ch_05": PlayerManager.StoryRewards.block(state, Case.ID, PlayerManager.StoryRewards.hint_objective(Case.ID, state.phase))
+	if id == "shield" or id not in PlayerManager.owned_perks or not _interactive() or not Perks.activate(state.perk_run,id,"story_chapter",state.phase,int(state.round),state.captures): return
 	_save()
-	_build()
-	if id == "reference": _evidence(true,true)
-	elif id == "perspective": _message("FRESH PERSPECTIVE",str(Case.ROUNDS[int(state.round)].hint) if state.phase == "debate" else _text("comic_hint","Separate the order of events from guesses about people. The admission belongs after the hearing."))
-	else: _message("CASE RECAP",_text("recap","A survey offered money. A copied advisor asked for details. A wallet link hid its destination. A prize reused John's coffee comment. Group access, presence status and repeated spelling do not identify an author by themselves."))
+	if id == "reference":
+		_evidence(true,true)
+		return
+	var content: VBoxContainer = _modal(str(Perks.DATA[id].name).to_upper()+" / ASSIST RECORDED")
+	var scroll: VBoxContainer = UI.scroll_column(content)
+	if id == "recap":
+		scroll.add_child(W.copy(_text("recap","A survey offered money. A copied adviser asked for details. A wallet link hid its destination. A prize reused the coffee comment."),_u))
+		for solved: int in state.solved:
+			scroll.add_child(W.copy("ROUND %02d  /  REFUTED" % (solved+1),_u,W.CYAN,16))
+			scroll.add_child(W.copy(str(Case.ROUNDS[solved].result).get_slice("\n",0),_u))
+	else:
+		var focus: String = "ORDER OF EVENTS"
+		var prompt: String = "Match the statement to what happened first. Set aside guesses about who did it."
+		if state.phase == "debate":
+			var current: Dictionary = Case.ROUNDS[int(state.round)]
+			focus = str(current.title)
+			prompt = str(current.hint)
+		elif state.phase == "final":
+			focus = "REPEATED DETAILS"
+			prompt = "Compare the message with the earlier records. What does the similarity actually establish?"
+		var lens: Label = W.copy("  [  "+focus+"  ]",_u,W.ORANGE,25)
+		scroll.add_child(lens)
+		if not SettingsService.reduced_motion:
+			lens.create_tween().tween_property(lens,"modulate",W.CYAN,.35)
+		scroll.add_child(W.copy(prompt,_u))
+	content.add_child(W.button("CONTINUE",_close_overlay,_u,true))
 
 func _mark_hint() -> void:
 	if Case.ID == "mod_01_ch_05": PlayerManager.StoryRewards.block(state, Case.ID, PlayerManager.StoryRewards.hint_objective(Case.ID, state.phase))
@@ -1831,7 +1861,7 @@ func consume_back() -> bool:
 func _leave() -> void:
 	if not _active or _backgrounded: return
 	_save()
-	if not _testing: Router.replace(&"module_stages",{"module_index":_module_index(),"chapters":true})
+	if not _testing: Router.replace(&"stage_select", {"module_index": _module_index(), "chapters": true})
 
 func _sync_story_music() -> void:
 	var mood: String = "mystery"

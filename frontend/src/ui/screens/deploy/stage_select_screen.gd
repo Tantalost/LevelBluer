@@ -2,7 +2,6 @@ extends BaseScreen
 ## The dashboard owns the entry route. Previewing a case never writes player progress.
 const UI = preload("res://src/ui/screens/intel/study_ui.gd")
 const Art = preload("res://src/ui/screens/deploy/module_signal_art.gd")
-const Chapters = preload("res://src/ui/screens/deploy/module_stage_screen.gd")
 const BOOT_SECONDS: float = 1.32
 const DOUBLE_TAP_MS: int = 400
 var _last_tap_index: int = -1
@@ -47,7 +46,10 @@ var _sweep: Tween
 
 func _ready() -> void:
 	set_process(false)
-	var shell: Dictionary = UI.shell(self, "STORY", func() -> void: Router.request_back())
+	var shell: Dictionary = UI.shell(self, "STORY", func() -> void:
+		if _active:
+			Router.request_back()
+	)
 	var background: ColorRect = get_child(0)
 	background.mouse_filter = MOUSE_FILTER_STOP
 	_blur = ShaderMaterial.new()
@@ -89,7 +91,7 @@ void fragment() {
 	_wallet.autowrap_mode = TextServer.AUTOWRAP_OFF
 	_wallet.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_header.add_child(_wallet)
-	_upgrades = UI.button("PERKS", func() -> void: Router.push(&"upgrades"))
+	_upgrades = UI.button("PERKS", _open_perks)
 	_settings = UI.button("SETTINGS", func() -> void: Router.push(&"settings"))
 	_header.add_child(_upgrades)
 	_header.add_child(_settings)
@@ -145,6 +147,9 @@ func on_enter(args: Dictionary) -> void:
 	visible = true
 	_active = true
 	_selected = clampi(int(args.get("module_index", _first_unlocked())), 0, _modules.size() - 1)
+	_body.inbox = bool(args.get("chapters", false)) and _can_open()
+	if _body.inbox:
+		_chapter = _next_playable()
 	_desk = args.get("desk", false)
 	_live_dashboard = _desk or bool(args.get("boot", false))
 	AssetManager.bind_texture(_avatar, "ui_pfp")
@@ -323,14 +328,14 @@ func _preview_module(index: int) -> void:
 		face.lock.visible = not PlayerManager.story_unlocked(id) if _body.inbox else not _is_unlocked(i)
 		if _body.inbox:
 			var progress: Dictionary = PlayerManager.chapter_progress.get(id, {})
-			face.caption = _wrap(Chapters.chapter_title(index, i), 21)
+			face.caption = _wrap(Art.chapter_title(index, i), 21)
 			face.status = "LOCKED" if face.lock.visible else "REPLAY" if progress.get("completed",false) else "NEW" if progress.is_empty() else "RESUME"
 		face.queue_redraw()
 		var card: Button = _cards[i]
 		card.accessibility_name = "%s, %s" % [_modules[i].title, "locked" if face.lock.visible else "selected" if face.selected else "available"]
 		if _body.inbox: card.accessibility_name = "Chapter %d. %s. %s" % [i + 1, face.caption, face.status]
 		card.accessibility_description = "Tap for unlock details." if face.lock.visible else "Tap to preview. Double-tap or use the action button to open."
-		var style: StyleBoxFlat = _row_style(Color("203A40"), Chapters.ACCENTS[0]) if face.selected else _row_style(Color("0A1730"))
+		var style: StyleBoxFlat = _row_style(Color("203A40"), Color("8dc9bd")) if face.selected else _row_style(Color("0A1730"))
 		card.add_theme_stylebox_override("normal", style)
 		card.add_theme_stylebox_override("hover", style)
 	var module: Dictionary = _modules[index]
@@ -353,8 +358,8 @@ func _preview_module(index: int) -> void:
 		var id: String = _chapter_id(_chapter)
 		var status: String = _faces[_chapter].status
 		_body.chapter = _chapter
-		_body.subject = Chapters.chapter_title(index, _chapter)
-		_body.cover = Chapters.chapter_art(index, _chapter)
+		_body.subject = Art.chapter_title(index, _chapter)
+		_body.cover = Art.chapter_art(index, _chapter)
 		_body.stars = PlayerManager.story_stars(id).size()
 		_body.reason = _wrap(PlayerManager.story_access_reason(id), 23) if status == "LOCKED" else ""
 		if _body.reason.begins_with("FINISH PREVIOUS"):
@@ -398,6 +403,15 @@ func _select_module(index: int) -> void:
 		_preview_module(index)
 	_last_tap_index = -1 if _breach_button.disabled else index
 	_last_tap_ms = now
+
+func _open_perks() -> void:
+	if not _active or _blocker.visible or Router.is_busy(): return
+	_last_tap_index = -1
+	var args: Dictionary = {}
+	if _body.inbox:
+		var id: String = _chapter_id(_chapter)
+		args = {"chapter_id":id, "replay":PlayerManager.chapter_progress.get(id, {}).get("completed", false)}
+	Router.push(&"upgrades", args)
 
 func _open_chapter(index: int) -> void:
 	if not _can_open(): return
@@ -546,7 +560,7 @@ func _module_route(index: int) -> Dictionary:
 	var module_id: String = "mod_%02d" % (index + 1)
 	var intro_available: bool = index != 4 or PlayerManager.story_unlocked(module_id + "_ch_01")
 	var needs_intro: bool = intro_available and index in [0,1,2,3,4] and not PlayerManager.has_seen_module_intro(module_id) and PlayerManager.chapter_progress.get(module_id + "_ch_01", {}).is_empty()
-	return {"route": &"module_intro" if needs_intro else &"module_stages", "args": {"module_index": index, "chapters": index in [0,1,2,3,4]}}
+	return {"route": &"module_intro" if needs_intro else &"stage_select", "args": {"module_index": index, "chapters": not needs_intro}}
 
 func _open_module(index: int) -> void:
 	if not _is_unlocked(index):

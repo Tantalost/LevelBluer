@@ -1517,7 +1517,14 @@ class EvidenceDrawer extends PanelContainer:
 		chosen = id
 		_refresh_cards()
 		UI.clear(preview)
-		if compare and not first.is_empty(): _detail(first)
+		if compare and not first.is_empty():
+			if first != id:
+				var left: Dictionary = exhibit_overrides.get(first,case_data.exhibit(first))
+				var right: Dictionary = exhibit_overrides.get(id,case_data.exhibit(id))
+				var shared: String = preload("res://src/gameplay/decision/story_perks.gd").common_words(str(left.detail),str(right.detail))
+				var match_line: String = "Shared words / " + shared if not shared.is_empty() else "Different wording / Compare the sources"
+				preview.add_child(ConfrontationWidgets.copy(match_line,u,Color("14615c"),18))
+			_detail(first)
 		if first != id: _detail(id)
 		(preview.get_parent() as ScrollContainer).scroll_vertical = 0
 		var item: Dictionary = exhibit_overrides.get(id,case_data.exhibit(id))

@@ -28,8 +28,8 @@ The ending uses newly generated, dedicated Cloudinary art with John's supplied
 facial reference and white school shirt with a green-and-black pocket stripe.
 “MODULE 1” and “Email Tricks” remain runtime labels, not baked text.
 No PNG is bundled. Skip remains available on first viewing and
-leads to the title card. Replay is read-only. Continue opens `module_stages` in
-Chapter Select mode for Module 1; other modules retain legacy stage selection.
+leads to the title card. Replay is read-only. Continue returns to the selected
+case's chapter inbox inside the same Deploy phone across all five modules.
 
 Typing and title transitions pause on application focus loss/suspension and are
 cancelled on exit. Reduced motion, instant text, audio mute and cached/offline art
@@ -44,41 +44,15 @@ art assets into the normal Godot cache; combine with `--render` for screenshots.
 
 ## Module 1 / Chapter 1: The Survey (2026-10-21)
 
-Playable route: Deploy → Module 1 → first-visit introduction/title → Chapter
-Select → Chapter 1. Returning players bypass the intro; a Replay Module Intro
-button remains available. The existing module_stages screen lists five chapters
-in this mode: only The Survey is playable; Chapters 2–5 are clearly coming soon.
-Legacy mission lists and assessment data are not repurposed or reset.
+On the first visit, Deploy opens the Module 1 introduction before the chapter
+inbox. Returning players can replay the intro separately. Tap a row to preview
+a chapter and its cover, stars and access requirements. Double-tap or use the
+main action to start, resume or replay an available chapter.
 
-Chapter Select now uses an illustrated preview with the existing Cloudinary
-night-desk artwork, a readability gradient, short synopsis and progress badge.
-A mint Start/Continue/Replay Chapter action stays beneath the preview; Replay
-Intro is a separate compact, single-line control. Numbered chapter cards use
-muted teal selection borders, sealed/available labels and muted Coming Soon states.
-The compact profile and credit header preserves Profile and Settings access.
-No new image files, routes, rewards or chapter content were added.
-
-The chapter screen follows Deploy's squared slate terminal theme, not a separate
-rounded navy/blue theme. Existing `study_ui.gd` button styling is shared through
-`style_button`, including hover, pressed, focus and disabled states. Chapter
-numbers are plain type rather than rounded badges; larger card labels and
-neutral credit text match the previous screen. The illustrated layout is retained.
-
-Completed Chapter 1 cards retain a green surface even when another chapter is
-selected, with a right-aligned COMPLETED badge and explicit accessible status.
-The preview's exhibit seal and earned progress bar use the same completion green.
-Keyboard focus retains its separate gold outline. These are presentation-only
-indicators from the existing saved completion flag, not new reward or unlock logic.
-Verification checks completed/unfinished states and badge containment/non-overlap
-at desktop and landscape-phone sizes.
-
-The chapter list scrolls independently on landscape phones. Selection fades
-respect reduced motion; owned tweens stop on exit or rebuild. Deferred scroll
-targets resolve against the latest cards so resize/progress refresh cannot
-reference a removed node. Missing artwork leaves a readable navy preview;
-late AssetManager synchronization refreshes only its texture. Verification
-includes fresh, in-progress, completed, pending and missing-art states at
-1280×720 and 844×390; physical-device touch testing is still recommended.
+The phone keeps the selected case while visiting a chapter. Back returns to
+the inbox, then to the case list and Dashboard. Both THREAT and CREDITS stay
+visible in the header. The wallet and chapter previews read saved progress
+without awarding or changing it.
 
 - Day: late arrival, Eric's offer, club group chat, Jobert's caution, Eric's
   evasive answer about his client, then six inbox messages. John responds to

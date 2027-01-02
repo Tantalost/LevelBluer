@@ -39,13 +39,14 @@ func fresh() -> void:
 	player.learning_evidence = {}
 	player.lesson_progress = {}
 	player.completed_lessons.clear()
+	player.lesson_completions.clear()
 	player.locked_stages = {}
 	player.mastery_matrix = {"phishing": 0.1}
 	player.credits = 229
 
 func fingerprint() -> String:
 	return JSON.stringify([auth._mastery, auth._points, auth._completed_module_ids, player.cleared_stages,
-		player.lesson_progress, player.completed_lessons, player.credits, player.tech_ranks])
+		player.lesson_progress, player.completed_lessons, player.credits, player.mastery_matrix])
 
 func _run() -> void:
 	auth = root.get_node("AuthService")
@@ -57,15 +58,18 @@ func _run() -> void:
 	await settle()
 	var before := fingerprint()
 	await verify_avatars()
+	await verify_card()
+	screen._select_tab(1)
+	await settle()
 	check(screen.get_node("CRTOverlay").visible, "Permanent CRT shell")
 	check(screen._dossier.next.route == &"lessons", "Fresh account points to lessons, not locked gameplay")
 	check(screen._dossier.strongest.is_empty(), "Default BKT prior is not shown as assessed")
 	check(screen._dossier.milestones.all(func(m: Dictionary) -> bool: return not m.earned), "Fresh milestones unearned")
-	check(not screen._details_content.get_parent().visible, "Personal details collapsed by default")
+	check(not screen._details_open, "Personal details collapsed by default")
 	await capture("fresh")
-	screen._toggle_details()
-	check(screen._details_content.get_parent().visible, "Personal details expandable")
-	screen._toggle_details()
+	await tap(screen._customize)
+	check(screen._details_open, "Personal details expandable")
+	check(not screen.can_go_back() and not screen._details_open,"Back closes record")
 	check(fingerprint() == before, "Inspecting profile is read only")
 	auth._completed_module_ids = ["mod_01"]
 	player.lesson_progress = {"mod_01": 2}
@@ -88,6 +92,19 @@ func _run() -> void:
 	check(root.get_node("Router").SCREENS.has(screen._dossier.next.route), "Suggested deployment route exists")
 	check(screen._snapshot.chapter_done == 2 and screen._snapshot.lesson_done == 8, "Exact completion totals")
 	check(screen._dossier.milestones[0].earned and screen._dossier.milestones[1].earned, "Recorded milestones earned")
+	for dimensions: Vector2i in [Vector2i(1280,720), Vector2i(720,360), Vector2i(844,390)]:
+		root.size = dimensions
+		await settle()
+		check(screen._badges.size() == 4,"All milestone buttons present")
+		for i: int in 4:
+			await tap(screen._badges[i])
+			check(screen._milestone == i and screen._badge_description.text == screen._dossier.milestones[i].description,"Milestone detail")
+		check(root.get_visible_rect().encloses(screen._badge_description.get_global_rect()),"Milestones fit without scrolling")
+		for child: Label in screen._briefing.find_children("*","Label",true,false):
+			check(child.get_line_count() == 1 or child.size.x > 100,"Stats fields have room for text")
+		await capture("stats_%d" % dimensions.x)
+	root.size = Vector2i(1280,720)
+	await settle()
 	await capture("overview")
 	auth._signed_in = true
 	auth._participant_code = "profile-fixture"
@@ -96,7 +113,11 @@ func _run() -> void:
 	screen._refresh()
 	check(screen._dossier.practice.pending and is_equal_approx(float(screen._dossier.practice.value), 0.42), "Pending owned assessment uses local estimate and sync label")
 	auth._bkt_queue.clear()
+	screen._select_tab(2)
 	await verify_pvp_standing()
+	screen._select_tab(1)
+	await settle()
+	await capture("stats")
 	auth._signed_in = false
 	screen._refresh()
 	(screen._briefing.get_parent() as ScrollContainer).scroll_vertical = 10000
@@ -133,15 +154,16 @@ func _run() -> void:
 	for id in range(1, 11):
 		player.cleared_stages[player.stage_progress_key("mod_01", id)] = true
 	for id: int in range(1, 6):
-		player.chapter_progress["mod_01_ch_%02d" % id] = {"completed":true}
+		for module_num: int in range(1,6): player.chapter_progress["mod_%02d_ch_%02d" % [module_num,id]] = {"completed":true}
 		player.lesson_post_quiz_scores["mod_%02d" % id] = 20
 	screen._refresh()
 	check(screen._snapshot.max_rank, "Commander max rank state")
 	check(screen._dossier.milestones.all(func(m: Dictionary) -> bool: return m.earned), "All milestones earned on full completion")
 	check(screen._dossier.next.route == &"codex", "Completed player with low mastery gets review suggestion")
-	auth._mastery = {"Phishing": 0.9, "Smishing": 0.8}
+	player.mastery_matrix = {"phishing":0.90,"smishing":0.80}
+	auth._mastery = {"Phishing": 0.9, "Smishing": 0.8, "Vishing":0.85, "Pretexting":0.83, "Baiting":0.88}
 	screen._refresh()
-	check(screen._dossier.next.route == &"progress", "Full completion routes to Progress")
+	check(screen._dossier.next.route == &"progress", "Full completion routes to Progress " + str(screen._dossier.next))
 	fresh()
 	screen._session_changed(false)
 	await settle()
@@ -179,8 +201,13 @@ func pvp_bar() -> ProgressBar:
 	return screen._identity.find_child("PvpProgress", true, false) as ProgressBar
 
 func campaign_intact() -> bool:
-	var text := identity_text()
-	return text.contains(str(screen._snapshot.rank)) and text.contains("%d RANK POINTS" % screen._snapshot.points)
+	return screen._snapshot.rank == auth.rank_title() and screen._snapshot.points == auth.points() and not identity_text().contains("RANK POINTS")
+
+func tally() -> Array[String]:
+	var values: Array[String] = []
+	for key: String in ["Wins","Losses","Draws"]:
+		values.append(screen._briefing.find_child(key,true,false).text)
+	return values
 
 func verify_pvp_standing() -> void:
 	var silver := {"points": 1048, "rank": "Silver", "current_threshold": 900, "next_rank": "Gold", "next_threshold": 1200, "points_to_next_rank": 152, "rated_matches": 10, "wins": 7, "losses": 3, "draws": 0}
@@ -189,32 +216,42 @@ func verify_pvp_standing() -> void:
 	auth._pvp_standing_account = ""
 	screen._pvp_loading = true
 	screen._refresh()
-	check(card_lines("PvpStanding") == PackedStringArray(["PVP STANDING", "LOADING..."]), "Loading state before the first answer")
+	check(card_lines("PvpStanding").has("LOADING..."), "Loading state before the first answer")
 	screen._pvp_loading = false
 	screen._refresh()
-	check(card_lines("PvpStanding") == PackedStringArray(["PVP STANDING", "STANDING UNAVAILABLE"]), "No successful fetch shows unavailable, not a guess")
+	check(card_lines("PvpStanding").has("STANDING UNAVAILABLE"), "No successful fetch shows unavailable, not a guess")
 	check(pvp_bar() == null, "No progress bar without server data")
 	check(campaign_intact(), "Campaign rank card unchanged while PvP is unavailable")
+	check(tally() == ["--","--","--"],"Empty standings do not show losses")
+	await settle()
+	await capture("unavailable")
+	auth._pvp_standing_account = "profile-fixture"
+	auth._pvp_standing = {"rated_matches":2,"wins":1,"losses":1,"draws":0,"points":400,"rank":"hidden"}
+	screen._refresh()
+	await settle()
+	check(screen._identity.find_child("PvpCalibration",true,false).count == 2 and not identity_text().contains("HIDDEN"), "Rank stays private during placement")
+	await capture("placements")
+	player.pvp_tokens = 9876
 	auth._pvp_standing = silver
 	auth._pvp_standing_account = "profile-fixture"
 	screen._refresh()
-	check(card_lines("PvpStanding") == PackedStringArray(["PVP STANDING", "SILVER", "1,048 PVP POINTS", "152 POINTS TO GOLD", "10 RATED MATCHES", "7 WINS / 3 LOSSES"]), "Silver standing copy")
+	check(card_lines("PvpStanding") == PackedStringArray(["SILVER", "1,048 PVP POINTS", "152 POINTS TO GOLD"]) and tally() == ["7","3","0"], "Silver standing copy")
 	check(pvp_bar() != null and is_equal_approx(pvp_bar().value, 148) and is_equal_approx(pvp_bar().max_value, 300), "Bar spans the server's current_threshold..next_threshold")
 	check(str(screen._snapshot.rank) == campaign_rank and campaign_intact(), "Campaign RECRUIT rank and RANK POINTS stay unchanged next to PvP")
 	check(not identity_text().contains("SILVER RANK POINTS") and identity_text().count("SILVER") == 1, "Silver never replaces the campaign rank")
 	screen._pvp_loading = true
 	screen._refresh()
-	check(card_lines("PvpStanding")[1] == "SILVER", "A refresh in flight keeps showing this account's last standing")
+	check(card_lines("PvpStanding")[0] == "SILVER", "A refresh in flight keeps showing this account's last standing")
 	screen._pvp_loading = false
 	await verify_pvp_layout()
 	auth._pvp_standing = {"points": 2846, "rank": "Grandmaster", "current_threshold": 2700, "next_rank": null, "next_threshold": null, "points_to_next_rank": null, "rated_matches": 42, "wins": 30, "losses": 12, "draws": 0}
 	screen._refresh()
-	check(card_lines("PvpStanding") == PackedStringArray(["PVP STANDING", "GRANDMASTER", "2,846 PVP POINTS", "MAX RANK", "42 RATED MATCHES", "30 WINS / 12 LOSSES"]), "Grandmaster standing copy")
+	check(card_lines("PvpStanding") == PackedStringArray(["GRANDMASTER", "2,846 PVP POINTS", "MAX RANK"]) and tally() == ["30","12","0"], "Grandmaster standing copy")
 	check(pvp_bar() == null, "Max rank has no progress bar")
 	await capture("pvp_grandmaster")
-	auth._pvp_standing = {"points": 5, "rank": "Diamond", "current_threshold": 2100, "next_rank": "Grandmaster", "next_threshold": 2700, "points_to_next_rank": 1234567, "rated_matches": 1, "wins": 1, "losses": 1, "draws": 2}
+	auth._pvp_standing = {"points": 5, "rank": "Diamond", "current_threshold": 2100, "next_rank": "Grandmaster", "next_threshold": 2700, "points_to_next_rank": 1234567, "rated_matches": 5, "wins": 2, "losses": 1, "draws": 2}
 	screen._refresh()
-	check(card_lines("PvpStanding") == PackedStringArray(["PVP STANDING", "DIAMOND", "5 PVP POINTS", "1,234,567 POINTS TO GRANDMASTER", "1 RATED MATCH", "1 WIN / 1 LOSS / 2 DRAWS"]), "Server values are shown verbatim, never recalculated locally")
+	check(card_lines("PvpStanding") == PackedStringArray(["DIAMOND", "5 PVP POINTS", "1,234,567 POINTS TO GRANDMASTER"]) and tally() == ["2","1","2"], "Server values are shown verbatim, never recalculated locally")
 	check(pvp_bar() != null and is_equal_approx(pvp_bar().value, 0), "Inconsistent payload only clamps the visual bar")
 	var profile_source: String = FileAccess.get_file_as_string("res://src/ui/screens/profile/profile_screen.gd")
 	for local_rule: String in ["Bronze", "Platinum", "\"Gold\"", "\"Silver\"", "900", "1200", "1600", "2100", "2700"]:
@@ -222,11 +259,15 @@ func verify_pvp_standing() -> void:
 	auth._participant_code = "another-account"
 	screen._session_changed(true)
 	await settle()
-	check(card_lines("PvpStanding") == PackedStringArray(["PVP STANDING", "STANDING UNAVAILABLE"]), "Another account never sees the previous standing")
+	screen._select_tab(2)
+	await settle()
+	check(card_lines("PvpStanding").has("STANDING UNAVAILABLE"), "Another account never sees the previous standing")
 	auth._participant_code = "profile-fixture"
 	screen._session_changed(true)
 	await settle()
-	check(card_lines("PvpStanding")[1] == "SILVER" or card_lines("PvpStanding")[1] == "DIAMOND", "Standing is keyed to its own account")
+	screen._select_tab(2)
+	await settle()
+	check(card_lines("PvpStanding")[0] == "SILVER" or card_lines("PvpStanding")[0] == "DIAMOND", "Standing is keyed to its own account")
 	# sign_out() deletes the real session file, so its reset and the no-persistence rule are checked in source.
 	var source: String = FileAccess.get_file_as_string("res://src/autoload/auth_service.gd")
 	var sign_out_body: String = source.get_slice("func sign_out()", 1).get_slice("\nfunc ", 0)
@@ -237,30 +278,26 @@ func verify_pvp_standing() -> void:
 	auth._participant_code = "profile-fixture"
 
 func verify_pvp_layout() -> void:
-	for dimensions: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390)]:
+	for dimensions: Vector2i in [Vector2i(1280, 720), Vector2i(844, 390), Vector2i(720, 360)]:
 		root.size = dimensions
 		await settle()
-		var scroll := screen._identity.get_parent() as ScrollContainer
+		var scroll: Control = screen._identity
 		var card := screen._identity.find_child("PvpStandingCard", true, false) as Control
-		var personnel := screen._identity.get_child(0) as Control
-		var tag := " at %dx%d" % [dimensions.x, dimensions.y]
-		check(card != null and personnel != card, "PvP card is its own panel" + tag)
-		if card == null:
-			continue
-		check(card.get_index() == personnel.get_index() + 1, "PvP card sits directly below the personnel card" + tag)
-		check(personnel.get_rect().end.y <= card.get_rect().position.y, "No overlap with the personnel card" + tag)
-		check(card.get_rect().end.y <= screen._details_button.get_rect().position.y, "No overlap with the record button" + tag)
+		var tag: String = " at %dx%d" % [dimensions.x, dimensions.y]
+		check(card != null and screen._tab == 2,"PVP has its own tab"+tag)
+		if card == null: continue
 		check(card.get_global_rect().position.x >= scroll.get_global_rect().position.x - 0.5 and card.get_global_rect().end.x <= scroll.get_global_rect().end.x + 0.5, "PvP card fits the column width" + tag)
 		check(screen._body.get_global_rect().end.x <= root.get_visible_rect().end.x, "No horizontal viewport overflow" + tag)
 		for label: Label in card.find_children("*", "Label", true, false):
 			check(label.get_rect().end.x <= label.get_parent_control().size.x + 0.5 and label.get_minimum_size().y <= label.size.y + 0.5, "Label not clipped: %s%s" % [label.text, tag])
 		var rank := card.find_child("PvpRank", true, false) as Label
 		check(rank != null and rank.get_theme_font_size("font_size") > screen._font, "PvP rank is visually prominent" + tag)
-		scroll.ensure_control_visible(card)
 		await settle()
-		check(scroll.get_global_rect().intersects(card.get_global_rect()), "Scrolling reaches the PvP card" + tag)
+		check(scroll.get_global_rect().encloses(card.get_global_rect()), "Rank fits the PvP card" + tag)
+		for child: Label in screen._briefing.find_children("*","Label",true,false):
+			check(child.get_line_count() == 1 and root.get_visible_rect().encloses(child.get_global_rect()),"PVP values fit "+child.text)
 		await capture("pvp_%dx%d" % [dimensions.x, dimensions.y])
-		scroll.scroll_vertical = 0
+		check(root.get_visible_rect().encloses(screen._briefing.get_child(-1).get_global_rect()),"PVP actions fit")
 	root.size = Vector2i(1280, 720)
 	await settle()
 
@@ -294,7 +331,7 @@ func verify_avatars() -> void:
 	var free_count: int = 0
 	var paid_count: int = 0
 	for avatar: Dictionary in portraits.ENTRIES:
-		check(assets._bundled_path("ui_avatar_" + str(avatar.file)).is_empty(), "Avatar is remote-only: " + str(avatar.id))
+		check(assets.is_essential_asset("ui_avatar_" + str(avatar.file)), "Avatar can load offline: " + str(avatar.id))
 		if int(avatar.price) == 0:
 			free_count += 1
 			check(probe.can_use_avatar(str(avatar.id)), "Free avatar requires no purchase")
@@ -304,6 +341,15 @@ func verify_avatars() -> void:
 			check(int(probe.store_item(str(avatar.id)).price) == int(avatar.price), "Picker and store share price")
 	check(free_count == 2 and paid_count == 8, "Exactly two free and eight paid portraits")
 	check(not probe.select_avatar("not_real"), "Unknown IDs rejected")
+	var original: Dictionary = probe.profile_card.duplicate()
+	check(not probe.select_card_option("identity","untrusted"),"Unknown identity rejected")
+	check(probe.select_card_option("border","orbit") and probe.select_card_option("identity","opening_v2_mika") and probe.select_card_option("phrase","code"),"Edit each slot")
+	var sample: Dictionary = probe.get_save_data()
+	probe.apply_save_data(JSON.parse_string(JSON.stringify(sample)))
+	check(probe.profile_card.border=="orbit" and probe.profile_card.identity=="opening_v2_mika" and probe.profile_card.phrase=="code","Card survives reload")
+	probe.apply_save_data({})
+	check(probe.profile_card == original,"Legacy/default account")
+	probe.writes=0
 	probe.credits = 9000
 	probe.pvp_tokens = 0
 	check(not probe.purchase_store_item("p1"), "Solo credits cannot buy an avatar")
@@ -356,7 +402,7 @@ func verify_avatars() -> void:
 	for dimensions: Vector2i in [Vector2i(1280, 720), Vector2i(960, 540), Vector2i(844, 390)]:
 		root.size = dimensions
 		await settle()
-		(screen._identity.get_parent() as ScrollContainer).scroll_vertical = 0
+
 		await settle()
 		await tap(screen._avatar_button)
 		check(picker.visible and picker._buttons.size() == 10, "Native profile-picture tap opens ten options")
@@ -402,4 +448,56 @@ func verify_avatars() -> void:
 	player.purchased_items.assign(original_items)
 	player.avatar_changed.emit()
 	root.size = Vector2i(1280, 720)
+	await settle()
+
+func verify_card() -> void:
+	var before: Dictionary = player.profile_card.duplicate()
+	var picker: Control = screen._avatar_picker
+	for dimensions: Vector2i in [Vector2i(1280,720),Vector2i(720,360),Vector2i(844,390)]:
+		root.size = dimensions
+		await settle()
+		await capture("card_%d" % dimensions.x)
+		check(screen._body.get_global_rect().end.y<=root.get_visible_rect().end.y+1,"Five banners fit")
+		for slot: String in ["border","identity","phrase"]:
+			var opener: Button = screen._customize if slot=="border" else (screen._art_button if slot=="identity" else screen._phrase_button)
+			await tap(opener)
+			check(picker.visible and picker.slot==slot,"Open "+slot)
+			if not picker.visible: continue
+			var key: String = picker._options.keys()[1]
+			await tap(picker._options[key])
+			check(picker.selected_id==key and player.profile_card==before,"Selection preview")
+			await capture(slot+"_%d" % dimensions.x)
+			check(root.get_visible_rect().encloses(picker._confirm.get_global_rect()),"Visible confirm")
+			await tap(picker._confirm.get_parent().get_child(0))
+			check(not picker.visible and player.profile_card==before,"Cancel leaves saved card untouched")
+		await tap(screen._body.get_child(1).get_child(0).get_child(2))
+		check(screen._module==1,"Next module")
+		if dimensions.x == 720:
+			for i: int in range(1,5):
+				await settle()
+				check(screen._module == i,"Each module index")
+				check(root.get_visible_rect().encloses(screen._body.get_global_rect()),"No overflow "+str(i))
+				await capture("module_%d" % (i+1))
+				screen._switch_module(1)
+		else:
+			screen._switch_module(-1)
+		await settle()
+	root.size = Vector2i(1280,720)
+	player.chapter_progress = {"mod_01_ch_01":{"completed":true},"mod_01_ch_02":{"completed":true}}
+	player.lesson_completions = {"mod_01:0":true,"mod_01:2":true,"mod_01:4":true}
+	screen._refresh()
+	await settle()
+	var rows: Array = screen.Briefing.chapter_rows(screen._snapshot,1)
+	check(rows.size()==5 and rows[0].percent==100 and rows[1].percent==50 and rows[2].percent==50 and rows[3].percent==0 and rows[4].percent==0,"Complete, story-only, lesson-only, empty and incomplete dual lesson")
+	await capture("mixed")
+	await tap(screen._phrase_button)
+	await tap(picker._confirm)
+	check(not picker.visible and player.profile_card == before, "Confirm active selection")
+	await tap(screen._art_button)
+	picker._select_option("opening_v2_mika")
+	check(not screen.can_go_back() and not picker.visible and player.profile_card == before, "Back cancels selection")
+	player.lesson_completions["mod_01:5"] = true
+	check(screen.Briefing.chapter_rows(screen._snapshot,1)[4].percent==50,"Lesson 5+6 together")
+	fresh()
+	screen._refresh()
 	await settle()

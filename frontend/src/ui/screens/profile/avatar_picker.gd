@@ -3,8 +3,8 @@ extends Control
 signal confirmed(id: String)
 signal store_requested(id: String)
 signal dismissed
-const UI = preload("res://src/ui/screens/intel/study_ui.gd")
-const Portrait = preload("res://src/ui/screens/profile/avatar_portrait.gd")
+const UI: GDScript = preload("res://src/ui/screens/intel/study_ui.gd")
+const Portrait: GDScript = preload("res://src/ui/screens/profile/avatar_portrait.gd")
 var selected_id: String = "byte_bot"
 var _panel: Panel
 var _title: Label
@@ -19,6 +19,190 @@ var _rings: Array[Panel] = []
 var _portraits: Array[TextureRect] = []
 var _badges: Array[Label] = []
 var _return_focus: Control
+
+## The same illustration and cut corners are used on the card and in its gallery.
+class CardArt extends Control:
+	var artwork: String
+	var trim: String
+	var texture: Texture2D
+	var miniature: bool
+	var trim_preview: bool = false
+
+	func _init(identity: String, border: String, small: bool = false) -> void:
+		artwork = identity
+		trim = border
+		miniature = small
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func _ready() -> void:
+		AssetManager.sync_finished.connect(_reload)
+		_reload(true)
+
+	func _reload(_success: bool) -> void:
+		texture = AssetManager.get_texture(artwork)
+		queue_redraw()
+
+	func _draw() -> void:
+		if size.x < 4 or size.y < 4: return
+		var ink: Color = Portrait.BORDER_COLORS[trim]
+		var u: float = minf(size.y/300.0, size.x/480.0)
+		var edge: float = maxf(2, roundf((12 if trim_preview else 5)*u))
+		var cut: float = 17*u
+		var w: float = size.x
+		var h: float = size.y
+		var frame: PackedVector2Array = PackedVector2Array([Vector2(cut,0), Vector2(w-cut,0),
+			Vector2(w,cut),Vector2(w,h-cut),Vector2(w-cut,h),Vector2(cut,h),Vector2(0,h-cut),Vector2(0,cut),Vector2(cut,0)])
+		draw_colored_polygon(frame, Color("0A1730"))
+		var box: Rect2 = Rect2(Vector2.ONE*edge, size-Vector2.ONE*2*edge)
+		if texture != null:
+			var src: Vector2 = texture.get_size()
+			var crop: Vector2 = box.size / maxf(box.size.x/src.x, box.size.y/src.y)
+			draw_texture_rect_region(texture,box,Rect2((src-crop)*0.5,crop))
+		else:
+			for i: int in 8:
+				draw_arc(size*.5, (30+i*16)*u, -1.2,4.45,44,Color(ink,.24),maxf(1,u))
+			var font: Font = UI.TITLE
+			draw_string(font,Vector2(0,h*.53),Portrait.CARD_OPTIONS.identity[artwork].to_upper(),HORIZONTAL_ALIGNMENT_CENTER,w,maxi(9,int(18*u)),ink)
+		if trim_preview:
+			draw_rect(box,Color("050B18",.76))
+			draw_set_transform(size*.5-Vector2(16,12)*u*5,0,Vector2.ONE*u*5)
+			Portrait.draw_cosmetic(self,"frame",ink)
+			draw_set_transform(Vector2.ZERO)
+		var bands: int = 14 if miniature else 32
+		for i: int in bands:
+			var height: float = (h * .45) / bands
+			var alpha: float = .92 * pow(1.0-float(i)/bands, 2)
+			for y: float in [edge+height*i,h-edge-height*(i+1)]:
+				draw_rect(Rect2(edge,y,w-2*edge,height+1),Color("050B18",alpha))
+		draw_polyline(frame,ink.darkened(.45),edge)
+		for corner: int in 2:
+			draw_set_transform(Vector2.ZERO if corner==0 else size,PI*corner)
+			draw_polyline(PackedVector2Array([Vector2(0,50*u),Vector2(0,cut),Vector2(cut,0),Vector2(w*.28,0)]),ink,edge*1.3)
+			var start: Vector2 = Vector2(w*.29,0)
+			match trim:
+				"pulse":
+					draw_polyline(PackedVector2Array([start,start+Vector2(18,0)*u,start+Vector2(23,11)*u,start+Vector2(31,-4)*u,start+Vector2(38,5)*u,start+Vector2(58,5)*u]),ink,edge*.75)
+				"circuit":
+					for j: int in 3:
+						var point: Vector2 = start+Vector2(25*j+12,10)*u
+						draw_line(point-Vector2(12,10)*u,point,ink,edge*.5)
+						draw_circle(point,edge*.8,ink)
+				"orbit":
+					for j: int in 4:
+						draw_arc(start+Vector2(j*19+9,3)*u,7*u,0,TAU,16,ink,edge*.55)
+				_:
+					for j: int in (8 if trim=="ember" else 5):
+						var point: Vector2 = start+Vector2(13*j,0)*u
+						var stroke: Vector2 = Vector2(6, 12 if trim=="prism" or (trim=="ember" and j%2==0) else 6)*u
+						draw_line(point,point+stroke,ink.lerp(Color.WHITE,.15*j if trim=="prism" else 0),edge*1.25)
+		draw_set_transform(Vector2.ZERO)
+
+var slot: String = "avatar"
+var _gallery: PanelContainer
+var _options: Dictionary = {}
+var _confirm: Button
+var _scroll: ScrollContainer
+var _grid: GridContainer
+var _gallery_scale: float = 0.0
+
+func present_gallery(category: String) -> void:
+	if not Portrait.CARD_OPTIONS.has(category): return
+	if not visible: _return_focus = get_viewport().gui_get_focus_owner()
+	slot = category
+	_panel.hide()
+	if is_instance_valid(_gallery):
+		remove_child(_gallery)
+		_gallery.queue_free()
+	_options.clear()
+	show()
+	var scale_unit: float = _unit()
+	_gallery_scale = scale_unit
+	_gallery = UI.panel(self, Color("050B18"))
+	_gallery.name = "CardGallery"
+	_gallery.mouse_filter = MOUSE_FILTER_STOP
+	_gallery.add_theme_stylebox_override("panel",UI.journal_box(Color("0A1730"),Color("4FE0D4"),ceili(10*scale_unit)))
+	var column: VBoxContainer = UI.column(_gallery,ceili(7*scale_unit))
+	var heading: Label = UI.label({"identity":"IDENTITIES","border":"BORDER 1","phrase":"PHRASE"}[slot],ceili(15*scale_unit),UI.TEXT,true)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	column.add_child(heading)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.size_flags_vertical = SIZE_EXPAND_FILL
+	_scroll.follow_focus = true
+	column.add_child(_scroll)
+	_grid = GridContainer.new()
+	_grid.columns = 1 if slot == "phrase" else 3
+	_grid.size_flags_horizontal = SIZE_EXPAND_FILL
+	for axis: String in ["h_separation","v_separation"]:
+		_grid.add_theme_constant_override(axis,ceili(8*scale_unit))
+	_scroll.add_child(_grid)
+	var catalog: Dictionary = Portrait.CARD_OPTIONS[category]
+	var equipped: String = PlayerManager.profile_card[category]
+	for id: String in catalog:
+		var option: Button = UI.button("",_select_option.bind(id))
+		option.size_flags_horizontal = SIZE_EXPAND_FILL
+		option.accessibility_name = str(catalog[id])
+		_grid.add_child(option)
+		_options[id] = option
+		if slot != "phrase":
+			var graphic: CardArt = CardArt.new(id if slot=="identity" else PlayerManager.profile_card.identity, id if slot=="border" else PlayerManager.profile_card.border,true)
+			graphic.trim_preview = slot == "border"
+			option.add_child(graphic)
+			graphic.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+			graphic.offset_left = 6*scale_unit
+			graphic.offset_top = 6*scale_unit
+			graphic.offset_right = -6*scale_unit
+			graphic.offset_bottom = -6*scale_unit
+		var label: Label = UI.label(catalog[id],ceili((16 if slot=="phrase" else 14)*scale_unit),UI.TEXT)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		option.add_child(label)
+		if slot == "phrase":
+			label.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+			label.offset_left = 65*scale_unit
+			label.offset_right = -65*scale_unit
+		else:
+			label.set_anchors_and_offsets_preset(PRESET_BOTTOM_WIDE)
+			label.offset_top = -28*scale_unit
+			label.offset_bottom = -6*scale_unit
+			label.add_theme_stylebox_override("normal",UI.box(Color("050B18",.85),Color.TRANSPARENT,0))
+		if equipped == id:
+			var tag: Label = UI.label("IN USE",ceili(12*scale_unit),Color("050B18"))
+			tag.autowrap_mode = TextServer.AUTOWRAP_OFF
+			tag.add_theme_stylebox_override("normal",UI.box(Color("8FF0E6"),Color("4FE0D4"),ceili(3*scale_unit)))
+			option.add_child(tag)
+			tag.position = Vector2(7,7)*scale_unit
+	var footer: HBoxContainer = HBoxContainer.new()
+	column.add_child(footer)
+	_confirm = UI.button("CONFIRM",_confirm_option,true)
+	for btn: Button in [UI.button("CANCEL",dismiss),_confirm]:
+		btn.size_flags_horizontal = SIZE_EXPAND_FILL
+		btn.custom_minimum_size.y = 48*scale_unit
+		btn.add_theme_font_size_override("font_size",ceili(17*scale_unit))
+		footer.add_child(btn)
+	_select_option(equipped)
+	_layout()
+	_options[equipped].grab_focus()
+	_scroll.ensure_control_visible.call_deferred(_options[equipped])
+
+func _unit() -> float:
+	var physical: float = maxf(0.25,get_viewport().get_final_transform().get_scale().y)
+	return clampf(size.y*physical/430,1.0,1.65)/physical
+
+func _select_option(id: String) -> void:
+	if not _options.has(id): return
+	selected_id = id
+	for key: String in _options:
+		var btn: Button = _options[key]
+		var fill: Color = Color("164448") if key == id else Color("102040")
+		var line: Color = Color("FFB648") if key == id else Color("27436B")
+		var style: StyleBoxFlat = UI.box(fill,line,0)
+		style.set_border_width_all(ceili(3*_unit()) if key == id else 1)
+		for state: String in ["normal","hover","focus","pressed"]:
+			btn.add_theme_stylebox_override(state,style)
+
+func _confirm_option() -> void:
+	if visible and _options.has(selected_id): confirmed.emit(selected_id)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -76,6 +260,9 @@ func _ready() -> void:
 	hide()
 
 func present() -> void:
+	slot = "avatar"
+	_panel.show()
+	if is_instance_valid(_gallery): _gallery.hide()
 	_return_focus = get_viewport().gui_get_focus_owner()
 	show()
 	choose(PlayerManager.current_avatar_id())
@@ -119,19 +306,38 @@ func _activate() -> void:
 		store_requested.emit(selected_id)
 
 func _refresh_focus() -> void:
-	if visible and is_instance_valid(_action):
+	if visible and slot == "avatar" and is_instance_valid(_action):
 		choose(selected_id)
 
 func dismiss() -> void:
 	if not visible:
 		return
 	hide()
+	if is_instance_valid(_gallery):
+		remove_child(_gallery)
+		_gallery.queue_free()
+		_gallery = null
+		_options.clear()
 	if is_instance_valid(_return_focus) and _return_focus.is_visible_in_tree():
 		_return_focus.grab_focus()
 	_return_focus = null
 	dismissed.emit()
 
 func _layout() -> void:
+	if slot != "avatar" and is_instance_valid(_gallery) and is_instance_valid(_grid):
+		var u: float = _unit()
+		if not is_equal_approx(u,_gallery_scale):
+			var previous: String = selected_id
+			present_gallery(slot)
+			_select_option(previous)
+			_options[previous].grab_focus()
+			return
+		var width: float = minf(size.x*.89,640*u)
+		_gallery.position = Vector2((size.x-width)*.5,size.y*.05)
+		_gallery.size = Vector2(width,size.y*.9)
+		for button: Button in _options.values():
+			button.custom_minimum_size = Vector2(0,52*u if slot == "phrase" else minf(width*.22, size.y*.30))
+		return
 	if not is_instance_valid(_action):
 		return
 	var physical: float = maxf(0.25, get_viewport().get_final_transform().get_scale().x)

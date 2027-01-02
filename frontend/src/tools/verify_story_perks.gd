@@ -138,7 +138,8 @@ func _run() -> void:
 	var screen: Control = load("res://src/ui/screens/deploy/perk_screen.tscn").instantiate()
 	root.add_child(screen)
 	screen.on_enter({"test":true,"deploy":true})
-	for dimensions: Vector2i in [Vector2i(1280,720), Vector2i(844,390)]:
+	screen._toggle_goals()
+	for dimensions: Vector2i in [Vector2i(1280,720), Vector2i(720,360), Vector2i(844,390)]:
 		root.size = dimensions
 		screen._selected = ""
 		screen._refresh()
@@ -150,20 +151,25 @@ func _run() -> void:
 		await capture("network_%d" % dimensions.x)
 		check(screen._network.get_global_rect().end.x <= screen.size.x, "Perk network fits viewport")
 	screen._action()
-	check("perspective" in player.owned_perks, "UI unlock action works")
 	screen._action()
-	check("perspective" in player.perk_loadout, "UI equip action works")
+	check("perspective" in player.owned_perks and "perspective" in player.perk_loadout and player.credits == 300,"Buy & equip spends exactly once")
 	player.equip_perk("recap", false)
 	var locked_attempt: Dictionary = player.begin_survey_attempt(false, false)
-	var locked_loadout: Array = locked_attempt.perk_run.loadout.duplicate()
-	var next_loadout: Array = player.perk_loadout.duplicate()
+	check(Perks.activate(locked_attempt.perk_run,"recap","story_chapter","day",0,[]),"Use a tool before returning")
+	player.save_story_attempt(locked_attempt,false,false)
 	screen._refresh()
-	check(not screen._checkpoint().is_empty() and screen._launch.text == "CONTINUE", "Resume screen offers CONTINUE for the in-progress attempt")
-	screen._selected = "perspective"
+	check(not screen._checkpoint().is_empty() and screen._launch.text == "CONTINUE", "Resume screen offers CONTINUE")
+	screen._inspect("reference")
 	screen._action()
-	screen._unequip("recap")
+	check(screen._choosing and player.credits == 300, "Full loadout waits to charge")
+	screen._slot_pressed("recap")
+	check(player.credits == 300, "Used slot refuses replacement")
+	screen._action()
+	screen._slot_pressed("perspective")
 	var resumed_lock: Dictionary = player.begin_survey_attempt(false, false)
-	check(player.perk_loadout == next_loadout and resumed_lock.perk_run.id == locked_attempt.perk_run.id and resumed_lock.perk_run.loadout == locked_loadout, "Resume screen locks the attempt loadout")
+	check(resumed_lock.perk_run.id == locked_attempt.perk_run.id and resumed_lock.perk_run.loadout == ["reference","recap"] and player.credits == 150, "Replaces only unused slot")
+	check(resumed_lock.perk_run.uses.recap == 1, "Spent charge remains locked")
+	player.chapter_progress.erase(Chapter.ID)
 	screen.on_exit()
 	screen.queue_free()
 	await settle()
@@ -220,6 +226,120 @@ func _run() -> void:
 	chapter_screen.on_exit()
 	chapter_screen.queue_free()
 	await settle()
+	await verify_all_modules(player)
 	player.apply_save_data(original)
 	print("STORY_PERKS_CHECKS failures=" + str(failures))
 	quit(1 if failures else 0)
+
+func verify_all_modules(player: Node) -> void:
+	player.reset_to_defaults()
+	player.credits = 500
+	var before: String = JSON.stringify([player.mastery_matrix,player.learning_evidence,player.lesson_post_quiz_scores,player.pretest_baselines,player.learning_events])
+	for id: String in ["shield","perspective","reference"]:
+		check(player.purchase_perk(id,false),"Unlock "+id)
+	for module: int in range(1,6):
+		for number: int in range(1,5):
+			var key: String = "mod_%02d_ch_%02d" % [module,number]
+			var chapter: GDScript = player.story_definition(key)
+			for phase: String in chapter.TASKS:
+				var kit: Array[String] = ["perspective","recap"]
+				var run: Dictionary = Perks.new_run(key,kit,false,true,key)
+				check(Perks.activate(run,"perspective","story_chapter",phase,1,[]),"Focus in "+key+" "+phase)
+				check(not Perks.activate(run,"perspective","story_chapter",phase,1,[]),"Once per attempt")
+				check(Perks.focus_for(key,phase).size()==2,"Focus details exist")
+			var scene: Control = load("res://src/ui/screens/deploy/survey_chapter_screen.tscn").instantiate()
+			root.add_child(scene)
+			var work: Dictionary = chapter.fresh()
+			if module==1:
+				for message: Dictionary in chapter.MESSAGES: work.read.append(message.id)
+			else:
+				var reads: Array = [["parcel","wallet","identity","recovery"],["call","public","call","callback"],["appointment","sources","exception","office"],["gift","desk","endorsement","connections"]]
+				work.read = [reads[module-2][number-1]]
+				if work.has("call_ended"):
+					work.call_started = true
+					work.call_ended = true
+					if work.has("alert_read"): work.alert_read = true
+			var kit: Array[String] = ["recap","perspective"]
+			if key == "mod_01_ch_02":
+				kit = ["reference","perspective"]
+				work.read = ["real","fake"]
+			work.phase = chapter.TASKS.keys()[0]
+			work.beat = chapter.STORY.size()-1
+			work.perk_run = Perks.new_run("story-"+key,kit,false,true,key)
+			player.chapter_progress[key] = work
+			scene.on_enter({"test":true,"chapter_id":key})
+			scene._backgrounded = false
+			scene._revealing = false
+			if is_instance_valid(scene._phone.guide): scene._phone._close_guide()
+			for tool: String in kit:
+				scene._open_perks()
+				scene._use_perk(tool)
+				check(scene.state.perk_run.uses.get(tool)==1,"Actual use "+key+" "+tool)
+				scene._close_perks()
+			scene.on_exit()
+			scene.queue_free()
+			await process_frame
+		var id: String = "mod_%02d_ch_05" % module
+		var hearing: GDScript = player.story_definition(id)
+		var draft: Dictionary = hearing.fresh()
+		var combat: Array[String] = ["shield","reference"]
+		draft.perk_run = Perks.new_run("shield-"+id,combat,false,true,id)
+		draft.phase = "debate"
+		draft.briefed = true
+		draft.theory_done = true
+		draft.credibility = 10
+		player.chapter_progress[id] = draft
+		var prior: Dictionary = player.get_save_data().duplicate(true)
+		if module <= 2:
+			var prep: Control = load("res://src/ui/screens/deploy/perk_screen.tscn").instantiate()
+			root.add_child(prep)
+			prep.on_enter({"test":true,"chapter_id":id})
+			for width: int in [720,1280]:
+				root.size = Vector2i(width,360 if width==720 else 720)
+				await settle()
+				await capture("shield_%d_%d" % [module,width])
+				check(prep._slots.get_global_rect().end.y <= prep.size.y,"Slots fit")
+			prep.on_exit()
+			prep.queue_free()
+			await process_frame
+		var screen: Control = load("res://src/ui/screens/deploy/confrontation_screen.tscn").instantiate()
+		root.add_child(screen)
+		screen.on_enter({"test":true,"chapter_id":id})
+		screen._backgrounded = false
+		screen._voice = 3
+		var round_data: Dictionary = hearing.ROUNDS[0]
+		var wrong: String = str(round_data.options[0] if round_data.options[0] != round_data.correct else round_data.options[1])
+		screen._resolve_fire(wrong,round_data.weak)
+		check(screen.state.credibility == 10 and screen.state.mistakes == 1 and screen.state.round_errors[0]==1,"Shield blocks damage but preserves miss in "+id)
+		check(screen.state.perk_run.uses.get("shield",0)==1 and not player.change_story_slot(id,false,"shield","",false),"Shield stays used in "+id)
+		check(not player.StoryPerks.allowed(screen.state.perk_run,"shield","story_chapter","debate",[]),"No charge on retry")
+		check(player.StoryPerks.allowed(screen.state.perk_run,"reference","story_chapter","debate",screen.state.captures),"Compare available in "+id)
+		var offline: Dictionary = player.get_save_data().duplicate(true)
+		player._merge_perk_progress(prior,offline)
+		var reconciled: Dictionary = prior.chapter_progress[id]
+		check(reconciled.round_errors[0] == 1 and reconciled.perk_run.uses.get("shield") == 1 and reconciled.credibility == 10,"Offline miss and shield survive reconnect "+id)
+		check(reconciled.perk_run.events.size()==1,"No duplicate shield event")
+		var safe: Dictionary = hearing.clean(JSON.parse_string(JSON.stringify(screen.state)))
+		if module == 1:
+			safe.solved = [0,1,2,3]
+			safe.completed = true
+			safe.sealed = true
+			safe.comic_checked = true
+			safe.aftermath_done = true
+			check("evidence" in player.StoryRewards.earned(id,safe),"Shield keeps star through JSON reload")
+			var proof: Dictionary = player.StoryRewards.proof(safe)
+			check("evidence" in player.StoryRewards.earned(id,proof),"Proof still matches after projection")
+			var file: FileAccess = FileAccess.open("res://.godot/perks_shield_sample.json", FileAccess.WRITE)
+			file.store_string(JSON.stringify(proof))
+			file.close()
+			proof.perk_run.events[0].beat = "2"
+			check("evidence" not in player.StoryRewards.earned(id,proof),"Mismatched event cannot earn star")
+		screen._close_overlay()
+		screen._voice = 3
+		screen._resolve_fire(wrong,round_data.weak)
+		check(screen.state.credibility == 0 and screen.state.mistakes == 2,"Second miss costs credibility in "+id)
+		if module == 1: check("evidence" in screen.state.star_blocked,"Second miss blocks evidence star")
+		screen.on_exit()
+		screen.queue_free()
+		await process_frame
+	check(JSON.stringify([player.mastery_matrix,player.learning_evidence,player.lesson_post_quiz_scores,player.pretest_baselines,player.learning_events]) == before,"Story assists leave BKT, evidence, tests and queue unchanged")

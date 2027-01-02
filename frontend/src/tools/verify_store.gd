@@ -49,15 +49,33 @@ func verify_wallet_alignment(store: Control, probe_script: GDScript) -> void:
 	store.on_resume()
 	await settle()
 	check(dashboard._threat_value.text == "400" and store._wallet.text == "400 THREAT", "Purchase balance is consistent after account progress refresh")
-	for scene_path: String in ["res://src/ui/screens/deploy/stage_select_screen.tscn", "res://src/ui/screens/deploy/module_stage_screen.tscn"]:
-		var deploy: Control = load(scene_path).instantiate()
-		root.add_child(deploy)
-		deploy.on_resume()
+	var deploy: Control = load("res://src/ui/screens/deploy/stage_select_screen.tscn").instantiate()
+	root.add_child(deploy)
+	deploy.on_resume()
+	await settle()
+	check(deploy._wallet.text.contains("400") and not deploy._wallet.text.contains("7777"), "Deploy readout shares Store wallet")
+	player.lesson_progress["mod_01"] = 6
+	if not player.has_seen_module_intro("mod_01"):
+		player.seen_module_intros.append("mod_01")
+	deploy.on_enter({"module_index": 0})
+	await settle()
+	await tap(deploy._breach_button)
+	deploy._skip_motion()
+	await settle()
+	check(deploy._body.inbox and deploy._phone.inbox, "Chapter Select opens on the same phone")
+	var previous_size: Vector2i = root.size
+	for dimensions: Vector2i in [Vector2i(720, 360), Vector2i(1280, 720)]:
+		root.size = dimensions
 		await settle()
-		check(deploy._wallet.text.contains("400") and not deploy._wallet.text.contains("7777"), "Deploy readout shares Store wallet: " + scene_path)
-		deploy.on_exit()
-		deploy.queue_free()
-		await settle()
+		var wallet: Label = deploy._wallet
+		check(wallet.text.replace("\n", " ").replace("/", " ").split(" ", false) == PackedStringArray(["THREAT", "400", "CREDITS", "9876"]), "Chapter Select shows both balances after a purchase")
+		check(root.get_visible_rect().encloses(wallet.get_global_rect()) and wallet.get_minimum_size().x <= wallet.size.x and wallet.get_minimum_size().y <= wallet.size.y, "Chapter wallet fits at " + str(dimensions))
+		await capture("phone_chapter_wallet_%d" % dimensions.x)
+	root.size = previous_size
+	await settle()
+	deploy.on_exit()
+	deploy.queue_free()
+	await settle()
 	check(player.credits == 9876 and auth._threat_points == 7777, "Display alignment neither merges legacy points nor spends Solo credits")
 	player.apply_save_data({})
 	store.on_resume()
